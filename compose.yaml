@@ -1,0 +1,57 @@
+name: flubot-local
+
+x-app: &app
+  image: flubot-local-app
+  build: .
+  # Shared private network namespace keeps the existing loopback-only CLI guard.
+  network_mode: service:database
+  environment:
+    APP_MODE: DEVELOPMENT
+    DATABASE_URL: postgresql://flubot_development:${POSTGRES_PASSWORD:?Isi POSTGRES_PASSWORD di .env.docker}@127.0.0.1:5432/flubot_development
+    AUTH_SECRET: ${AUTH_SECRET:?Isi AUTH_SECRET di .env.docker}
+    AUTH_BASE_URL: http://localhost:${FLUBOT_PORT:-3000}
+    DB_POOL_MAX: "5"
+    DB_CONNECT_TIMEOUT_MS: "2000"
+
+services:
+  database:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: flubot_development
+      POSTGRES_DB: flubot_development
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Isi POSTGRES_PASSWORD di .env.docker}
+    volumes:
+      - database_data:/var/lib/postgresql/data
+    # Only the app port is exposed; PostgreSQL stays inside Docker.
+    ports:
+      - "127.0.0.1:${FLUBOT_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flubot_development -d flubot_development"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *app
+    command: ["pnpm", "db:migrate"]
+    depends_on:
+      database:
+        condition: service_healthy
+
+  app:
+    <<: *app
+    init: true
+    depends_on:
+      database:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 12
+
+volumes:
+  database_data:

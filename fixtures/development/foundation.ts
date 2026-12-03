@@ -1,0 +1,10 @@
+// Synthetic DEVELOPMENT-only records. No real identity, credentials or instrument content.
+export const fixtureIds = {
+  teacher: "00000000-0000-4000-8000-000000000001",
+  student: "00000000-0000-4000-8000-000000000002",
+  researcher: "00000000-0000-4000-8000-000000000003",
+  run: "00000000-0000-4000-8000-000000000004",
+  classroom: "00000000-0000-4000-8000-000000000005",
+  enrollment: "00000000-0000-4000-8000-000000000006",
+  session: "00000000-0000-4000-8000-000000000007",
+} as const;

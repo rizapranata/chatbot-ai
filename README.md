@@ -1,36 +1,130 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# FluBot
 
-## Getting Started
+Fondasi dan autentikasi Tahap 2 pada Next.js App Router + TypeScript, PostgreSQL,
+Drizzle dan Better Auth. Login tersedia di `/login`, dengan dashboard per peran.
+Fitur kegiatan penelitian belum tersedia. Health 200 hanya berarti fondasi database siap, bukan penelitian boleh aktif.
 
-First, run the development server:
+## Menjalankan dengan Docker (pilihan utama)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Ikuti [panduan Docker langkah demi langkah](docs/DOCKER_SETUP.md). Aplikasi dan
+PostgreSQL berjalan bersama; tidak perlu memasang Node/pnpm/PostgreSQL di PC.
+Setelah Docker Desktop aktif dan `.env.docker` diisi dari `.env.docker.example`:
+
+```sh
+docker compose --env-file .env.docker up -d --build --wait
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Buka `http://localhost:3000/login`. Panduan mencakup provisioning akun percobaan,
+pemakaian sehari-hari, menghentikan aplikasi dan penanganan error. Mode tetap DEVELOPMENT.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Alternatif development tanpa Docker
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Gunakan Node 22, pnpm 11.5.0 dan **PostgreSQL 16 yang dipasang langsung di komputer**.
+Docker tidak diperlukan. Versi dependency aplikasi ada di `pnpm-lock.yaml`.
+Ikuti [panduan pemasangan lokal](docs/LOCAL_SETUP.md) untuk membuat database dan
+konfigurasi pertama kali. Setelah konfigurasi selesai:
 
-## Learn More
+```sh
+pnpm install --frozen-lockfile
+pnpm db:migrate
+pnpm db:fixtures  # opsional: data sintetis berlabel, tanpa password bawaan
+```
 
-To learn more about Next.js, take a look at the following resources:
+Siapkan akun sesuai [panduan auth](docs/AUTH.md), lalu jalankan:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```sh
+pnpm dev
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Buka `http://localhost:3000/login`. Untuk menjalankan kembali pada hari berikutnya,
+pastikan layanan PostgreSQL aktif lalu jalankan `pnpm dev`; tidak perlu membuat ulang
+database, menyalin ulang environment atau provisioning akun yang sama.
 
-## Deploy on Vercel
+`.env.local` menyimpan konfigurasi komputer masing-masing dan tidak dikomit. Skrip CLI
+dan Next membaca file tersebut; environment proses mengambil prioritas atas file.
+Jangan memasukkan credential ke NEXT_PUBLIC_*. `.env.example` tidak berisi credential.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Skrip mutation hanya menerima database lokal `flubot_development` atau `flubot_test`
+(suffix `_...` diperbolehkan), host loopback dan APP_MODE=DEVELOPMENT. Jangan menunjuk
+CLI ke database penelitian. Provisioning/migrasi RESEARCH belum tersedia.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Migrasi dan fixture
+
+`pnpm db:generate` menghasilkan SQL dan snapshot dari `src/server/db/schema.ts` tanpa
+koneksi DB. Review SQL lalu `pnpm db:migrate`. Jangan menjalankan `drizzle-kit push`
+atau SQL manual untuk melewati guard CLI. Migrasi awal mensyaratkan database kosong;
+selanjutnya marker database harus DEVELOPMENT. Migrasi memakai ledger Drizzle,
+transaksi dan advisory lock. Aplikasi tidak bermigrasi otomatis saat startup.
+
+Tabel awal: `database_environment`, `accounts`, `research_runs`, `classes`,
+`enrollments`, `participation_sessions`. Username dinormalisasi lowercase ASCII dan
+unik; akun tidak berisi nama asli, email, password atau token. Sesi di sini adalah
+record partisipasi per enrollment, bukan sesi autentikasi. Migrasi kedua menambahkan
+tabel Better Auth, relasi akun domain dan throttle login PostgreSQL. Identifier internal
+UUID@accounts.flubot.invalid disetujui pengguna; bukan email pribadi siswa.
+
+ResearchRun hanya menerima `DRAFT` melalui constraint DB. Tidak ada batas durasi tes,
+isi instrumen, keyakinan chat atau parameter penelitian yang ditebak. Future migration
+harus menambahkan gerbang konten/config sebelum menyediakan status aktif.
+
+Fixture CLI menggunakan transaksi, ID tetap dan `is_fixture=true` pada semua record.
+Isinya tiga akun sintetis, satu draft run, kelas, enrollment dan sesi belum dimulai.
+Boleh dijalankan ulang; menolak DB dengan marker lain atau record non-fixture. Tidak
+ada password bawaan. Siapkan password melalui CLI operator sesuai [panduan auth](docs/AUTH.md)
+sebelum mencoba login. Tidak ada tombol/endpoint seed.
+
+## Pemeriksaan
+
+```sh
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm start
+```
+
+Build memakai DM Sans/Manrope lokal dan tidak membutuhkan unduhan Google Fonts. Runtime Node memerlukan
+APP_MODE/DATABASE_URL serta AUTH_SECRET/AUTH_BASE_URL valid. DB yang sedang mati tidak membuat server membuka akses;
+health mengembalikan 503 dengan detail aman. Lihat [kontrak API](docs/API_CONTRACT.md).
+
+Uji integrasi memerlukan **database PostgreSQL baru dan kosong** bernama `flubot_test`
+atau `flubot_test_<suffix>` pada loopback. Set APP_MODE=DEVELOPMENT dan DATABASE_URL
+untuk database itu dalam environment proses, kemudian jalankan:
+
+```sh
+pnpm test:integration
+# Gunakan database kosong berbeda untuk setiap suite berikut:
+pnpm test:auth
+FLUBOT_VERIFY=1 pnpm build
+pnpm test:auth:http
+```
+
+Suite menerapkan migrasi, mencoba replay, memuat fixture, menguji constraint dan
+kegagalan koneksi. Suite sengaja gagal pada DB nonkosong; gunakan DB test baru untuk
+pengulangan. Suite tidak menghapus database atau data pengguna. Jangan memakai DB
+berisi data kerja. Test unit tidak memerlukan PostgreSQL.
+
+## Batas tahap
+
+K01–K07 tetap terbuka; M04 tetap sementara. Tidak ada AI, PDF, video, instrumen final,
+benchmark 35 siswa, backup/restore penelitian atau persetujuan aktivasi penelitian.
+API akun/kelas terbatas scope server; dashboard menampilkan enrollment, kelas dan jumlah peserta dari DB; progres kegiatan belum tersedia. Mode RESEARCH
+tidak dapat digunakan untuk fixture, provisioning atau migrasi melalui CLI saat ini; mengubah APP_MODE tidak mengubah marker database.
+
+Dokumen aktif lokal: `AGENTS/BRD.md`, `PRD.md`, `DECISIONS.md`,
+`IMPLEMENTATION_PROMPTS.md`, `DEVELOPMENT_PLAYBOOK.MD`. Folder AGENTS masih diabaikan
+Git sesuai konfigurasi existing. [Rencana](docs/TECHNICAL_PLAN.md),
+[status dan bukti pemeriksaan](docs/IMPLEMENTATION_STATUS.md).
+
+Untuk menjalankan verifikasi berdampingan dengan dev server yang sudah ada, gunakan
+`FLUBOT_VERIFY=1` pada build dan start (keduanya harus sama), misalnya:
+
+```sh
+FLUBOT_VERIFY=1 pnpm build
+FLUBOT_VERIFY=1 pnpm start --hostname 127.0.0.1 --port 3101
+```
+
+Output berada di `.next-verification`, diabaikan Git/ESLint. Flag ini hanya memilih
+lokasi artefak build, tidak memberi izin atau mengaktifkan mode penelitian.
+
+Panduan dashboard, cakupan AC07/AC13 dan batas verifikasi: [DASHBOARD.md](docs/DASHBOARD.md).

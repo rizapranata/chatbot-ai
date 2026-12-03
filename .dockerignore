@@ -1,0 +1,17 @@
+node_modules
+.next*
+.git
+.env*
+.pnpm-store
+AGENTS
+.agents
+.codex
+.aws
+coverage
+*.tsbuildinfo
+*.log
+*.pem
+.DS_Store
+
+# Local provisioning input may contain passwords.
+akun*.json

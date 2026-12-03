@@ -1,0 +1,26 @@
+export type ErrorCode = "AUTHENTICATION_REQUIRED" | "SERVICE_UNAVAILABLE" | "INTERNAL_ERROR" | "FORBIDDEN" | "INVALID_INPUT" | "INVALID_CREDENTIALS" | "RATE_LIMITED" | "NOT_FOUND";
+export class AppError extends Error {
+  constructor(public readonly code: ErrorCode, public readonly status: number) {
+    super(code);
+  }
+}
+const messages: Record<ErrorCode, string> = {
+  AUTHENTICATION_REQUIRED: "Autentikasi diperlukan.",
+  SERVICE_UNAVAILABLE: "Layanan belum tersedia.",
+  FORBIDDEN: "Akses tidak diizinkan.",
+  INVALID_INPUT: "Periksa isian yang diberikan.",
+  INVALID_CREDENTIALS: "Kode pengguna atau kata sandi tidak cocok.",
+  RATE_LIMITED: "Terlalu banyak percobaan. Tunggu satu menit lalu coba lagi.",
+  NOT_FOUND: "Data tidak ditemukan.",
+  INTERNAL_ERROR: "Terjadi kesalahan internal.",
+};
+export function errorResponse(error: unknown, requestId: string): Response {
+  const known = error instanceof AppError;
+  const code: ErrorCode = known ? error.code : "INTERNAL_ERROR";
+  // Whitelist only. Never serialize SQL, stack, URL, input or driver error text.
+  console.error(JSON.stringify({ event: "request_failed", requestId, code }));
+  return Response.json({ error: { code, message: messages[code] }, requestId }, {
+    status: known ? error.status : 500,
+    headers: { "X-Request-ID": requestId, "Cache-Control": "no-store", ...(code === "RATE_LIMITED" ? { "Retry-After": "60" } : {}) },
+  });
+}

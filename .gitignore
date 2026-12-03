@@ -42,3 +42,12 @@ next-env.d.ts
 
 # agents
 /AGENTS
+
+!.env.example
+/.pnpm-store/
+/.next-verification/
+
+!.env.docker.example
+
+# Local provisioning input may contain passwords.
+akun*.json

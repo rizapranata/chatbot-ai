@@ -1,0 +1,83 @@
+# Dashboard — Tahap 3
+
+## Tersedia
+
+- `/siswa`, `/guru`, `/peneliti`: shell responsif dengan tema wireframe lokal, navigasi
+  sesuai peran, skip link, identitas dan logout. Role salah diarahkan server ke ruangnya.
+- Siswa: enrollment dan status sesi partisipasi sendiri dari database; CTA diagnosis
+  dengan penjelasan ketersediaan. Tidak ada kategori diagnosis, kunci atau statistik kelas.
+- Guru: kelas milik sendiri dan jumlah siswa terdaftar. Peneliti: seluruh kelas/run
+  pada database yang diizinkan. Angka bukan array statistik ilustratif.
+- Empty state untuk scope kosong; loading saat membaca sesi/data; error boundary dengan
+  retry server. Fitur belum tersedia membuka penjelasan, bukan menjalankan mutasi palsu.
+- DEVELOPMENT dan fixture diberi label. Tidak ada seed atau kontrol presenter dalam UI.
+
+## Dependensi belum tersedia
+
+Belum ada TestAttempt/hasil pretest/learning-plan persisten. Karena itu dashboard tidak
+menganggap sesi dimulai/berakhir sebagai pretest selesai atau kegiatan tuntas. Progres
+belajar adalah null (belum tersedia), bukan 0% atau angka tebakan. Rencana pascapretest
+belum dapat diintegrasikan hingga Tahap 4 dan mesin pembelajaran menyediakan data.
+Tombol diagnosis belum membuka tes. Tidak menambahkan schema atau record hasil palsu.
+
+AC07 parsial: DTO siswa aman dan tidak memuat kategori/kunci; randomisasi/order serta
+rencana pascapretest belum diuji sebagai fitur. AC13: scope kelas/dashboard diuji;
+aturan override kegiatan/posttest menunggu implementasi fitur terkait. K01–K07 tetap
+terbuka, M04 sementara. Tahap 3 belum dinyatakan selesai penuh.
+
+## Mencoba perubahan
+
+Di Docker, rebuild setelah perubahan kode (volume database dipertahankan):
+
+```sh
+docker compose --env-file .env.docker build app
+docker compose --env-file .env.docker up -d --no-build --wait
+```
+
+Login memakai akun yang sudah diprovision. Native development dapat memakai `pnpm dev`
+dengan `.env.local` dan PostgreSQL yang sesuai. Tidak perlu memuat ulang fixture pada
+setiap startup. Jangan mengarahkan fixture atau pengujian ke database penelitian.
+
+## Bukti verifikasi
+
+- 9 tes unit/struktur markup lulus; termasuk skip link, target fokus, navigasi role,
+  tombol yang tetap bisa difokuskan dan relasi aria-controls dengan penjelasan.
+- 15 tes integrasi Better Auth + PostgreSQL lulus, termasuk scope guru/siswa/peneliti,
+  empty scope dan allowlist properti DTO siswa.
+- Production HTTP lulus: tiga peran, dashboard API, penolakan role header/query,
+  redirect route peran, logout/expiry. Database pengujian terpisah dari data pengguna.
+- Build Next, TypeScript, ESLint dan diff check lulus.
+
+Layanan browser/native automation tidak tersedia. Tes markup bukan bukti navigasi
+keyboard atau hasil layout browser. Sebelum sign-off, lakukan checklist berikut:
+
+1. Desktop: Tab pertama menuju “Lewati navigasi ke konten”; Enter memindahkan fokus
+   ke main. Semua tautan, tombol status dan Keluar memiliki fokus terlihat.
+2. Enter/Space pada “Mulai diagnosis awal” membuka penjelasan dan memperbarui expanded;
+   menekannya lagi menutup. Tidak ada toast sukses atau mutasi kegiatan.
+3. Layar 360×800 dan 768×1024: navigasi berubah menjadi bagian atas, kartu satu kolom
+   bila ruang terbatas, tidak ada scroll horizontal; username/kode panjang membungkus.
+4. Route guru sebagai siswa tidak menampilkan data guru. Guru kedua tidak melihat
+   kelas guru pertama. Peneliti melihat kedua kelas yang diizinkan.
+5. Akun tanpa kelas melihat empty state. Koneksi lambat menampilkan loading; gangguan DB
+   menampilkan error aman dan “Coba lagi” mengambil ulang data setelah layanan pulih.
+
+Checklist browser di atas belum dilaksanakan; juga belum ada benchmark 35 pengguna,
+uji PC Windows pemilik tesis, atau uji setelah pretest nyata.
+
+## Penyelarasan visual dengan HTML wireframe
+
+Dashboard siswa mengikuti struktur acuan: logo tetes air, lima navigasi, profil di
+bagian bawah sidebar, topbar, sapaan, hero hijau gelap dengan tiga tabung, timeline
+dan tiga kartu konsep. CSS menggunakan ukuran/warna/breakpoint dari HTML lokal.
+DM Sans dan Manrope beserta lisensi OFL disimpan di public/fonts dan disajikan lokal;
+build/runtime tidak mengunduh Google Fonts. Tipografi umum aplikasi ikut diselaraskan.
+
+Sapaan/kelas memakai akun database; nama Nara, kelas/kelompok contoh dan 0/3 tidak
+disalin sebagai fakta. Timeline menampilkan progres belum tersedia; kartu konsep
+adalah label kurikulum, bukan statistik atau rencana individual yang dikarang. Tidak
+ada perubahan API, scope izin, schema atau data. Tombol yang belum tersedia tetap
+membuka penjelasan; tidak menavigasi ke route palsu.
+
+Tes unit/struktur markup 9 lulus, TypeScript, lint dan build Next dengan font lokal lulus. Perbandingan screenshot
+serta interaksi layar kecil masih belum dilakukan karena browser host tidak tersedia.
