@@ -186,3 +186,16 @@ body {
 .learning-field textarea { width:100%; padding:12px; border:1px solid #b9ccce; border-radius:10px; background:white; color:#19383e; }
 .learning-field textarea:focus-visible { outline:3px solid #14796f; outline-offset:2px; }
 .learning-evidence { white-space:pre-wrap; overflow-wrap:anywhere; font-size:.85rem; }
+
+.investigation { margin:24px 0; padding:20px; border:1px solid #dce5e4; border-radius:16px; background:#f4f7f7; overflow-wrap:anywhere; }
+.investigation svg { display:block; width:100%; max-width:760px; margin:16px auto; }
+.investigation-inputs { display:flex; gap:12px; flex-wrap:wrap; align-items:end; margin:16px 0; }
+.investigation-inputs label { display:grid; gap:8px; flex:1 1 180px; }
+.investigation input { min-width:0; width:100%; min-height:44px; padding:10px; background:white; border:1px solid #a6bab5; border-radius:8px; }
+.investigation video { display:block; width:100%; max-height:480px; margin:16px 0; }
+.investigation-table { overflow:auto; margin:16px 0; }
+.investigation table { width:100%; border-collapse:collapse; font-size:14px; }
+.investigation th,.investigation td { text-align:left; padding:10px; border-bottom:1px solid #dce5e4; white-space:nowrap; }
+.investigation button:disabled { opacity:.5; cursor:not-allowed; }
+.investigation :focus-visible { outline:3px solid #337d9c; outline-offset:3px; }
+@media(max-width:480px) { .investigation { padding:12px; } }

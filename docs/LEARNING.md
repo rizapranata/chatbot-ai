@@ -1,5 +1,8 @@
 # Mesin pembelajaran — Tahap 5
 
+Pembaruan Tahap 6: alat, pengamatan dan gate video kini tersedia menurut
+[INVESTIGATION.md](INVESTIGATION.md). Video tanpa konfigurasi tetap unavailable.
+
 Status 5 Desember 2026: mesin deterministik dan penyimpanan tersedia untuk uji
 DEVELOPMENT berlabel. Belum siap untuk penelitian. Tidak ada AI, sumber materi
 baru, atau perubahan hasil tes. K01–K07 tetap terbuka; M04 sementara. Hanya R01/R06
@@ -52,8 +55,8 @@ ini bukan penilaian bahasa alami atau kebenaran fisika. Pada orientasi/prediksi,
 alur benar. Angka x 0–10 dan satuan u/v adalah sintetis, bukan rentang tesis.
 
 Jalur refleksi/penerapan dapat selesai dalam UI fixture. Jalur penyelidikan
-berhenti setelah pengamatan karena bukti video belum diimplementasikan pada
-Tahap 6. Tidak ada tombol skip/presenter atau klaim video selesai dari client.
+berhenti setelah pengamatan bila bukti video belum tersedia. Konfigurasi native dan pencatatan
+pengamatan Tahap 6 dijelaskan di INVESTIGATION.md. Tidak ada tombol skip/presenter atau klaim video selesai dari client.
 Delapan tahap lengkap diuji di domain dengan bukti media sintetis internal.
 
 ## Matriks dan pemisahan data

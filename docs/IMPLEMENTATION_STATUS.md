@@ -2,6 +2,40 @@
 
 Tanggal pembaruan: 5 Desember 2026 (Asia/Jakarta).
 
+## Tahap 6 — simulasi, pengamatan dan video (DEVELOPMENT)
+
+Port React/SVG dongkrak dari hydraulic-template wireframe, form manual dan tautan
+PhET tersedia pada penyelidikan. Server mengunci F1/A1, menghitung p1/p2/F2 dengan
+konversi cm², menyimpan unit/config/version/waktu dan menolak duplikat/nonfinite.
+Reset mengarsip batch serta bukti video tanpa mengubah prediksi, bantuan atau tahap.
+
+Video hanya dibuka setelah ≥3 pengamatan disegel. Native memakai coverage laporan
+pemutar berurutan yang diperiksa terhadap waktu server; link eksternal hanya
+LINK_OPENED, bukan selesai. Hilangnya video/media gagal mempertahankan data dan
+mengunci analisis. Tidak ada fallback buatan atau kontrol presenter. SC tetap
+refleksi/penerapan; posttest terjadwal tidak bergantung penyelesaian video.
+
+Verifikasi 5 Desember 2026: 42 tes unit, 10 integrasi pembelajaran/media (termasuk
+fresh migration, API, reset/reload dan native playback menuju analisis), ESLint,
+TypeScript dan production build lulus. Database flubot_test_stage6* dalam container
+khusus flubot-stage6-audit; container dihentikan setelah pengujian tanpa menghapus
+volume. git diff --check lulus. Tidak mengubah database pengguna/penelitian. Tidak ada
+dependency, deploy atau migrasi baru; state JSONB/event existing menyimpan batch.
+
+AC18: perhitungan/kontrol/numerik teruji. AC19: reload/arsip/prediksi/bantuan teruji;
+fallback belum tersedia. AC20: seal, unavailable, coverage, seek/claim palsu dan
+media gagal teruji domain/API. AC21: SC/posttest tetap, presenter ditolak. Telemetri
+browser bukan bukti perhatian dan bukan mekanisme anti-kecurangan sempurna.
+
+Batas: RESEARCH tetap diblokir. Rentang/units manual masih fixture u/v; model
+Pascal memakai rentang demo M04, belum tervalidasi. Kandidat video docs/video tidak
+dipublikasikan. Sumber/validasi media, tabel cadangan dan keputusan mekanisme video
+eksternal masih diperlukan. Browser host unavailable, sehingga playback video nyata,
+PhET online, mobile/keyboard, Docker image baru, Windows dan 35 siswa belum diuji.
+K01–K07 terbuka, M04 sementara; hanya R01/R06 disetujui.
+Cara mencoba dan kontrak: [INVESTIGATION.md](INVESTIGATION.md).
+Berikutnya finalisasi paket media/rentang atau Tahap 7 sesuai instruksi pengguna.
+
 ## Toggle kata sandi login — 5 Desember 2026
 
 Input password kini memiliki tombol Lihat/Sembunyikan, default tersembunyi.

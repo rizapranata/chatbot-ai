@@ -434,3 +434,14 @@ internal server, bukan field API. HTTP selalu menahan transisi penyelidikan samp
 integrasi bukti video Tahap 6 tersedia. Jalur penguatan dapat diuji selesai dengan
 fixture. AC01–04/08–10 terbukti pada mesin/API fixture, belum sertifikasi riset.
 Panduan, matriks, batas dan perintah: [LEARNING.md](LEARNING.md).
+
+## Tahap 6 — implementasi 5 Desember 2026
+
+Modul investigation memisahkan kontrak, komponen SVG/UI dan mesin server. Batch
+per scope disimpan pada state JSONB sesi dengan arsip dan event existing dalam
+transaksi/revision yang sama. Tidak perlu tabel/layanan baru. LearningPackage
+menerima konfigurasi media opsional immutable; sesi lama tanpa media tetap blocked
+untuk analisis. Draft observasi lama dipertahankan tetapi tidak dianggap bukti batch.
+Perhitungan di server, bukan di SVG/browser. Video native memakai coverage berurutan
+berbatas waktu server; external hanya pembukaan tautan. Tidak mengaktifkan penelitian,
+fallback atau rentang ilmiah tanpa validasi. Lihat INVESTIGATION.md untuk batas.

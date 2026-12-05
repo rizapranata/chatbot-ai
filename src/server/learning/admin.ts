@@ -1,3 +1,4 @@
+import { mediaConfigSchema } from "../investigation/config";
 import { z } from "zod";
 import { requireDevelopmentDatabase, type Environment } from "../../config/env";
 import type { Database } from "../db/connection";
@@ -10,6 +11,7 @@ const schema = z
     opensAt: z.iso.datetime({ offset: true }),
     closesAt: z.iso.datetime({ offset: true }),
     fixture: z.literal(true),
+    media: mediaConfigSchema.optional(),
   })
   .strict();
   
@@ -37,7 +39,7 @@ export async function configureLearningFixture(
     [v.runId],
   );
   if (!run.rows.length) throw new Error("Fixture run required");
-  const pack = packageSchema.parse(learningFixture());
+  const pack = packageSchema.parse({...learningFixture(),media:v.media});
   await db.pool.query(
     "INSERT INTO learning_configs(run_id,fixture,payload,opens_at,closes_at) VALUES($1,true,$2,$3,$4)",
     [v.runId, JSON.stringify(pack), start, end],

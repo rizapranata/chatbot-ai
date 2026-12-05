@@ -1,3 +1,4 @@
+import { applyMedia, investigationView, investigationComplete } from "../investigation/machine";
 import { createHash } from "node:crypto";
 import type { Database } from "../db/connection";
 import type { Environment } from "../../config/env";
@@ -87,6 +88,7 @@ async function view(
   c: PoolClient,
   row: Row,
   writable: boolean,
+  pack: LearningPackage,
 ): Promise<LearningView> {
   const s = row.state,
     p = row.plan[s.conceptIndex],
@@ -98,6 +100,7 @@ async function view(
   );
 
   return {
+    investigation: s.stage === "INVESTIGATION" ? investigationView(s.investigations?.[scopeKey(s,row.plan)],p.concept,pack.media??{}) : null,
     id: row.id,
     revision: row.revision,
     fixture: true,
@@ -143,7 +146,7 @@ export async function startLearning(
         [enrollmentId],
       )
     ).rows[0];
-    if (existing) return view(c, existing, ctx.writable);
+    if (existing) return view(c, existing, ctx.writable, ctx.pack);
     if (!ctx.writable) throw new AppError("LEARNING_BLOCKED", 409);
     const pre = (
       await c.query(
@@ -174,7 +177,7 @@ export async function startLearning(
         ],
       )
     ).rows[0];
-    return view(c, row, true);
+    return view(c, row, true, ctx.pack);
   });
 }
 
@@ -202,7 +205,7 @@ export async function accessLearning(
         [id],
       )
     ).rows[0];
-    if (!command) return view(c, row, ctx.writable);
+    if (!command) return view(c, row, ctx.writable, ctx.pack);
     const hash = createHash("sha256")
       .update(JSON.stringify(command))
       .digest("hex");
@@ -215,7 +218,7 @@ export async function accessLearning(
     if (prior) {
       if (prior.command_hash !== hash)
         throw new AppError("REVISION_CONFLICT", 409);
-      return view(c, row, ctx.writable);
+      return view(c, row, ctx.writable, ctx.pack);
     }
     if (!ctx.writable || row.state.status !== "IN_PROGRESS")
       throw new AppError("LEARNING_BLOCKED", 409);
@@ -227,7 +230,21 @@ export async function accessLearning(
     const before = structuredClone(row.state),
       time = ctx.now.toISOString();
     let result: ReturnType<typeof transition> | undefined;
-    if (command.action === "save") row.state.draft = command.evidence;
+    if (command.action === "media") {
+      if(row.state.stage!=="INVESTIGATION")throw new AppError("LEARNING_BLOCKED",409);
+      const scope=scopeKey(row.state,row.plan),concept=row.plan[row.state.conceptIndex].concept;
+      row.state.investigations??={};
+      row.state.investigations[scope]=applyMedia(row.state.investigations[scope],concept,ctx.pack.media??{},command.media,time);
+      row.state.feedback="Bukti alat/media tersimpan. Analisis memerlukan data lengkap dan bukti pemutaran video.";
+    } else if(row.state.stage==="INVESTIGATION") {
+      if(command.action!=="submit"||Object.keys(command.evidence).length)throw new AppError("INVALID_INPUT",400);
+      const b=row.state.investigations?.[scopeKey(row.state,row.plan)]?.active;
+      if(!investigationComplete(b))throw new AppError("LEARNING_BLOCKED",409);
+      const evidence={control:b!.control,observations:b!.rows.map(r=>({x:r.x,y:r.y,unitX:r.unitX,unitY:r.unitY}))};
+      const range=b!.source==="simulation"?{min:b!.a1!,max:500,unitX:"cm²",unitY:"N"}:ctx.pack.range;
+      result=transition(row.state,row.plan,{...ctx.pack,range},evidence,{assessment:"CORRECT",missing:[],sourceIds:[ctx.pack.version],needsReview:false},time,true);
+      row.state=result.state;
+    } else if (command.action === "save") row.state.draft = command.evidence;
     else {
       const evaluation = evaluateFixture(
         row.state.stage,
@@ -235,7 +252,7 @@ export async function accessLearning(
         ctx.pack,
         env.APP_MODE,
       );
-      // Stage 6 will supply independently verified media evidence. No client completion flag.
+      // Free-text evaluation remains DEVELOPMENT-only; media uses persisted server evidence.
       result = transition(
         row.state,
         row.plan,
@@ -267,7 +284,7 @@ export async function accessLearning(
           stage: before.stage,
           stageEnteredAt: before.stageEnteredAt,
           at: time,
-          evidence: command.evidence,
+          evidence: command.action==="media" ? command.media : command.evidence,
           evaluation: result?.evaluation ?? null,
           outcome: result?.outcome ?? null,
           from: {
@@ -287,7 +304,7 @@ export async function accessLearning(
         ctx.now,
       ],
     );
-    return view(c, changed, true);
+    return view(c, changed, true, ctx.pack);
   });
 }
 

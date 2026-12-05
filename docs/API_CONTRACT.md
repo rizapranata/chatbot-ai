@@ -188,3 +188,22 @@ hints, explanationShown dan history. Tidak menyertakan hasil tes, kategori/jalur
 penguasaan, kunci, plan internal maupun evaluasi mentah. Riwayat maksimal 100 kiriman;
 event lengkap tetap disimpan server. Tidak tersedia klaim video selesai dari browser.
 Detail gate dan alur uji: [LEARNING.md](LEARNING.md).
+
+### Tahap 6: aksi media pada sesi belajar
+
+PATCH learning juga menerima strict `{action:"media",revision,commandId,questionId,
+media:{kind,...}}`. Jenis/field: configure(f1,a1), manual-configure(control),
+area(a2), record, manual-record(x,y,unitX,unitY), pump, lower, reset, seal,
+link-opened, playback(position), media-failed(resource:simulation|video).
+Role, ownership, Origin, jadwal dan locking sama dengan aksi pembelajaran.
+Semua aksi terbatas INVESTIGATION. Client tidak dapat mengirim nilai hasil,
+config/batch ID, status completed atau memilih tahap.
+
+DTO menambah `investigation` (null di tahap lain): batch aktif, archiveCount,
+reading hasil server, tautan PhET, video setelah seal dan status fallback false.
+Arsip lengkap tetap server. State/event menyimpan config/version/units/timestamps.
+Video configured native harus mempunyai durasi sumber eksplisit; server memeriksa
+coverage berurutan + waktu, external tidak bisa melaporkan playback selesai.
+Submit investigation memakai evidence `{}` dan hanya lolos dengan bukti batch
+server lengkap. Save/submit observasi generik lama ditolak, bukan jalur bypass.
+Detail: [INVESTIGATION.md](INVESTIGATION.md).

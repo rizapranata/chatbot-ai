@@ -149,3 +149,10 @@ native: `pnpm db:migrate`). Konfigurasi memakai `pnpm learning:fixture` melalui 
 stdin; tidak ada data/jadwal otomatis. Panduan: [docs/LEARNING.md](docs/LEARNING.md).
 `pnpm test:learning` hanya untuk database kosong khusus `flubot_test_*`.
 RESEARCH tetap diblokir; penyelidikan menunggu bukti video Tahap 6.
+
+### Simulasi, pengamatan dan video (Tahap 6)
+
+Dongkrak React/SVG, pencatatan server, input manual PhET dan gate video tersedia
+pada penyelidikan DEVELOPMENT. Rebuild Docker untuk memperbarui UI/server; tidak
+ada seed atau publikasi video otomatis. Ikuti [docs/INVESTIGATION.md](docs/INVESTIGATION.md)
+untuk konfigurasi, skenario coba dan batas penelitian yang masih diblokir.

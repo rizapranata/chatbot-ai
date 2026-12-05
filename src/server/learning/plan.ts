@@ -1,3 +1,4 @@
+import { mediaConfigSchema } from "../investigation/config";
 import { z } from "zod";
 import { concepts, type Concept } from "../../features/assessment/contracts";
 import type { Results } from "../assessment/scoring";
@@ -14,6 +15,7 @@ const target = z
   
 export const packageSchema = z
   .object({
+    media: mediaConfigSchema.optional(),
     version: z.literal("stage5-synthetic-v1"),
     fixture: z.literal(true),
     targets: z.array(target).min(3).max(15),

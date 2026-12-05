@@ -1,3 +1,4 @@
+import type { MediaConfig } from "../src/server/investigation/config";
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { beforeAll,afterAll,describe,it,expect } from "vitest";
@@ -23,12 +24,12 @@ beforeAll(async()=>{
  instrumentId=await importInstrument(db,env,assessmentFixture());
 });
 afterAll(async()=>{await db.pool.end();});
-async function setup(route:"SC"|"MSC"="MSC",window:"open"|"closed"="open",group="EXPERIMENTAL"){
+async function setup(route:"SC"|"MSC"|"PASCAL"="MSC",window:"open"|"closed"="open",group="EXPERIMENTAL",media?:MediaConfig){
  const run=randomUUID(),classId=randomUUID(),enrollment=randomUUID(),pretest=randomUUID();
  await db.pool.query("INSERT INTO research_runs(id,code,is_fixture) VALUES($1,$2,true)",[run,run]);
  await db.pool.query("INSERT INTO classes(id,research_run_id,teacher_account_id,code,is_fixture) VALUES($1,$2,$3,'fixture-learning',true)",[classId,run,ids.teacher]);
  await db.pool.query("INSERT INTO enrollments(id,account_id,class_id,research_run_id,study_group,is_fixture) VALUES($1,$2,$3,$4,$5,true)",[enrollment,actor.id,classId,run,group]);
- const pack=assessmentFixture();const responses=Object.fromEntries(pack.items.map(i=>[i.id,{answer:route==="SC"?"a":"b",reason:route==="SC"?"r":"s",confident:true}]));
+ const pack=assessmentFixture();const responses=Object.fromEntries(pack.items.map(i=>[i.id,{answer:(route==="SC"||route==="PASCAL"&&i.concept!=="PASCAL")?"a":"b",reason:(route==="SC"||route==="PASCAL"&&i.concept!=="PASCAL")?"r":"s",confident:true}]));
  const results=score(pack,responses,"v2");
  // Seed immutable synthetic final result directly, never manipulate a real attempt.
  await db.pool.query("INSERT INTO assessment_attempts(id,enrollment_id,phase,instrument_id,item_order,responses,started_at,deadline,status,results,finalized_at) VALUES($1,$2,'PRE',$3,$4,$5,now()-interval '2 minutes',now()-interval '1 minute','SUBMITTED',$6,now()-interval '1 minute')",[pretest,enrollment,instrumentId,JSON.stringify(pack.items.map(i=>i.id)),JSON.stringify(responses),JSON.stringify(results)]);
@@ -36,7 +37,7 @@ async function setup(route:"SC"|"MSC"="MSC",window:"open"|"closed"="open",group=
  // Use direct SQL for synthetic expired-window test, while testing CLI config separately below.
  if(window==="closed"){
   const {learningFixture}=await import("../fixtures/development/learning");await db.pool.query("INSERT INTO learning_configs(run_id,fixture,payload,opens_at,closes_at) VALUES($1,true,$2,now()-interval '2 minutes',now()-interval '1 minute')",[run,JSON.stringify(learningFixture())]);
- }else await configureLearningFixture(db,env,{runId:run,fixture:true,opensAt,closesAt});
+ }else await configureLearningFixture(db,env,{runId:run,fixture:true,opensAt,closesAt,media});
  return {run,enrollment,pretest};
 }
 function body(a:LearningView,evidence:Evidence,action:"save"|"submit"="submit"){return {action,commandId:randomUUID(),revision:a.revision,questionId:a.questionId,evidence};}
@@ -63,7 +64,8 @@ describe("learning persistence/access",()=>{
   let a=await startLearning(db,env,actor,enrollment);
   for(let n=0;n<2;n++)a=await accessLearning(db,env,actor,a.id,body(a,good(a)));
   expect(a.stage).toBe("PREDICTION");a=await accessLearning(db,env,actor,a.id,body(a,{prediction:"keliru",reason:"sesuai"}));expect(a.stage).toBe("INVESTIGATION");
-  a=await accessLearning(db,env,actor,a.id,body(a,good(a)));expect(a.stage).toBe("INVESTIGATION");expect(a.feedback).toContain("Video");
+  await expect(accessLearning(db,env,actor,a.id,body(a,good(a)))).rejects.toMatchObject({code:"INVALID_INPUT"});
+  await expect(accessLearning(db,env,actor,a.id,body(a,{}))).rejects.toMatchObject({code:"LEARNING_BLOCKED"});
   await expect(db.pool.query("UPDATE learning_sessions SET state=jsonb_set(state,'{predictions}','{}'),revision=revision+1 WHERE id=$1",[a.id])).rejects.toThrow();
   await expect(db.pool.query("DELETE FROM learning_events WHERE session_id=$1",[a.id])).rejects.toThrow();
   expect((await db.pool.query("SELECT results FROM assessment_attempts WHERE id=$1",[pretest])).rows[0].results).toEqual(original);
@@ -96,6 +98,37 @@ describe("learning persistence/access",()=>{
   expect((await accessLearning(db,env,actor,a.id)).writable).toBe(false);
   await expect(accessLearning(db,env,actor,a.id,body(a,good(a)))).rejects.toMatchObject({code:"LEARNING_BLOCKED"});
   expect((await startAttempt(db,env,actor,enrollment,"POST")).status).toBe("OPEN");
+ });
+ it("persists Pascal readings, reset archives, and assistance across reload; denies fake video",async()=>{
+  const {enrollment}=await setup("PASCAL");let a=await startLearning(db,env,actor,enrollment);
+  for(let n=0;n<5;n++)a=await accessLearning(db,env,actor,a.id,body(a,good(a)));
+  a=await accessLearning(db,env,actor,a.id,body(a,{})); // hint at prediction, retained across reset
+  a=await accessLearning(db,env,actor,a.id,body(a,good(a)));
+  expect(a.stage).toBe("INVESTIGATION");expect(a.investigation?.concept).toBe("PASCAL");
+  const initial=(await db.pool.query("SELECT state FROM learning_sessions WHERE id=$1",[a.id])).rows[0].state;
+  const media=async(value:unknown)=>{const r=await handler(request("PATCH",a.id,{action:"media",commandId:randomUUID(),questionId:a.questionId,revision:a.revision,media:value}));expect(r.status).toBe(200);a=(await r.json()).data;};
+  await media({kind:"configure",f1:100,a1:10});
+  for(const a2 of [20,30,40]){await media({kind:"area",a2});await media({kind:"record"});}
+  expect(a.investigation?.batch?.rows[0].p1).toBe(100000);
+  const resumed=await accessLearning(db,env,actor,a.id);expect(resumed.investigation).toEqual(a.investigation);
+  await media({kind:"seal"});expect(a.investigation?.batch?.video.status).toBe("UNAVAILABLE");
+  await expect(accessLearning(db,env,actor,a.id,body(a,{}))).rejects.toMatchObject({code:"LEARNING_BLOCKED"});
+  for(const value of [{kind:"watch-completed"},{kind:"record",p1:1},{kind:"playback",position:10}])expect((await handler(request("PATCH",a.id,{action:"media",commandId:randomUUID(),questionId:a.questionId,revision:a.revision,media:value}))).status).toBe(400);
+  await media({kind:"media-failed",resource:"video"});await media({kind:"reset"});
+  expect(a.investigation?.archiveCount).toBe(1);expect(a.investigation?.batch).toBeNull();
+  const final=(await db.pool.query("SELECT state FROM learning_sessions WHERE id=$1",[a.id])).rows[0].state;
+  expect(final.predictions).toEqual(initial.predictions);expect(final.budgets).toEqual(initial.budgets);expect(final.stage).toBe(initial.stage);
+ });
+ it("transitions only after sealed observations and server-checked native playback",async()=>{
+  const {enrollment}=await setup("PASCAL","open","EXPERIMENTAL",{PASCAL:{mode:"native",url:"https://example.invalid/fixture.mp4",title:"synthetic test",version:"test-v1",sourceReference:"test only",durationSeconds:1}});
+  let a=await startLearning(db,env,actor,enrollment);for(let n=0;n<6;n++)a=await accessLearning(db,env,actor,a.id,body(a,good(a)));
+  const media=async(value:unknown)=>{const response=await handler(request("PATCH",a.id,{action:"media",commandId:randomUUID(),revision:a.revision,questionId:a.questionId,media:value}));expect(response.status).toBe(200);a=(await response.json()).data;};
+  await media({kind:"configure",f1:100,a1:10});for(const a2 of [20,30,40]){await media({kind:"area",a2});await media({kind:"record"});}
+  await media({kind:"seal"});await media({kind:"link-opened"});
+  await expect(accessLearning(db,env,actor,a.id,body(a,{}))).rejects.toMatchObject({code:"LEARNING_BLOCKED"});
+  await media({kind:"playback",position:0});await new Promise(resolve=>setTimeout(resolve,1050));await media({kind:"playback",position:1});
+  a=await accessLearning(db,env,actor,a.id,body(a,{}));expect(a.stage).toBe("ANALYSIS");expect(a.investigation).toBeNull();
+  expect((await handler(request("PATCH",a.id,{action:"media",commandId:randomUUID(),revision:a.revision,questionId:a.questionId,media:{kind:"reset"}}))).status).toBe(409);
  });
  it("HTTP denies unauthenticated/CSRF/stage jumps/verdict injection/restart and accepts server-scoped evidence",async()=>{
   const {enrollment}=await setup();const a=await startLearning(db,env,actor,enrollment),command=body(a,good(a));

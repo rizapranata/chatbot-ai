@@ -1,3 +1,4 @@
+import type { InvestigationState } from "../../features/investigation/contracts";
 import type { Evidence, Stage } from "../../features/learning/contracts";
 import {
   evaluationSchema,
@@ -19,6 +20,7 @@ type Budget = {
 };
 
 export type LearningState = {
+  investigations?: Record<string, InvestigationState>;
   machineVersion: "stage5-v1";
   conceptIndex: number;
   targetIndex: number;
