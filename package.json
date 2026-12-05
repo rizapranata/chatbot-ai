@@ -15,7 +15,13 @@
     "db:fixtures": "tsx scripts/fixtures.ts",
     "auth:provision": "tsx scripts/provision.ts",
     "test:auth": "vitest run --config vitest.auth.config.mts",
-    "test:auth:http": "tsx scripts/verify-auth-http.ts"
+    "test:auth:http": "tsx scripts/verify-auth-http.ts",
+    "assessment:import": "tsx scripts/assessment.ts import",
+    "assessment:configure": "tsx scripts/assessment.ts configure",
+    "assessment:worker": "tsx scripts/assessment-worker.ts",
+    "test:assessment": "vitest run --config vitest.assessment.config.mts",
+    "learning:fixture": "tsx scripts/learning-fixture.ts",
+    "test:learning": "vitest run --config vitest.learning.config.mts"
   },
   "dependencies": {
     "@next/env": "16.4.6",

@@ -1,3 +1,6 @@
+import { getEnvironment } from "../../config/env";
+import { listAssessments } from "../assessment/service";
+import { learningPlan, type Results } from "../assessment/scoring";
 import { and, count, eq } from "drizzle-orm";
 import type { Database } from "../db/connection";
 import { classes, enrollments, participationSessions, researchRuns } from "../db/schema";
@@ -17,7 +20,11 @@ export async function readDashboard(database: Database, identity: Identity | nul
       .innerJoin(researchRuns, eq(researchRuns.id, enrollments.researchRunId))
       .leftJoin(participationSessions, eq(participationSessions.enrollmentId, enrollments.id))
       .where(eq(enrollments.accountId, actor.id)).orderBy(classes.code, researchRuns.code);
-    return { role: "STUDENT" as const, memberships: memberships.map(row => ({
+    const env = getEnvironment();
+    const assessments = env.APP_MODE === "DEVELOPMENT" ? await listAssessments(database, env, actor) : [];
+    const completed = await database.pool.query<{id:string;enrollment_id:string;results:Results}>("SELECT a.id,a.enrollment_id,a.results FROM assessment_attempts a JOIN enrollments e ON e.id=a.enrollment_id WHERE e.account_id=$1 AND a.phase='PRE' AND a.status<>'OPEN' ORDER BY a.finalized_at",[actor.id]);
+    const plans = completed.rows.map(row=>({attemptId:row.id,enrollmentId:row.enrollment_id,entries:learningPlan(row.results)}));
+    return { role: "STUDENT" as const, assessments, plans, memberships: memberships.map(row => ({
       ...row, startedAt: row.startedAt?.toISOString() ?? null, endedAt: row.endedAt?.toISOString() ?? null,
       // Unknown is different from 0%: no assessment/progress persistence exists yet.
       learningProgress: null,

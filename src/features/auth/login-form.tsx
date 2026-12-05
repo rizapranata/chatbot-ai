@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 export function LoginForm({ expired = false }: { expired?: boolean }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPending(true);
@@ -53,15 +54,31 @@ export function LoginForm({ expired = false }: { expired?: boolean }) {
         disabled={pending}
       />
       <label htmlFor="password">Kata sandi</label>
-      <input
-        id="password"
-        name="password"
-        type="password"
-        autoComplete="current-password"
-        required
-        maxLength={128}
-        disabled={pending}
-      />
+      <div className="auth-password">
+        <input
+          id="password"
+          name="password"
+          type={showPassword ? "text" : "password"}
+          autoComplete="current-password"
+          spellCheck={false}
+          autoCapitalize="none"
+          required
+          maxLength={128}
+          disabled={pending}
+        />
+        <button
+          className="auth-password-toggle"
+          type="button"
+          aria-controls="password"
+          aria-label={
+            showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"
+          }
+          disabled={pending}
+          onClick={() => setShowPassword((visible) => !visible)}
+        >
+          {showPassword ? "Sembunyikan" : "Lihat"}
+        </button>
+      </div>
       <p className="auth-error" role="alert">
         {error}
       </p>

@@ -1,0 +1,393 @@
+import { randomInt } from "node:crypto";
+import type { PoolClient } from "pg";
+import type { Database } from "../db/connection";
+import type { Environment } from "../../config/env";
+import { AppError } from "../http/errors";
+import { requireIdentity, type Identity } from "../auth/identity";
+import {
+  complete,
+  type AttemptView,
+  type Command,
+  type Phase,
+  type TierResponse,
+  type AssessmentEntry,
+} from "../../features/assessment/contracts";
+import { isOwnerDraft, type Instrument } from "./instrument";
+import {
+  learningPlan,
+  score,
+  type Results,
+  type ScoringVersion,
+} from "./scoring";
+
+type Row = {
+  scoring_version: ScoringVersion;
+  id: string;
+  enrollment_id: string;
+  phase: Phase;
+  instrument_id: string;
+  item_order: string[];
+  responses: Record<string, TierResponse>;
+  current_index: number;
+  revision: number;
+  started_at: Date;
+  deadline: Date;
+  status: AttemptView["status"];
+  results: Results | null;
+  finalized_at: Date | null;
+  payload: Instrument;
+};
+
+export async function transaction<T>(
+  db: Database,
+  fn: (c: PoolClient) => Promise<T>,
+): Promise<T> {
+  const c = await db.pool.connect();
+  try {
+    await c.query("BEGIN");
+    const v = await fn(c);
+    await c.query("COMMIT");
+    return v;
+  } catch (e) {
+    await c.query("ROLLBACK");
+    throw e;
+  } finally {
+    c.release();
+  }
+}
+
+function student(identity: Identity | null) {
+  const actor = requireIdentity(identity);
+  if (actor.role !== "STUDENT") throw new AppError("FORBIDDEN", 403);
+  return actor;
+}
+
+async function mode(c: PoolClient, env: Environment) {
+  const r = await c.query("SELECT mode FROM database_environment WHERE id=1");
+  if (r.rows[0]?.mode !== env.APP_MODE)
+    throw new AppError("SERVICE_UNAVAILABLE", 503);
+  // Research activation/release requires unresolved content/protocol gates, not a flag bypass.
+  if (env.APP_MODE !== "DEVELOPMENT")
+    throw new AppError("ASSESSMENT_BLOCKED", 409);
+}
+
+async function now(c: PoolClient): Promise<Date> {
+  return (await c.query("SELECT clock_timestamp() AS now")).rows[0].now;
+}
+
+export function shuffled(
+  ids: string[],
+  previous?: string[],
+  groups: string[][] = [],
+) {
+  const grouped = new Set(groups.flat());
+  const blocks = [
+    ...groups.map((g) => [...g]),
+    ...ids.filter((id) => !grouped.has(id)).map((id) => [id]),
+  ];
+  for (let i = blocks.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [blocks[i], blocks[j]] = [blocks[j], blocks[i]];
+  }
+  if (
+    previous &&
+    blocks.flat().every((v, i) => v === previous[i]) &&
+    blocks.length > 1
+  )
+    [blocks[0], blocks[1]] = [blocks[1], blocks[0]];
+  return blocks.flat();
+}
+
+async function finish(
+  c: PoolClient,
+  row: Row,
+  status: "SUBMITTED" | "TIMED_OUT",
+  time: Date,
+) {
+  const result = score(row.payload, row.responses, row.scoring_version);
+  const changed = await c.query(
+    "UPDATE assessment_attempts SET status=$2,results=$3::jsonb,finalized_at=$4,revision=revision+1 WHERE id=$1 RETURNING *",
+    [
+      row.id,
+      status,
+      JSON.stringify(result),
+      status === "TIMED_OUT" ? row.deadline : time,
+    ],
+  );
+  return { ...changed.rows[0], payload: row.payload } as Row;
+}
+
+async function expire(c: PoolClient, row: Row, time: Date) {
+  return row.status === "OPEN" && time >= row.deadline
+    ? finish(c, row, "TIMED_OUT", time)
+    : row;
+}
+
+function view(row: Row, time: Date): AttemptView {
+  const open = row.status === "OPEN";
+  return {
+    id: row.id,
+    phase: row.phase,
+    status: row.status,
+    revision: row.revision,
+    deadline: row.deadline.toISOString(),
+    serverNow: time.toISOString(),
+    currentIndex: row.current_index,
+    fixture: row.payload.fixture,
+    instrumentStatus: row.payload.status,
+    // Never serialize key, correct flags, categories, subtypes, private results or validation metadata.
+    items: open
+      ? row.item_order.map((id) => {
+          const i = row.payload.items.find((x) => x.id === id)!;
+          const ref = row.payload.items.find(
+            (x) => x.id === i.referencesItemId,
+          );
+          return {
+            id: i.id,
+            prompt: i.prompt,
+            ...(i.sourceNumber ? { sourceNumber: i.sourceNumber } : {}),
+            ...(ref
+              ? {
+                  reference: {
+                    sourceNumber: ref.sourceNumber!,
+                    prompt: ref.prompt,
+                  },
+                }
+              : {}),
+            answers: i.answers.map((o) => ({ id: o.id, text: o.text })),
+            reasons: i.reasons.map((o) => ({ id: o.id, text: o.text })),
+          };
+        })
+      : [],
+    responses: open ? row.responses : {},
+    plan: row.results ? learningPlan(row.results) : [],
+  };
+}
+
+async function owned(c: PoolClient, id: string, actor: Identity) {
+  const r = await c.query<Row>(
+    `SELECT a.*,i.payload FROM assessment_attempts a JOIN enrollments e ON e.id=a.enrollment_id JOIN instrument_versions i ON i.id=a.instrument_id WHERE a.id=$1 AND e.account_id=$2 FOR UPDATE OF a`,
+    [id, actor.id],
+  );
+  if (!r.rows[0]) throw new AppError("NOT_FOUND", 404);
+  return r.rows[0];
+}
+
+export async function accessAttempt(
+  db: Database,
+  env: Environment,
+  identity: Identity | null,
+  id: string,
+  command?: Command,
+) {
+  const actor = student(identity);
+  return transaction(db, async (c) => {
+    await mode(c, env);
+    let row = await owned(c, id, actor);
+    const time = await now(c);
+    row = await expire(c, row, time);
+    if (!command || row.status !== "OPEN") return view(row, time);
+    if (command.revision !== row.revision)
+      throw new AppError("REVISION_CONFLICT", 409);
+    if (command.action === "submit") {
+      if (!row.item_order.every((id) => complete(row.responses[id])))
+        throw new AppError("INCOMPLETE_RESPONSE", 422);
+      return view(await finish(c, row, "SUBMITTED", time), time);
+    }
+    if (command.action === "navigate") {
+      if (
+        command.index !== row.current_index &&
+        !complete(row.responses[row.item_order[row.current_index]])
+      )
+        throw new AppError("INCOMPLETE_RESPONSE", 422);
+      row.current_index = command.index;
+    } else {
+      if (command.itemId !== row.item_order[row.current_index])
+        throw new AppError("REVISION_CONFLICT", 409);
+      const item = row.payload.items.find((i) => i.id === command.itemId)!;
+      if (
+        (command.response.answer !== null &&
+          !item.answers.some((o) => o.id === command.response.answer)) ||
+        (command.response.reason !== null &&
+          !item.reasons.some((o) => o.id === command.response.reason))
+      )
+        throw new AppError("INVALID_INPUT", 400);
+      row.responses = { ...row.responses, [command.itemId]: command.response };
+    }
+    const updated = await c.query(
+      "UPDATE assessment_attempts SET responses=$2::jsonb,current_index=$3,revision=revision+1 WHERE id=$1 RETURNING *",
+      [id, JSON.stringify(row.responses), row.current_index],
+    );
+    return view({ ...updated.rows[0], payload: row.payload }, time);
+  });
+}
+
+export async function startAttempt(
+  db: Database,
+  env: Environment,
+  identity: Identity | null,
+  enrollmentId: string,
+  phase: Phase,
+) {
+  const actor = student(identity);
+  return transaction(db, async (c) => {
+    await mode(c, env);
+    const membership = (
+      await c.query(
+        `SELECT e.*,r.is_fixture AS run_fixture FROM enrollments e JOIN research_runs r ON r.id=e.research_run_id WHERE e.id=$1 AND e.account_id=$2 FOR UPDATE OF e`,
+        [enrollmentId, actor.id],
+      )
+    ).rows[0];
+    if (!membership) throw new AppError("NOT_FOUND", 404);
+    if (!membership.is_fixture || !membership.run_fixture)
+      throw new AppError("ASSESSMENT_BLOCKED", 409);
+    const existing = (
+      await c.query(
+        "SELECT id FROM assessment_attempts WHERE enrollment_id=$1 AND phase=$2",
+        [enrollmentId, phase],
+      )
+    ).rows[0];
+    if (existing) {
+      const row = await owned(c, existing.id, actor);
+      const time = await now(c);
+      return view(await expire(c, row, time), time);
+    }
+    const config = (
+      await c.query(
+        `SELECT cfg.*,i.payload FROM assessment_configs cfg JOIN instrument_versions i ON i.id=cfg.instrument_id WHERE cfg.run_id=$1 AND cfg.phase=$2`,
+        [membership.research_run_id, phase],
+      )
+    ).rows[0];
+    const time = await now(c);
+    if (
+      !config ||
+      (!config.payload.fixture &&
+        !(config.allow_owner_draft && isOwnerDraft(config.payload, phase))) ||
+      (config.payload.form && config.payload.form.phase !== phase) ||
+      time < config.opens_at ||
+      time >= config.closes_at
+    )
+      throw new AppError("ASSESSMENT_BLOCKED", 409);
+    let previous: string[] | undefined;
+    if (phase === "POST") {
+      const pre = (
+        await c.query(
+          "SELECT id FROM assessment_attempts WHERE enrollment_id=$1 AND phase='PRE'",
+          [enrollmentId],
+        )
+      ).rows[0];
+      if (!pre) throw new AppError("ASSESSMENT_BLOCKED", 409);
+      const row = await expire(c, await owned(c, pre.id, actor), time);
+      if (row.status === "OPEN") throw new AppError("ASSESSMENT_BLOCKED", 409);
+      previous = row.item_order;
+      if (config.payload.form || row.payload.form) {
+        if (
+          !config.payload.form ||
+          !row.payload.form ||
+          config.payload.form.pairId !== row.payload.form.pairId ||
+          config.payload.form.phase !== "POST" ||
+          row.payload.form.phase !== "PRE"
+        )
+          throw new AppError("ASSESSMENT_BLOCKED", 409);
+        if (
+          config.instrument_id === row.instrument_id ||
+          row.payload.items.some(
+            (i) =>
+              config.payload.items.find(
+                (j: Instrument["items"][number]) => j.id === i.id,
+              )?.prompt === i.prompt,
+          )
+        )
+          throw new AppError("ASSESSMENT_BLOCKED", 409);
+      }
+      // Parallel forms use stable item-slot IDs/concept mapping, not an arbitrary positional comparison.
+      if (
+        !row.payload.items.every((i) =>
+          config.payload.items.some(
+            (j: Instrument["items"][number]) =>
+              i.id === j.id &&
+              i.concept === j.concept &&
+              i.sourceNumber === j.sourceNumber,
+          ),
+        )
+      )
+        throw new AppError("ASSESSMENT_BLOCKED", 409);
+    }
+    const order = shuffled(
+      (config.payload as Instrument).items.map((i) => i.id),
+      previous,
+      config.payload.form?.consecutiveGroups,
+    );
+    const deadline = new Date(
+      Math.min(
+        time.getTime() + config.duration_seconds * 1000,
+        config.closes_at.getTime(),
+      ),
+    );
+    const inserted = await c.query(
+      `INSERT INTO assessment_attempts(enrollment_id,phase,instrument_id,item_order,started_at,deadline) VALUES($1,$2,$3,$4::jsonb,$5,$6) RETURNING *`,
+      [
+        enrollmentId,
+        phase,
+        config.instrument_id,
+        JSON.stringify(order),
+        time,
+        deadline,
+      ],
+    );
+    return view({ ...inserted.rows[0], payload: config.payload }, time);
+  });
+}
+
+export async function listAssessments(
+  db: Database,
+  env: Environment,
+  identity: Identity | null,
+): Promise<AssessmentEntry[]> {
+  const actor = student(identity);
+  // Access checks also close expired owned attempts, even if the worker was temporarily offline.
+  const ids = await db.pool.query(
+    "SELECT a.id FROM assessment_attempts a JOIN enrollments e ON e.id=a.enrollment_id WHERE e.account_id=$1 AND a.status='OPEN'",
+    [actor.id],
+  );
+  for (const row of ids.rows) await accessAttempt(db, env, actor, row.id);
+  return transaction(db, async (c) => {
+    await mode(c, env);
+    const rows = await c.query(
+      `SELECT e.id AS enrollment_id,c.code AS class_code,r.code AS run_code,p.phase,a.id AS attempt_id,a.status,
+   (e.is_fixture AND r.is_fixture AND (i.fixture OR (cfg.allow_owner_draft AND i.status='DRAFT' AND i.payload->'form'->>'phase'=p.phase)) AND clock_timestamp()>=cfg.opens_at AND clock_timestamp()<cfg.closes_at AND
+     (p.phase='PRE' OR EXISTS(SELECT 1 FROM assessment_attempts pre WHERE pre.enrollment_id=e.id AND pre.phase='PRE' AND pre.status<>'OPEN'))) AS ready
+   FROM enrollments e JOIN classes c ON c.id=e.class_id JOIN research_runs r ON r.id=e.research_run_id
+   CROSS JOIN (VALUES ('PRE'),('POST')) AS p(phase)
+   LEFT JOIN assessment_configs cfg ON cfg.run_id=r.id AND cfg.phase=p.phase
+   LEFT JOIN instrument_versions i ON i.id=cfg.instrument_id
+   LEFT JOIN assessment_attempts a ON a.enrollment_id=e.id AND a.phase=p.phase
+   WHERE e.account_id=$1 ORDER BY r.code,c.code,p.phase DESC`,
+      [actor.id],
+    );
+    return rows.rows.map((r) => ({
+      enrollmentId: r.enrollment_id,
+      classCode: r.class_code,
+      runCode: r.run_code,
+      phase: r.phase,
+      attemptId: r.attempt_id,
+      status: r.status,
+      ready: !!r.ready,
+      reason: r.ready
+        ? "Jadwal tes terbuka."
+        : "Instrumen, durasi atau jadwal belum siap. Posttest menunggu jadwal dan pengumpulan pretest.",
+    }));
+  });
+}
+
+export async function closeDueAttempts(db: Database, env: Environment) {
+  return transaction(db, async (c) => {
+    await mode(c, env);
+    const rows = await c.query<Row>(
+      `SELECT a.*,i.payload FROM assessment_attempts a JOIN instrument_versions i ON i.id=a.instrument_id WHERE a.status='OPEN' AND a.deadline<=clock_timestamp() ORDER BY a.deadline LIMIT 100 FOR UPDATE OF a SKIP LOCKED`,
+    );
+    for (const row of rows.rows)
+      await finish(c, row, "TIMED_OUT", row.deadline);
+    return rows.rowCount ?? 0;
+  });
+}

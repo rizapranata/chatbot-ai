@@ -15,7 +15,15 @@ export async function verifyDatabase(
       to_regclass('public.auth_user') IS NOT NULL AND
       to_regclass('public.auth_session') IS NOT NULL AND
       to_regclass('public.auth_credential') IS NOT NULL AND
-      to_regclass('public.login_throttle') IS NOT NULL
+      to_regclass('public.login_throttle') IS NOT NULL AND
+      to_regclass('public.instrument_versions') IS NOT NULL AND
+      to_regclass('public.assessment_attempts') IS NOT NULL AND
+      to_regclass('public.assessment_configs') IS NOT NULL AND
+      to_regclass('public.learning_configs') IS NOT NULL AND
+      to_regclass('public.learning_sessions') IS NOT NULL AND
+      to_regclass('public.learning_events') IS NOT NULL AND
+      EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='assessment_attempts' AND column_name='scoring_version') AND
+      EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='assessment_configs' AND column_name='allow_owner_draft')
     ) AS ready FROM database_environment WHERE id = 1
   `);
   if (

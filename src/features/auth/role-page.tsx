@@ -1,9 +1,9 @@
+import Link from "next/link";
+import { LearningPlan } from "@/features/assessment/components/learning-plan";
 import { redirect } from "next/navigation";
 import { currentIdentity } from "@/server/auth/current";
 import { getDatabase } from "@/server/db";
-import { getEnvironment } from "@/config/env";
 import { readDashboard } from "@/server/services/dashboard";
-import { DashboardShell } from "@/features/dashboard/shell";
 import { Unavailable } from "@/features/dashboard/unavailable";
 import { roleHome, type Role } from "./contracts";
 
@@ -13,12 +13,14 @@ export async function RolePage({ role }: { role: Role }) {
   if (identity.role !== role) redirect(roleHome[identity.role]);
   const data = await readDashboard(getDatabase(), identity);
   return (
-    <DashboardShell
-      identity={identity}
-      classLabel={data.role === "STUDENT" ? data.memberships.map(m => m.classCode).join(" · ") : undefined}
-      development={getEnvironment().APP_MODE === "DEVELOPMENT"}
-    >
-      <p className="eyebrow">{role === "STUDENT" ? "Beranda siswa" : role === "TEACHER" ? "Ringkasan guru" : "Ringkasan peneliti"}</p>
+    <>
+      <p className="eyebrow">
+        {role === "STUDENT"
+          ? "Beranda siswa"
+          : role === "TEACHER"
+            ? "Ringkasan guru"
+            : "Ringkasan peneliti"}
+      </p>
       <h1>
         {role === "STUDENT"
           ? `Halo, ${identity.username}. Siap menemukan sesuatu?`
@@ -38,17 +40,24 @@ export async function RolePage({ role }: { role: Role }) {
           <section id="diagnosis" className="dash-hero">
             <div>
               <p className="eyebrow">Langkah berikutnya</p>
-              <h2>Mulai dari apa yang kamu pikirkan</h2>
-              <p>Diagnosis awal mengajakmu memilih jawaban, alasan, dan keyakinan. Tes akan tersedia setelah instrumen dan jadwal siap.</p>
-              <Unavailable
-                primary
-                label="Mulai diagnosis awal"
-                reason={
-                  data.memberships.length
-                    ? "Pretest belum diimplementasikan; instrumen, durasi dan pembukaan tes belum siap. Tombol ini belum memulai tes. Tunggu arahan pengelola."
-                    : "Anda belum terdaftar dalam kelas. Hubungi pengelola untuk penempatan kelas sebelum diagnosis."
-                }
-              />
+              <h2>
+                {data.plans.length
+                  ? "Lanjutkan perjalanan konsepmu"
+                  : "Mulai dari apa yang kamu pikirkan"}
+              </h2>
+              <p>
+                Diagnosis awal mengajakmu memilih jawaban, alasan, dan
+                keyakinan. Ketersediaan tes mengikuti instrumen dan jadwal yang
+                disiapkan pengelola.
+              </p>
+              <Link className="dash-button primary" href="/siswa/tes">
+                {data.plans.length
+                  ? "Lihat tes & rencana kegiatan"
+                  : "Mulai diagnosis awal"}
+              </Link>
+              <small>
+                Durasi dan ketersediaan tes diperiksa server sebelum dimulai.
+              </small>
             </div>
             <div className="fluid-art" aria-hidden="true">
               <div className="vessel" />
@@ -56,20 +65,81 @@ export async function RolePage({ role }: { role: Role }) {
               <div className="vessel" />
             </div>
           </section>
-          <div className="journey-timeline" aria-label="Urutan perjalanan belajar, bukan persentase penyelesaian">
-            <div className="on"><small>01 · DIAGNOSIS</small><strong>Kenali pemahaman awal</strong></div>
-            <div><small>02 · BELAJAR</small><strong>Progres belum tersedia</strong></div>
-            <div><small>03 · REFLEKSI HASIL</small><strong>Posttest</strong></div>
+          {data.plans.map((plan) => (
+            <LearningPlan key={plan.attemptId} entries={plan.entries} />
+          ))}
+          <div
+            className="journey-timeline"
+            aria-label="Urutan perjalanan belajar, bukan persentase penyelesaian"
+          >
+            <div className="on">
+              <small>01 · DIAGNOSIS</small>
+              <strong>
+                {data.plans.length
+                  ? "Pretest dikumpulkan"
+                  : "Kenali pemahaman awal"}
+              </strong>
+            </div>
+            <div>
+              <small>02 · BELAJAR</small>
+              <strong>Progres belum tersedia</strong>
+            </div>
+            <div>
+              <small>03 · REFLEKSI HASIL</small>
+              <strong>Posttest</strong>
+            </div>
           </div>
           <section id="konsep" className="concept-section">
-            <div className="section-title"><h2>Tiga konsep, satu perjalanan</h2><Unavailable variant="text" label="Riwayat belajar" reason="Riwayat belajar belum tersedia." /></div>
+            <div className="section-title">
+              <h2>Tiga konsep, satu perjalanan</h2>
+              <Unavailable
+                variant="text"
+                label="Riwayat belajar"
+                reason="Riwayat belajar belum tersedia."
+              />
+            </div>
             <div className="concept-grid">
               {/* Static curriculum labels, not statistics or a generated learning plan. */}
               {[
-                {title:"Tekanan hidrostatis",icon:"≋",description:"Menghubungkan kedalaman dengan tekanan zat cair."},
-                {title:"Hukum Pascal",icon:"⇌",description:"Menelusuri penerusan tekanan dalam ruang tertutup."},
-                {title:"Hukum Archimedes",icon:"◒",description:"Memahami gaya apung dan keadaan benda."},
-              ].map(topic => <article className="concept-card" key={topic.title}><span className="topic-icon" aria-hidden="true">{topic.icon}</span><h3>{topic.title}</h3><p>{topic.description}</p><div className="concept-foot"><span className="dash-badge gray">Setelah diagnosis</span><Unavailable variant="compact" label="Lihat" accessibleLabel={`Lihat status ${topic.title}`} reason="Rencana kegiatan akan tersedia setelah hasil pretest tercatat. Saat ini belum ada kegiatan yang dapat dibuka." /></div></article>)}
+                {
+                  title: "Tekanan hidrostatis",
+                  icon: "≋",
+                  description:
+                    "Menghubungkan kedalaman dengan tekanan zat cair.",
+                },
+                {
+                  title: "Hukum Pascal",
+                  icon: "⇌",
+                  description:
+                    "Menelusuri penerusan tekanan dalam ruang tertutup.",
+                },
+                {
+                  title: "Hukum Archimedes",
+                  icon: "◒",
+                  description: "Memahami gaya apung dan keadaan benda.",
+                },
+              ].map((topic) => (
+                <article className="concept-card" key={topic.title}>
+                  <span className="topic-icon" aria-hidden="true">
+                    {topic.icon}
+                  </span>
+                  <h3>{topic.title}</h3>
+                  <p>{topic.description}</p>
+                  <div className="concept-foot">
+                    <span className="dash-badge gray">
+                      {data.plans.length
+                        ? "Kegiatan belum tersedia"
+                        : "Setelah diagnosis"}
+                    </span>
+                    <Unavailable
+                      variant="compact"
+                      label="Lihat"
+                      accessibleLabel={`Lihat status ${topic.title}`}
+                      reason="Rencana kegiatan akan tersedia setelah hasil pretest tercatat. Saat ini belum ada kegiatan yang dapat dibuka."
+                    />
+                  </div>
+                </article>
+              ))}
             </div>
           </section>
           <section id="perjalanan" className="dash-panel">
@@ -110,7 +180,6 @@ export async function RolePage({ role }: { role: Role }) {
               </div>
             )}
           </section>
-
         </>
       ) : (
         <>
@@ -184,6 +253,6 @@ export async function RolePage({ role }: { role: Role }) {
           )}
         </>
       )}
-    </DashboardShell>
+    </>
   );
 }

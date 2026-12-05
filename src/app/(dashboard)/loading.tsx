@@ -1,8 +1,8 @@
 export default function Loading() {
   return (
-    <main className="dashboard-loading" role="status" aria-live="polite">
-      <h1>Memuat ruang Anda…</h1>
-      <p>Memeriksa sesi dan mengambil data yang dapat Anda akses.</p>
-    </main>
+    <section className="dashboard-loading" role="status" aria-live="polite">
+      <h1>Memuat konten halaman…</h1>
+      <p>Mengambil data halaman yang dapat Anda akses.</p>
+    </section>
   );
 }

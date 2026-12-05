@@ -1,6 +1,166 @@
 # Status implementasi FluBot
 
-Tanggal pembaruan: 3 Desember 2026 (Asia/Jakarta).
+Tanggal pembaruan: 5 Desember 2026 (Asia/Jakarta).
+
+## Toggle kata sandi login — 5 Desember 2026
+
+Input password kini memiliki tombol Lihat/Sembunyikan, default tersembunyi.
+Tombol tidak melakukan submit dan mengikuti status pending form. Nama aksesibel
+menjelaskan aksi serta merujuk input password. Alur login tetap sama.
+Pemeriksaan: ESLint, TypeScript dan diff; interaksi browser belum diuji langsung.
+
+## Desain login mengikuti wireframe — 5 Desember 2026
+
+Halaman /login menggunakan dua panel, warna, font lokal, logo tetes, ilustrasi
+bejana dan ukuran responsif dari HTML wireframe. Perubahan hanya markup/CSS;
+LoginForm, endpoint auth, validasi, sesi dan redirect tetap. Kontrol pemilihan
+peran, pendaftaran serta navigasi demo tidak ditambahkan. Style panel login
+terpisah dari halaman error yang memakai auth-shell/auth-card.
+ESLint, TypeScript dan git diff --check lulus. Pemeriksaan visual browser belum
+tersedia (browser access host unavailable); belum mengklaim kesamaan pixel.
+Cara mencoba: pnpm dev lalu /login; Docker perlu rebuild image.
+
+## Tahap 5 — mesin tersedia untuk uji DEVELOPMENT
+
+Matriks delapan tahap, snapshot plan/target, urutan subkonsep tetap, pemisahan
+aktivitas–hasil tes–penguasaan, bantuan terpisah, prediksi awal, event audit,
+revision/idempotency dan UI autosave/resume sudah diterapkan. Migrasi 0004 menjaga
+konfigurasi/event/prediksi/final tetap immutable. API menolak lompatan tahap,
+restart, inferensi keyakinan, verdict evaluator dan klaim video dari client.
+Tidak menambah dependency atau mengubah hasil pretest dan keputusan penelitian.
+
+Pemeriksaan 5 Desember 2026: 36 tes unit/markup, 8 integrasi pembelajaran dengan
+migrasi database kosong, 13 regresi assessment, lint, TypeScript dan production build lulus. Smoke HTTP
+production lulus: provisioning/login/role/session, pretest 15 butir, konfigurasi
+learning CLI, halaman ruang belajar, transisi refleksi/penerapan, privasi DTO dan
+resume final. Database `flubot_test_stage5_*` pada container khusus
+`flubot-stage5-audit`; database pengguna/penelitian tidak disentuh. Container uji dihentikan setelah
+verifikasi tanpa menghapus volumenya. git diff --check lulus.
+
+| AC | Capaian dan batas |
+| --- | --- |
+| AC01 | Delapan tahap/loop target dan prediksi salah lengkap teruji domain; video runtime masih mengunci analisis |
+| AC02 | Field wajib dan observasi/rentang/unit/kontrol teruji; kebenaran semantik hanya simulasi evaluator fixture |
+| AC03 | Dua klarifikasi per pertanyaan, tiga petunjuk per target/tahap, reanswer dan resume teruji |
+| AC04 | Supported/unmastered/unassessable berbeda; gagal belajar tetap dapat posttest terjadwal |
+| AC08 | Urutan subkonsep tetap, API menolak lompatan, jadwal POST menghentikan tulisan belajar; release guru UI belum dibuat |
+| AC09 | Hasil/prediksi immutable dan target tersimpan; pengecualian kesalahan teknis tidak diaktifkan tanpa rubrik tervalidasi |
+| AC10 | Restart/downgrade K01/K02 diblokir, tidak menerima keyakinan chat |
+
+Batas: RESEARCH diblokir. Evaluator dan materi di layar hanya fixture sintetis;
+draf pretest asli tidak dipasangkan diam-diam dengan fixture. Penyelidikan runtime
+berhenti sebelum analisis sampai bukti video Tahap 6 tersedia. SC fixture dapat
+selesai. Semantik/validasi ilmiah, review guru, browser nyata (autosave/keyboard/
+mobile), beban 35 siswa, Windows dan image Docker baru belum diuji. K01–K07 tetap
+terbuka, M04 sementara, hanya R01/R06 disetujui. Tidak ada deploy/aktivasi penelitian.
+Panduan mencoba: [LEARNING.md](LEARNING.md). Berikutnya Tahap 6 dan finalisasi paket
+pembelajaran/evaluator; jangan menafsirkan fixture sebagai kesiapan penelitian.
+
+## Loading hanya konten — 5 Desember 2026
+
+Shared layout dashboard sekarang memiliki sidebar/navbar dan SessionControls; page
+beranda/tes hanya merender konten. Loading/error berada di dalam dash-content,
+menu aktif dan breadcrumb mengikuti URL, kembali ke beranda memakai Next Link.
+Shell dipertahankan pada navigasi client-side; hard reload/login baru memuat shell
+kembali. Pemeriksaan peran/sesi tetap pada page dan API, tidak hanya layout.
+
+Lint, TypeScript, 25 tes unit/markup, production build dan git diff --check lulus.
+Smoke test production HTTP tambahan lulus pada database kosong flubot_test_loading_http:
+setiap halaman peran dan tes memiliki tepat satu sidebar/navbar/main; breadcrumb tes,
+login, redirect peran, sesi, autosave dan submit tetap berfungsi. Skrip verifikasi
+menyimpan assertions ini. Container fixture dihentikan tanpa menghapus data uji.
+
+Uji browser dicoba tetapi CUA melaporkan browser access host unavailable (apps/browsers
+kosong). Persistensi DOM saat klik/navigasi, keyboard/mobile dan throttling jaringan
+belum dapat diverifikasi langsung; HTTP/markup bukan penggantinya. Image Docker baru
+juga belum diuji. Tidak ada perubahan database pengguna.
+AC07/AC13 terkait shell/privacy/access tidak diubah aturan domainnya. Tidak ada
+migrasi/data/dependency baru. Cara coba: navigasi /siswa ↔ /siswa/tes melalui menu,
+termasuk saat jaringan lambat; sidebar/navbar harus tetap terlihat dan interaktif.
+Jika memakai Docker, rebuild image untuk memakai perubahan ini. Detail: DASHBOARD.md.
+
+## R01/R06 disetujui dan diimplementasikan — 5 Desember 2026
+
+R01: attempt baru memakai scoring v2; kosong/parsial berkategori LK dengan completeness
+UNANSWERED/INCOMPLETE terpisah. Migrasi 0003 memberi semua attempt existing versi v1,
+termasuk yang masih OPEN. Hasil final lama tetap identik dan tidak dihitung ulang;
+versi scoring dikunci trigger. Delapan kombinasi tier lengkap tidak berubah.
+
+R06: form paralel menyimpan provenance, pasangan slot, nomor sumber dan kelompok
+berurutan. Shuffle blok menjaga 8→9; post order berbeda dan tersimpan. UI menunjukkan
+nomor sumber/konteks rujukan tanpa kunci/kategori. Draf asli versi 2 tetap non-fixture,
+bisa diuji hanya dengan allowOwnerDraft=true pada run/enrollment fixture DEVELOPMENT.
+Tidak membuka RESEARCH, signup, release guru atau pengacakan opsi R07.
+
+Pemeriksaan: 25 unit/markup, 13 integrasi assessment, 15 regresi auth/dashboard lulus.
+Uji upgrade terpisah membuktikan JSON final lama identik, attempt lama yang terbuka
+tetap v1, dan hasil final tetap immutable. Schema/checksum kedua paket draf asli,
+TypeScript dan ESLint lulus. Database khusus flubot_test_* pada container
+flubot-r01-r06-audit; tidak menyentuh data pengguna/penelitian. Build Next lulus setelah cache verifikasi dipindahkan dan build dijalankan ulang.
+Panic awal/ulang terkait izin port lokal Turbopack; tidak mengubah konfigurasi aplikasi.
+Production HTTP lulus: CLI provisioning/impor/config, login/izin/sesi, 15 save/navigasi,
+submit dan rencana privat. git diff --check lulus. Container fixture dihentikan setelah
+pengujian tanpa menghapus volume; database aplikasi pengguna tidak dimigrasikan.
+
+AC05/06/09: scoring versi dan kelengkapan, validasi navigasi/submit, immutability.
+AC07/14: dua form, urutan tersimpan, konteks nomor sumber, privasi dan transaksi.
+Belum uji browser nyata, beban 35 siswa, Docker image baru, Windows, validasi ahli
+atau kesetaraan empiris soal. R02–R05/R07–R12 belum disetujui; K01–K07 terbuka,
+M04 sementara, durasi eksplisit tanpa default. Panduan coba: ASSESSMENT.md bagian R01/R06.
+
+## Review revisi resmi pemilik tesis — menunggu persetujuan penerapan
+
+Sumber `CONFIRM_ANSWER.md` dan QnA PDF 32 halaman dibaca. Pengguna menyatakan PDF
+sebagai revisi resmi tetapi meminta daftar perubahan untuk disetujui dahulu.
+Durasi tetap konfigurasi eksplisit, belum final. Lihat [REVISION_REVIEW.md](REVISION_REVIEW.md)
+untuk R01–R12, konflik dan urutan implementasi. Tidak mengubah PRD/scoring/data lama.
+
+Enam PDF dan empat MP4 diterima; checksum/status ada di CONTENT_INVENTORY.json.
+Dua paket pre/post DRAFT non-fixture disiapkan privat, masing-masing 15 butir/5 per subkonsep,
+kunci mengikuti tabel sumber, pasangan berdasarkan nomor sumber. Kedua paket lolos
+schema Zod existing; belum diimpor ke DB/diaktifkan. Dependensi butir 8→9 wajib ditangani
+sebelum digunakan. Koreksi: “bahan belum diberikan” pada riwayat di bawah sekarang
+berarti validasi/finalisasi belum diberikan, bukan file fisiknya tidak ada.
+
+PDF diperiksa melalui ekstraksi 32 halaman dan rendering halaman kritis; review visual
+penuh/transkripsi semua rumus, pemetaan halaman materi, validasi ahli, pemetaan video,
+Tabel 3.14 uji mandiri lengkap dan kebijakan konflik belum selesai. Raw materi/video
+kini dikecualikan dari build Docker. Tidak menambah dependency, migrasi, deployment,
+atau menutup K01–K07/M04. Capaian AC runtime belum bertambah hanya karena bahan diterima.
+
+## Tahap 4 — instrumen/attempt tersedia untuk DEVELOPMENT
+
+Impor versi DRAFT/VALIDATED, 15 butir/5 per subkonsep, konfigurasi durasi/jendela
+wajib, attempt dengan order tersimpan, revision/ack autosave, navigasi tiga tier,
+submit lengkap, worker deadline, klasifikasi deterministik dan hasil immutable
+sudah diimplementasikan. UI `/siswa/tes` dan dashboard menampilkan rencana pascates
+melalui DTO aman. Tidak menambah dependency, mengubah keputusan riset, menjalankan
+migrasi pada database pengguna, atau deploy. Panduan lengkap: [ASSESSMENT.md](ASSESSMENT.md).
+
+Bukti: 22 tes unit/markup, 11 integrasi assessment, 15 regresi auth/dashboard, 5 regresi fondasi/migrasi database kosong,
+production HTTP (impor, konfigurasi, 15 save/navigasi, submit, rencana privat),
+TypeScript, lint dan build Next lulus. Uji menggunakan container khusus
+`flubot-stage4-audit`, database `flubot_test_stage4_*`, hanya fixture sintetis.
+Worker CLI --once diuji tanpa akses browser, termasuk timeout dan transaksi balapan.
+Validasi Compose dengan credential sintetis dan git diff --check lulus. Container
+uji dihentikan tanpa menghapus volume; server/database pengguna tidak diubah.
+
+AC05 teruji deterministik; AC06 aturan server teruji/UI perlu uji browser;
+AC07 order dan privasi payload teruji; AC08 parsial (jadwal POST, bukan completion;
+release guru dan urutan kegiatan belum tersedia); AC09 parsial (hasil immutable,
+mesin target teknis belum tersedia); AC14 transaksi/resume/dua tab/deadline teruji,
+interaksi browser nyata dan beban 35 siswa belum diuji.
+
+Paket instrumen asli, PDF tervalidasi dan durasi disetujui belum diberikan.
+RESEARCH tetap diblokir, run DRAFT; K01–K07 terbuka dan M04 sementara. Label VALIDATED
+memerlukan referensi bukti, bukan pengesahan otomatis kualitas instrumen. Belum diuji:
+keyboard/mobile/browser nyata, image Docker baru dengan worker, Windows, backup/restore,
+crash host dan beban 35 siswa. Berikutnya: review instrumen/durasi, uji browser,
+lalu tahap mesin kegiatan hanya setelah instruksi pengguna.
+
+Catatan Tahap 0–3 di bawah adalah riwayat; status rencana pascapretest yang sebelumnya
+belum tersedia telah digantikan implementasi Tahap 4. Progres belajar tetap menunggu
+mesin kegiatan; tidak diturunkan dari sesi login.
 
 ## Penyelarasan visual dashboard dengan wireframe HTML
 

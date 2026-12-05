@@ -15,3 +15,10 @@ coverage
 
 # Local provisioning input may contain passwords.
 akun*.json
+
+# Private assessment instruments and answer keys.
+private-instruments/
+
+# Owner source packages are private review inputs, not runtime/public assets.
+docs/materi/
+docs/video/

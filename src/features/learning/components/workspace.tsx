@@ -1,0 +1,46 @@
+"use client";
+import { useCallback,useEffect,useState } from "react";
+import Link from "next/link";
+import { stageLabels,type Evidence,type LearningView } from "../contracts";
+const labels:Record<string,string>={opinion:"Pendapat",reason:"Alasan",independent:"Variabel bebas",observed:"Variabel diamati",question:"Pertanyaan penyelidikan",prediction:"Prediksi",pattern:"Pola data",comparison:"Perbandingan dengan prediksi",concept:"Kesimpulan konsep",reflection:"Refleksi",answer:"Jawaban penerapan",control:"Variabel kontrol",observations:"Pengamatan fixture (JSON)"};
+async function api<T>(path:string,body?:unknown,method="POST"):Promise<T>{
+ const r=await fetch(path,{cache:"no-store",...(body?{method,headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})});
+ if(r.status===401){window.location.replace("/login?reason=expired");throw new Error("Sesi berakhir.");}
+ const v=await r.json();if(!r.ok)throw new Error(v.error?.message??"Koneksi gagal.");return v.data;
+}
+export function LearningWorkspace(){
+ const [entries,setEntries]=useState<{enrollmentId:string;classCode:string}[]|null>(null),[session,setSession]=useState<LearningView|null>(null);
+ const [inputs,setInputs]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[error,setError]=useState(""),[paused,setPaused]=useState(false),[dirty,setDirty]=useState(false);
+ const adopt=useCallback((v:LearningView)=>{setDirty(false);setSession(v);setInputs(Object.fromEntries(Object.entries(v.draft).map(([k,x])=>[k,typeof x==="string"?x:JSON.stringify(x,null,2)])));},[]);
+ const load=useCallback(async()=>{setBusy(true);setError("");try{const id=new URLSearchParams(window.location.search).get("session");if(id)adopt(await api<LearningView>(`/api/learning?id=${encodeURIComponent(id)}`));else setEntries(await api("/api/learning"));setPaused(false);}catch(e){setError(e instanceof Error?e.message:"Belum tersedia.");}finally{setBusy(false);}},[adopt]);
+ useEffect(()=>{const t=setTimeout(()=>void load(),0);return()=>clearTimeout(t);},[load]);
+ async function start(enrollmentId:string){setBusy(true);setError("");try{const v=await api<LearningView>("/api/learning",{enrollmentId});adopt(v);window.history.replaceState(null,"",`?session=${v.id}`);}catch(e){setError(e instanceof Error?e.message:"Belum tersedia.");}finally{setBusy(false);}}
+ const send=useCallback(async(action:"save"|"submit")=>{
+  if(!session||busy)return;setBusy(true);setError("");
+  try{
+   const evidence:Evidence=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,k==="observations"?JSON.parse(v||"[]"):v]));
+   adopt(await api<LearningView>(`/api/learning?id=${session.id}`,{action,revision:session.revision,commandId:crypto.randomUUID(),questionId:session.questionId,evidence},"PATCH"));
+  }catch(e){setPaused(true);setError(e instanceof Error?e.message:"Belum tersimpan. Muat status server sebelum mencoba kembali.");}finally{setBusy(false);}
+ },[session,busy,inputs,adopt]);
+ useEffect(()=>{
+  if(!dirty||busy||paused||!session?.writable)return;
+  if(inputs.observations){try{JSON.parse(inputs.observations);}catch{return;}}
+  const timer=setTimeout(()=>void send("save"),900);return()=>clearTimeout(timer);
+ },[dirty,busy,paused,session,inputs,send]);
+ return <>
+  <p className="eyebrow">Ruang belajar</p><h1>{session?`${session.concept} · ${stageLabels[session.stage]}`:"Kegiatan belajar"}</h1>
+  <p className="dash-badge">DEVELOPMENT · EVALUATOR DAN MATERI FIXTURE SINTETIS · BUKAN PENELITIAN</p>
+  <p>Belum ada evaluator jawaban bebas atau paket pembelajaran tervalidasi. Mode ini hanya menguji alur perangkat lunak.</p>
+  {error&&<section role="alert" className="dash-panel"><p>{error}</p><button className="dash-button" disabled={busy} onClick={()=>void load()}>Muat status server (buang isian lokal)</button></section>}
+  {!session&&<>{!entries&&!error&&<p role="status">Memuat kelas…</p>}{entries?.length===0&&<p>Belum ada kelas. Hubungi pengelola.</p>}{entries?.map(e=><section className="dash-panel" key={e.enrollmentId}><h2>{e.classCode}</h2><p>Memerlukan pretest fixture final dan jadwal fixture eksplisit. Draf asli menunggu paket target/rubrik tervalidasi.</p><button disabled={busy} className="dash-button" onClick={()=>void start(e.enrollmentId)}>Mulai / lanjutkan uji kegiatan</button></section>)}</>}
+  {session&&<>
+   <section className="dash-panel"><p>{session.prompt}</p><p role="status">{session.feedback}</p><p>Klarifikasi: {session.clarifications}/2 · Petunjuk: {session.hints}/3</p><p>Revisi tersimpan: {session.revision}. {dirty?"Isian belum tersimpan. Autosave menunggu jeda mengetik (JSON pengamatan harus valid).":"Isian telah mendapat ack server."}</p>
+   {session.stage==="INVESTIGATION"&&<p>Fixture: minimal tiga x berbeda, 0–10, unitX=u, unitY=v, kontrol terisi. Format: [{'{"x":1,"y":2,"unitX":"u","unitY":"v"}'}]. Video belum tersedia sehingga analisis tetap terkunci.</p>}
+   {session.fields.map(field=><label className="learning-field" key={field}>{labels[field]??field}<textarea rows={3} maxLength={4000} disabled={busy||paused||!session.writable} value={inputs[field]??""} onChange={e=>{setInputs({...inputs,[field]:e.target.value});setDirty(true);}}/></label>)}
+   <div className="test-actions"><button className="dash-button" disabled={busy||paused||!session.writable} onClick={()=>void send("save")}>Simpan isian</button><button className="dash-button primary" disabled={busy||paused||!session.writable} onClick={()=>void send("submit")}>Kirim bukti</button></div>
+   <p>Restart/perubahan jalur belum diizinkan (K01/K02). Kegiatan dengan bantuan tidak otomatis berarti menguasai.</p></section>
+   <section className="dash-panel"><h2>Riwayat kegiatan tersimpan</h2>{!session.history.length?<p>Belum ada bukti dikirim.</p>:session.history.map((e,i)=><article key={i}><h3>{stageLabels[e.stage]}</h3><p>{e.feedback}</p><pre className="learning-evidence">{JSON.stringify(e.evidence,null,2)}</pre><time dateTime={e.at}>{e.at}</time></article>)}</section>
+  </>}
+  <Link href="/siswa/tes" className="dash-button">Lihat jadwal tes</Link>
+ </>;
+}

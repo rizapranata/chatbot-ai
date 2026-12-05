@@ -174,6 +174,6 @@ describe("dashboard DB scope and student payload", () => {
     const empty = await readDashboard(database, actor(randomUUID(),"TEACHER"));
     expect(empty).toMatchObject({classrooms:[],participantCount:0});
     const student = await readDashboard(database, actor(randomUUID(),"STUDENT"));
-    expect(student).toEqual({role:"STUDENT",memberships:[]});
+    expect(student).toEqual({role:"STUDENT",memberships:[],assessments:[],plans:[]});
   });
 });

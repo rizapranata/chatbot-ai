@@ -1,0 +1,10 @@
+import { z } from "zod";
+export const stages = ["ORIENTATION","PROBLEM","PREDICTION","INVESTIGATION","ANALYSIS","CONCLUSION","REFLECTION","APPLICATION"] as const;
+export type Stage = typeof stages[number];
+export const stageLabels: Record<Stage,string> = {ORIENTATION:"Orientasi",PROBLEM:"Perumusan masalah",PREDICTION:"Prediksi",INVESTIGATION:"Penyelidikan",ANALYSIS:"Analisis",CONCLUSION:"Kesimpulan",REFLECTION:"Refleksi",APPLICATION:"Penerapan"};
+const text=z.string().max(4000);
+export const evidenceSchema=z.object({opinion:text.optional(),reason:text.optional(),independent:text.optional(),observed:text.optional(),question:text.optional(),prediction:text.optional(),pattern:text.optional(),comparison:text.optional(),concept:text.optional(),reflection:text.optional(),answer:text.optional(),control:text.optional(),observations:z.array(z.object({x:z.number().finite(),y:z.number().finite(),unitX:z.string().max(30),unitY:z.string().max(30)}).strict()).max(30).optional()}).strict();
+export type Evidence=z.infer<typeof evidenceSchema>;
+export const commandSchema=z.object({action:z.enum(["save","submit"]),revision:z.number().int().nonnegative(),commandId:z.uuid(),questionId:z.string().min(1).max(200),evidence:evidenceSchema}).strict();
+export type LearningCommand=z.infer<typeof commandSchema>;
+export type LearningView={id:string;revision:number;fixture:true;writable:boolean;status:"IN_PROGRESS"|"COMPLETED"|"BLOCKED";concept:string;stage:Stage;targetNumber:number;questionId:string;prompt:string;fields:string[];draft:Evidence;feedback:string;clarifications:number;hints:number;explanationShown:boolean;history:{at:string;stage:Stage;feedback:string;evidence:Evidence}[]};

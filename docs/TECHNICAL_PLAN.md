@@ -394,3 +394,43 @@ AC07 baru mencakup pencegahan kebocoran payload siswa; order pre/post menunggu t
 AC13 diuji untuk scope dashboard; override/posttest menunggu fitur terkait.
 K01–K07 tetap terbuka; M04 sementara. Browser automation belum tersedia pada lingkungan
 ini sehingga keyboard/viewport harus diverifikasi sebelum mengklaim Tahap 3 penuh.
+
+## Pembaruan Tahap 4 (4 Desember 2026)
+
+Assessment memakai folder fitur untuk kontrak/UI dan server/assessment untuk impor,
+scoring, service dan HTTP. Snapshot respons JSONB pada satu attempt dipilih karena
+15 butir tetap dan atomisitas revision/posisi/jawaban/hasil; transaksi row-lock serta
+trigger immutable menjaga race. Worker PostgreSQL SKIP LOCKED setiap 2 detik berjalan
+terpisah dari Next/browser. Durasi dan release window adalah konfigurasi eksplisit,
+bukan konstanta penelitian. Tidak menambah dependency atau mengganti versi lockfile.
+Rincian dan batas AC: ASSESSMENT.md dan IMPLEMENTATION_STATUS.md.
+
+## R01/R06 — 5 Desember 2026
+
+Scoring version dipin pada attempt, bukan konfigurasi global yang dapat mengubah hasil
+lama. Migrasi menandai existing v1 dan default baru v2; completeness terpisah dari
+kategori analisis. Metadata form paralel dan dependency butir berada pada versi
+instrumen immutable. Pengacakan per blok mempertahankan konteks sumber 8→9.
+allowOwnerDraft pada konfigurasi immutable adalah opt-in hanya untuk run fixture
+DEVELOPMENT; flag instrumen asli tetap false. Tidak menambah dependency/ubah lockfile.
+
+## Implementasi Tahap 5 — 5 Desember 2026
+
+Mesin murni `src/server/learning/machine.ts` memakai matriks delapan tahap dan
+snapshot plan dari pretest final. Target tetap berurutan; evaluator terstruktur
+berada di luar mesin dan tidak menerima akses DB/tools. Saat ini hanya evaluator
+sintetis DEVELOPMENT; tidak ada default pass pada RESEARCH. Paket asli/rubrik
+belum boleh memakai mapping fixture. K01–K07/M04 dan persetujuan R01/R06 tetap.
+
+Pilihan penyimpanan tahap ini: learning_configs immutable, learning_sessions dengan
+snapshot plan/state JSONB bertipe dan revision, learning_events append-only.
+Counter, prediksi, penguasaan dan posisi disimpan atomik dengan event agar resume
+dan dua tab konsisten. Tidak membuat tabel/CRUD fitur media/AI sebelum dibutuhkan.
+Trigger menjaga origin, prediksi awal dan state final; evaluator/plan/machine
+memiliki versi. Endpoint DTO siswa memisahkan diagnosis internal dari kegiatan.
+
+Tidak ada dependency baru; versi stack/lockfile tetap. MediaReady hanya bukti
+internal server, bukan field API. HTTP selalu menahan transisi penyelidikan sampai
+integrasi bukti video Tahap 6 tersedia. Jalur penguatan dapat diuji selesai dengan
+fixture. AC01–04/08–10 terbukti pada mesin/API fixture, belum sertifikasi riset.
+Panduan, matriks, batas dan perintah: [LEARNING.md](LEARNING.md).

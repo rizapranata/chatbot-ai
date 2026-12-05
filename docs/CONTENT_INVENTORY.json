@@ -1,0 +1,88 @@
+{
+  "reviewedAt": "2026-12-05",
+  "sourceConfirmation": "docs/CONFIRM_ANSWER.md",
+  "status": "RECEIVED_NOT_VALIDATED",
+  "researchReady": false,
+  "files": [
+    {
+      "path": "docs/materi/Giancoli-Physics-Principles-with-Applications-7th-c2014-txtbk-1.pdf",
+      "bytes": 773256,
+      "sha256": "fef8fa9d5b73ba2bdea10dd5d7d04de81557c61c299c80764581383ea202f215",
+      "kind": "MATERIAL_CANDIDATE",
+      "validation": "PENDING",
+      "published": false
+    },
+    {
+      "path": "docs/materi/Halliday, D., Resnick, R., & Walker, J. (2021). Fundamentals of Physics (12th ed.). Hoboken, NJ John Wiley & Sons.-428-441.pdf",
+      "bytes": 573835,
+      "sha256": "ef99c5173700def014b2366992229a9a7bbe27234a16e96978346d78b400834c",
+      "kind": "MATERIAL_CANDIDATE",
+      "validation": "PENDING",
+      "published": false
+    },
+    {
+      "path": "docs/materi/Modul Fluida Statis.pdf",
+      "bytes": 74428276,
+      "sha256": "0aa514188f55ff1f0a61daad4be29506d4a8cea36f9c4b21f79a0d180cbd3fd0",
+      "kind": "MATERIAL_CANDIDATE",
+      "validation": "PENDING",
+      "published": false
+    },
+    {
+      "path": "docs/materi/QnA_FluBot.pdf",
+      "bytes": 513772,
+      "sha256": "5ae112b14ac182b255d542fae2c4d4682b38efb4ec46ddadde45274b95b9b6d4",
+      "kind": "ASSESSMENT_PRIVATE",
+      "validation": "PENDING",
+      "published": false
+    },
+    {
+      "path": "docs/materi/Serway, Jewett - Physics for Scientists and Engineers with Modern Physics, 9th Ed-453-462.pdf",
+      "bytes": 1337107,
+      "sha256": "807e18a0927905baadf36b21de2bb50c8d6bac499e022c582b625761c023e808",
+      "kind": "MATERIAL_CANDIDATE",
+      "validation": "PENDING",
+      "published": false
+    },
+    {
+      "path": "docs/materi/Walker, J. S. (2022). Physics (5th ed.). Hoboken, NJ Pearson.-539-553.pdf",
+      "bytes": 3393556,
+      "sha256": "4f4b6f61dab51fd86bc419762c959b3efdd1e72284765b00f8530340ab3105f9",
+      "kind": "MATERIAL_CANDIDATE",
+      "validation": "PENDING",
+      "published": false
+    },
+    {
+      "path": "docs/video/Hukum Archimedes.MP4",
+      "bytes": 6586429,
+      "sha256": "399c403a0f8bc3ff74a756c7dd3912860c690d89231e63ddb6e838bf4d6d84a8",
+      "kind": "VIDEO_CANDIDATE",
+      "validation": "PENDING",
+      "published": false
+    },
+    {
+      "path": "docs/video/Hukum Pascal.MP4",
+      "bytes": 4548762,
+      "sha256": "90aa88a007768033494ad7d593eb7d2a06859520359bc2966a99b19199731ca1",
+      "kind": "VIDEO_CANDIDATE",
+      "validation": "PENDING",
+      "published": false
+    },
+    {
+      "path": "docs/video/Tekanan hidrostatis .MP4",
+      "bytes": 6423410,
+      "sha256": "1d9311efc4b1134252093b954051de269d6b1b9d7fca89ce48366d8c8d42b5a6",
+      "kind": "VIDEO_CANDIDATE",
+      "validation": "PENDING",
+      "published": false
+    },
+    {
+      "path": "docs/video/Tekanan.MP4",
+      "bytes": 6794312,
+      "sha256": "0856df0bd719fedc3efcae8a85f03676de19ddecc0a0f94085922d0355659a47",
+      "kind": "VIDEO_CANDIDATE",
+      "validation": "PENDING",
+      "published": false
+    }
+  ]
+}

@@ -128,3 +128,24 @@ Output berada di `.next-verification`, diabaikan Git/ESLint. Flag ini hanya memi
 lokasi artefak build, tidak memberi izin atau mengaktifkan mode penelitian.
 
 Panduan dashboard, cakupan AC07/AC13 dan batas verifikasi: [DASHBOARD.md](docs/DASHBOARD.md).
+
+## Instrumen dan tes (Tahap 4)
+
+Panduan impor versi instrumen, konfigurasi durasi/jadwal, fixture dan worker deadline:
+[docs/ASSESSMENT.md](docs/ASSESSMENT.md). Halaman siswa: `/siswa/tes`. Docker menjalankan
+worker otomatis; native memerlukan terminal kedua `pnpm assessment:worker`.
+Paket nyata/durasi penelitian belum tersedia, sehingga hanya fixture DEVELOPMENT
+yang dapat dijadwalkan. Tidak ada soal atau durasi tebakan untuk penelitian.
+
+R01/R06 telah diterapkan: lihat bagian terbaru [panduan assessment](docs/ASSESSMENT.md)
+untuk migrasi 0003 dan mencoba dua paket draf asli melalui opt-in DEVELOPMENT.
+Attempt/hasil lama tetap memakai penilaian v1; attempt baru memakai v2.
+
+### Mesin pembelajaran (Tahap 5)
+
+Ruang belajar `/siswa/belajar` tersedia untuk uji DEVELOPMENT dengan pretest
+sintetis final dan jadwal eksplisit. Jalankan migrasi baru (Docker: rebuild Compose;
+native: `pnpm db:migrate`). Konfigurasi memakai `pnpm learning:fixture` melalui JSON
+stdin; tidak ada data/jadwal otomatis. Panduan: [docs/LEARNING.md](docs/LEARNING.md).
+`pnpm test:learning` hanya untuk database kosong khusus `flubot_test_*`.
+RESEARCH tetap diblokir; penyelidikan menunggu bukti video Tahap 6.

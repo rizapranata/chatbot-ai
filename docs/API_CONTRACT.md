@@ -1,4 +1,4 @@
-# Kontrak API FluBot — Tahap 2
+# Kontrak API FluBot — Tahap 4
 
 Runtime Node.js; health dan login tersedia publik. Tidak ada endpoint seed, upload,
 CRUD umum atau aktivasi penelitian. Semua respons aplikasi memakai envelope data/error,
@@ -49,9 +49,9 @@ unik yang terdaftar dalam scope, bukan jumlah login atau angka demo. Kelas tanpa
 menghasilkan participants=0. Scope kosong menghasilkan array kosong dan hitungan 0.
 
 Read model ini juga dipakai server-rendered dashboard; tidak ada akses DB dari client.
-Fitur tes/learning belum tersedia, sehingga tidak menginferensikan hasil pretest atau
-rencana dari startedAt/endedAt. Kontrak rencana kegiatan akan ditambahkan setelah data
-attempt dan kegiatan server tersedia; kategori dan kunci tetap tidak boleh masuk DTO siswa.
+Tahap 4 menambahkan `assessments` (daftar tes milik siswa) dan `plans` (rencana per
+enrollment dari hasil pretest final). Rencana berisi kegiatan tanpa kategori/kunci.
+Progres learning tetap null sampai mesin kegiatan tersedia, bukan dari timestamp sesi.
 
 ## Auth
 
@@ -105,3 +105,86 @@ Health merupakan pengecualian publik dengan output minimum. Policy deny-all lama
 untuk route belum diimplementasikan. Provisioning adalah CLI operator, bukan endpoint.
 Mutasi fitur berikutnya memerlukan input, scope, revision/idempotency dan transaksi
 sesuai use-case. Belum ada penerimaan nilai atau transisi penelitian dari client.
+
+## Assessment — Tahap 4
+
+Sesi STUDENT wajib (401 tanpa sesi, 403 peran lain). Akses hanya enrollment/attempt
+pemilik sesi; ID di luar scope 404. Mode RESEARCH 409 ASSESSMENT_BLOCKED sampai
+bahan/protokol tersedia. GET juga memeriksa deadline dan dapat memfinalisasi attempt.
+POST/PATCH wajib Origin yang sama AUTH_BASE_URL, application/json, maksimum 8192 byte.
+
+| Method/path | Input / hasil `data` |
+| --- | --- |
+| GET /api/assessments | Array `{enrollmentId,classCode,runCode,phase,attemptId,status,ready,reason}` |
+| GET /api/assessments?id=UUID | AttemptView milik siswa, setelah pemeriksaan deadline |
+| POST /api/assessments | `{enrollmentId,phase:"PRE" atau "POST"}` → start/resume AttemptView |
+| PATCH /api/assessments?id=UUID | Salah satu command berikut → AttemptView dengan ack revision |
+
+Command strict:
+
+```json
+{"action":"save","revision":0,"itemId":"slot-1","response":{"answer":"a","reason":null,"confident":null}}
+```
+
+```json
+{"action":"navigate","revision":1,"index":1}
+```
+
+```json
+{"action":"submit","revision":30}
+```
+
+Index 0–14; save hanya untuk butir aktif. Navigate keluar butir membutuhkan tiga tier
+lengkap; submit semua butir lengkap. Revision usang 409 REVISION_CONFLICT; tidak lengkap
+422 INCOMPLETE_RESPONSE; opsi/input tak valid 400 INVALID_INPUT; konfigurasi belum siap
+409 ASSESSMENT_BLOCKED. Setelah final, command tidak bermutasi dan mengembalikan hasil
+final (200), termasuk autosave terlambat; client wajib memeriksa status sebelum ack UI.
+
+AttemptView: `{id,phase,status,revision,deadline,serverNow,currentIndex,fixture,
+instrumentStatus,items,responses,plan}`. `status` OPEN/SUBMITTED/TIMED_OUT. Item hanya
+`{id,prompt,answers:[{id,text}],reasons:[{id,text}]}`. Responses adalah map ID butir ke
+tiga tier. Setelah final items=[] dan responses={}. Plan `{concept,title,activity,
+available:false}` tidak mengandung kategori, subtype, skor atau kunci. Tidak ada
+endpoint API impor/validasi/configuration/release guru pada tahap ini.
+
+## Adendum R01/R06
+
+AttemptView items menambah `sourceNumber?:number` dan
+`reference?:{sourceNumber:number,prompt:string}` untuk konteks nomor sumber.
+Tidak ada key, completeness, scoringVersion, provenance/checksum atau kategori pada DTO siswa.
+Schema/import dan konfigurasi hanya CLI: allowOwnerDraft=true memungkinkan draf asli
+dengan form metadata diuji pada run/enrollment fixture DEVELOPMENT. Tidak membuka API
+CRUD/configuration atau akses RESEARCH. Versi scoring dipilih/disimpan server saat start,
+bukan request client; command yang mengirim field tambahan tetap ditolak.
+
+## Pembelajaran — Tahap 5 (DEVELOPMENT fixture saja)
+
+Semua endpoint memakai sesi STUDENT, no-store, request ID dan envelope/error existing.
+RESEARCH, akun/run/enrollment non-fixture, kelompok CONTROL, pretest asli tanpa
+paket target/rubrik, atau konfigurasi belum tersedia: 409 LEARNING_BLOCKED.
+Tidak ada endpoint evaluator, restart, set-stage, CRUD hasil atau perubahan jalur.
+
+| Method | Path | Input / hasil |
+| --- | --- | --- |
+| GET | /api/learning | Daftar enrollment milik siswa (id, kode kelas); bukan jaminan dapat dimulai |
+| POST | /api/learning | `{enrollmentId}`; mulai sekali atau resume sesi existing |
+| GET | /api/learning?id=UUID | DTO sesi milik siswa; jadwal tutup menjadi hanya-baca |
+| PATCH | /api/learning?id=UUID | `{action:"save"\|"submit",commandId:UUID,revision,questionId,evidence}` |
+
+POST/PATCH memerlukan Origin yang cocok, body maksimum 8 KiB dan schema strict.
+Evidence hanya field tahap dari kontrak `src/features/learning/contracts.ts`;
+observations adalah `{x,y,unitX,unitY}[]` maksimum 30. Tidak menerima role, stage,
+category, confident, evaluation, videoCompleted atau hasil nilai dari client.
+
+Save menyimpan draft tanpa evaluasi; submit mengevaluasi fixture di server dan
+memutuskan transisi. Ack berisi revisi baru. Revision/questionId usang atau commandId
+sama dengan payload berbeda: 409 REVISION_CONFLICT. Retry identik idempotent,
+mengembalikan state terkini. Sesi final atau jadwal tertutup tidak menerima tulisan.
+401 tanpa sesi, 403 peran/Origin salah, 404 sesi bukan miliknya, 400 input invalid.
+
+DTO whitelist: id, revision, fixture, writable, status aktivitas, concept (nama),
+stage, targetNumber, questionId, prompt, fields, draft, feedback, clarifications,
+hints, explanationShown dan history. Tidak menyertakan hasil tes, kategori/jalur,
+penguasaan, kunci, plan internal maupun evaluasi mentah. Riwayat maksimal 100 kiriman;
+event lengkap tetap disimpan server. Tidak tersedia klaim video selesai dari browser.
+Detail gate dan alur uji: [LEARNING.md](LEARNING.md).

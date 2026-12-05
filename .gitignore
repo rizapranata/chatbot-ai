@@ -51,3 +51,6 @@ next-env.d.ts
 
 # Local provisioning input may contain passwords.
 akun*.json
+
+# Private assessment instruments and answer keys.
+private-instruments/

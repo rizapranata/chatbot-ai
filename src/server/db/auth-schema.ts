@@ -23,6 +23,7 @@ export const authUser = pgTable("auth_user", {
     .notNull()
     .defaultNow(),
 });
+
 export const authSession = pgTable(
   "auth_session",
   {
@@ -43,6 +44,7 @@ export const authSession = pgTable(
   },
   (t) => [index("auth_session_user_idx").on(t.userId)],
 );
+
 export const authCredential = pgTable(
   "auth_credential",
   {
@@ -72,6 +74,7 @@ export const authCredential = pgTable(
   },
   (t) => [index("auth_credential_user_idx").on(t.userId)],
 );
+
 export const authVerification = pgTable("auth_verification", {
   id: text("id").primaryKey(),
   identifier: text("identifier").notNull(),
@@ -84,6 +87,7 @@ export const authVerification = pgTable("auth_verification", {
     .notNull()
     .defaultNow(),
 });
+
 export const loginThrottle = pgTable("login_throttle", {
   key: text("key").primaryKey(),
   attempts: integer("attempts").notNull(),

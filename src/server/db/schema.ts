@@ -141,4 +141,7 @@ export const participationSessions = pgTable(
     ),
   ],
 );
- 
+
+export * from "./assessment-schema";
+
+export * from "./learning-schema";

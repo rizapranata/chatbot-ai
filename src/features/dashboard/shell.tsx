@@ -1,3 +1,5 @@
+"use client";
+import { usePathname } from "next/navigation";
 import Link from "next/link";
 import type { Identity } from "@/server/auth/identity";
 import { roleHome } from "@/features/auth/contracts";
@@ -7,6 +9,8 @@ import { Unavailable } from "./unavailable";
 export function DashboardShell({ identity, development, children, classLabel }: {
   identity: Identity; development: boolean; children: React.ReactNode; classLabel?: string;
 }) {
+  const pathname = usePathname();
+  const section = pathname === "/siswa/tes" ? "assessment" : pathname === "/siswa/belajar" ? "learning" : "home";
   const student = identity.role === "STUDENT";
   const roleName = student ? "siswa" : identity.role === "TEACHER" ? "guru" : "peneliti";
   const initials = identity.username.slice(0, 2).toUpperCase();
@@ -16,10 +20,10 @@ export function DashboardShell({ identity, development, children, classLabel }: 
       <Link href={roleHome[identity.role]} className="dash-logo" aria-label="FluBot — beranda"><span className="brand-drop" aria-hidden="true" /><span>FluBot<small>RUANG BELAJAR FLUIDA</small></span></Link>
       <nav aria-label="Navigasi utama">
         <p className="nav-label">Ruang {roleName}</p>
-        <Link className="nav-current" href={roleHome[identity.role]} aria-current="page"><span className="nav-icon" aria-hidden="true">▦</span>{student ? "Beranda" : "Ringkasan"}</Link>
+        <Link className={section === "home" ? "nav-current" : undefined} href={roleHome[identity.role]} aria-current={section === "home" ? "page" : undefined}><span className="nav-icon" aria-hidden="true">▦</span>{student ? "Beranda" : "Ringkasan"}</Link>
         {student ? <>
-          <Unavailable variant="nav" icon="◎" label="Diagnosis awal" reason="Diagnosis awal belum tersedia. Instrumen, durasi dan pembukaan tes perlu disiapkan sebelum tes dapat dimulai." />
-          <a href="#konsep"><span className="nav-icon" aria-hidden="true">◈</span>Ruang belajar</a>
+          <Link href="/siswa/tes" className={section === "assessment" ? "nav-current" : undefined} aria-current={section === "assessment" ? "page" : undefined}><span className="nav-icon" aria-hidden="true">◎</span>Diagnosis & tes</Link>
+          <Link href="/siswa/belajar" className={section === "learning" ? "nav-current" : undefined} aria-current={section === "learning" ? "page" : undefined}><span className="nav-icon" aria-hidden="true">◈</span>Ruang belajar</Link>
           <Unavailable variant="nav" icon="▤" label="Posttest" reason="Posttest belum tersedia. Pembukaannya mengikuti jadwal yang ditetapkan server." />
           <Unavailable variant="nav" icon="◷" label="Riwayat belajar" reason="Riwayat kegiatan belum tersedia. Status sesi partisipasi dapat dilihat pada bagian bawah beranda." />
         </> : <>
@@ -37,7 +41,7 @@ export function DashboardShell({ identity, development, children, classLabel }: 
       </div>
     </aside>
     <div className="dash-workspace">
-      <header className="dash-topbar"><span>{student ? "Perjalanan belajar" : "Pemantauan kelas"} / <strong>{student ? "Beranda" : "Ringkasan"}</strong></span><div className="topbar-account"><span className="dash-badge gray">{classLabel || `Ruang ${roleName}`}</span><span className="dash-avatar" aria-hidden="true">{initials}</span></div></header>
+      <header className="dash-topbar"><span>{student ? "Perjalanan belajar" : "Pemantauan kelas"} / <strong>{section === "assessment" ? "Diagnosis & tes" : section === "learning" ? "Ruang belajar" : student ? "Beranda" : "Ringkasan"}</strong></span><div className="topbar-account"><span className="dash-badge gray">{classLabel || `Ruang ${roleName}`}</span><span className="dash-avatar" aria-hidden="true">{initials}</span></div></header>
       <main id="dashboard-main" tabIndex={-1} className="dash-content">{children}
         {!student && <section id="fitur" className="dash-panel"><p className="eyebrow">Akses kegiatan</p><h2>Perangkat pemantauan</h2><p className="dash-muted">Fitur berikut sedang disiapkan. Pilih tombol untuk melihat statusnya.</p><div className="dash-grid"><Unavailable label="Detail peserta & sesi" reason="Rincian kegiatan dan percakapan belum tersedia. Akses tetap dibatasi sesuai peran dan kelas." /><Unavailable label="Pelaksanaan tes" reason="Pembukaan tes terjadwal belum tersedia." /><Unavailable label="Ekspor data" reason="Ekspor belum diimplementasikan. Belum ada berkas yang dapat diunduh." /></div></section>}
       </main>

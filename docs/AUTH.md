@@ -19,6 +19,8 @@ pemilik. Isinya, dengan password pilihan sendiri minimal 12 maksimal 128 karakte
 ```
 
 ```sh
+docker compose --env-file .env.docker exec -T app pnpm auth:provision < ./akun_guru.json
+atau
 pnpm auth:provision < /path/privat/akun.json
 pnpm dev
 ```

@@ -204,3 +204,14 @@ Jangan memakai `--no-cache` untuk percobaan ulang biasa; cache justru menghemat 
 Jika koneksi registry tetap terputus, periksa koneksi/proxy Docker Desktop lalu ulangi.
 Perbaikan ini tidak dapat menjamin keberhasilan unduhan ketika jaringan tidak tersedia.
 Tidak perlu menghapus volume database atau mengganti isi `.env.docker`.
+
+## Pembaruan Tahap 4: worker deadline
+
+Compose kini menjalankan `assessment-worker` setelah migrasi selesai, selain app dan
+database. Jalankan ulang perintah build/up di atas untuk menerapkan perubahan.
+Worker menutup attempt kedaluwarsa meskipun browser tertutup; jangan dihentikan saat
+tes berjalan. `docker compose --env-file .env.docker logs --tail=50 assessment-worker`
+menampilkan status tanpa jawaban/kunci. Startup tidak mengimpor instrumen atau memilih
+durasi otomatis. Ikuti [ASSESSMENT.md](ASSESSMENT.md) untuk impor dan konfigurasi fixture.
+Image baru dengan worker belum dibangun dalam verifikasi Tahap 4; aplikasi production
+HTTP dan worker CLI telah diuji terpisah terhadap PostgreSQL development kosong.

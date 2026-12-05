@@ -81,3 +81,31 @@ membuka penjelasan; tidak menavigasi ke route palsu.
 
 Tes unit/struktur markup 9 lulus, TypeScript, lint dan build Next dengan font lokal lulus. Perbandingan screenshot
 serta interaksi layar kecil masih belum dilakukan karena browser host tidak tersedia.
+
+## Pembaruan Tahap 4
+
+CTA diagnosis menuju `/siswa/tes`. Hasil pretest final kini diproyeksikan menjadi
+rencana kegiatan tanpa kategori/kunci; progres belajar tetap belum tersedia.
+Catatan lama tentang rencana pascapretest belum tersedia bersifat historis.
+Lihat ASSESSMENT.md untuk setup fixture dan batas penelitian.
+
+## Loading konten dan layout persisten — 5 Desember 2026
+
+Shell kini berada pada `src/app/(dashboard)/layout.tsx`, bukan pada setiap page.
+Sidebar, navbar, profil kelas dan SessionControls tetap terpasang saat navigasi
+client-side antarhalaman dashboard. Layout mengambil identitas dan label kelas pada
+mount awal; page/API tetap memeriksa sesi, peran dan scope setiap akses.
+Loading/error page menjadi section di dalam dash-content, tanpa main bersarang
+atau tinggi satu viewport. Persiapan shell hanya pada masuk pertama/hard reload.
+Menu aktif/breadcrumb mengikuti pathname; kembali dari tes memakai Next Link.
+Tidak mengubah nilai, waktu, urutan tes atau keputusan penelitian.
+
+Verifikasi lanjutan loading: build, lint, TypeScript, 25 tes unit/markup dan production
+HTTP lulus. HTTP memeriksa satu sidebar/navbar/main pada tiga peran dan halaman tes
+serta breadcrumb tes. Browser host tidak tersedia sehingga persistensi DOM saat
+navigasi dan visual loading pada jaringan lambat belum diverifikasi langsung.
+
+Checklist browser: login siswa → buka Diagnosis & tes melalui menu → kembali Beranda.
+Sidebar/navbar tidak boleh hilang, menu aktif/breadcrumb berubah, hanya konten yang
+menampilkan loading. Ulangi dengan throttling jaringan. Hard reload/login baru tetap
+memuat shell sekali; session expiry tetap mengarahkan ke login.
