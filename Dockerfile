@@ -11,7 +11,7 @@ COPY scripts/docker/ensure-swc.mjs ./scripts/docker/ensure-swc.mjs
 RUN --mount=type=cache,id=flubot-npm,target=/root/.npm \
     node scripts/docker/ensure-swc.mjs
 COPY . .
-RUN pnpm build && chown -R node:node /app/.next
+RUN pnpm build && mkdir -p /app/private-materials && chown -R node:node /app/.next /app/private-materials
 ENV NODE_ENV=production
 USER node
 EXPOSE 3000

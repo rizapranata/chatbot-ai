@@ -445,3 +445,27 @@ untuk analisis. Draft observasi lama dipertahankan tetapi tidak dianggap bukti b
 Perhitungan di server, bukan di SVG/browser. Video native memakai coverage berurutan
 berbatas waktu server; external hanya pembukaan tautan. Tidak mengaktifkan penelitian,
 fallback atau rentang ilmiah tanpa validasi. Lihat INVESTIGATION.md untuk batas.
+
+## Realisasi Tahap 7 — 6 Desember 2026
+
+Parser dipilih pdfjs-dist 5.4.624 (pin lockfile, kompatibel Node 22), tanpa layanan
+berbayar atau OCR otomatis. Ollama memakai API embed saja, digest model diperiksa
+sebelum/sesudah panggilan dan dimensi divalidasi. pgvector 0.8.0 pada PostgreSQL 16
+memakai exact cosine search dengan filter terlebih dahulu; corpus kecil belum
+membutuhkan ANN. Versi indeks immutable dan binding ResearchRun mencegah campuran
+model/dimensi/versi. Ambang similarity 0.5 adalah konfigurasi teknis indeks, bukan
+keputusan penelitian atau jaminan relevansi; perlu evaluasi terhadap sumber aktual.
+CLI khusus developer tetap DEVELOPMENT-only; aktivasi penelitian tidak ditambahkan.
+Panduan, keterbatasan dan versi image tercantum di [MATERIALS.md](MATERIALS.md).
+
+## Setup Ollama Docker — 7 Desember 2026
+
+Ollama ditambahkan sebagai service Compose berbasis image resmi 0.40.21 dengan
+manifest digest tetap. Volume ollama_data menyimpan model; API tidak dipublikasikan
+ke port host. Mode CPU dipilih agar tidak mensyaratkan GPU/driver. Model awal untuk
+verifikasi teknis: embeddinggemma:latest, dengan digest/dimensi dibaca langsung
+melalui scripts/embedding-info.mjs dan dikunci saat pembuatan indeks. Pemilihan ini
+bukan penetapan kualitas retrieval penelitian; relevansi Bahasa Indonesia dan rumus
+masih perlu evaluasi sumber aktual. Tidak ada generasi jawaban pada tahap ini.
+Referensi implementasi: https://docs.ollama.com/docker dan
+https://docs.ollama.com/api/embed (diperiksa 7 Desember 2026).

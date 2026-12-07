@@ -6,6 +6,9 @@ Fitur kegiatan penelitian belum tersedia. Health 200 hanya berarti fondasi datab
 
 ## Menjalankan dengan Docker (pilihan utama)
 
+Pilihan pengguna: **Docker saja untuk aplikasi dan database**. Jangan lanjut menjalankan
+instruksi native setelah langkah Docker. Ollama tersedia sebagai service Compose; unduh model sekali sesuai panduan MATERIALS.
+
 Ikuti [panduan Docker langkah demi langkah](docs/DOCKER_SETUP.md). Aplikasi dan
 PostgreSQL berjalan bersama; tidak perlu memasang Node/pnpm/PostgreSQL di PC.
 Setelah Docker Desktop aktif dan `.env.docker` diisi dari `.env.docker.example`:
@@ -17,7 +20,7 @@ docker compose --env-file .env.docker up -d --build --wait
 Buka `http://localhost:3000/login`. Panduan mencakup provisioning akun percobaan,
 pemakaian sehari-hari, menghentikan aplikasi dan penanganan error. Mode tetap DEVELOPMENT.
 
-## Alternatif development tanpa Docker
+## Alternatif development tanpa Docker — lewati untuk penggunaan Docker
 
 Gunakan Node 22, pnpm 11.5.0 dan **PostgreSQL 16 yang dipasang langsung di komputer**.
 Docker tidak diperlukan. Versi dependency aplikasi ada di `pnpm-lock.yaml`.
@@ -156,3 +159,10 @@ Dongkrak React/SVG, pencatatan server, input manual PhET dan gate video tersedia
 pada penyelidikan DEVELOPMENT. Rebuild Docker untuk memperbarui UI/server; tidak
 ada seed atau publikasi video otomatis. Ikuti [docs/INVESTIGATION.md](docs/INVESTIGATION.md)
 untuk konfigurasi, skenario coba dan batas penelitian yang masih diblokir.
+
+### Corpus privat dan retrieval (Tahap 7)
+
+Ikuti [docs/MATERIALS.md](docs/MATERIALS.md) untuk menyiapkan pgvector/Ollama,
+migrasi, impor PDF melalui CLI, preview per halaman, review, indeks dan pencarian.
+Tidak ada unggah guru atau publikasi PDF otomatis. `pnpm test:materials` memerlukan
+DB kosong khusus `flubot_test_*`; fixture dan embeddings tes tidak untuk penelitian.

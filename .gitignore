@@ -54,3 +54,6 @@ akun*.json
 
 # Private assessment instruments and answer keys.
 private-instruments/
+
+# Private PDF storage and developer previews
+private-materials/

@@ -22,6 +22,11 @@ export async function verifyDatabase(
       to_regclass('public.learning_configs') IS NOT NULL AND
       to_regclass('public.learning_sessions') IS NOT NULL AND
       to_regclass('public.learning_events') IS NOT NULL AND
+      to_regclass('public.material_documents') IS NOT NULL AND
+      to_regclass('public.material_indexes') IS NOT NULL AND
+      to_regclass('public.material_chunks') IS NOT NULL AND
+      to_regclass('public.run_material_indexes') IS NOT NULL AND
+      to_regclass('public.material_search_audits') IS NOT NULL AND
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='assessment_attempts' AND column_name='scoring_version') AND
       EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='assessment_configs' AND column_name='allow_owner_draft')
     ) AS ready FROM database_environment WHERE id = 1

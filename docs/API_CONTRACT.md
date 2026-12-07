@@ -207,3 +207,18 @@ coverage berurutan + waktu, external tidak bisa melaporkan playback selesai.
 Submit investigation memakai evidence `{}` dan hanya lolos dengan bukti batch
 server lengkap. Save/submit observasi generik lama ditolak, bukan jalur bypass.
 Detail: [INVESTIGATION.md](INVESTIGATION.md).
+
+## POST /api/materials/search — Tahap 7
+
+Memerlukan sesi aktif dan Origin aplikasi. Body ketat:
+`{ "runId": "UUID", "query": "teks", "concept": "HYDROSTATIC", "stage": "ANALYSIS" }`.
+Concept/stage mengikuti enum domain; client tidak dapat memilih indeks atau versi.
+Guru dibatasi run kelasnya; siswa dibatasi subkonsep/tahap sesi pembelajaran server
+(ANALYSIS, CONCLUSION, REFLECTION, APPLICATION). Peneliti memakai cakupan existing.
+
+Envelope data berisi `status: NO_CORPUS | NO_MATCH | FOUND`, `hits`, dan `indexId`
+jika indeks tersedia. Hit hanya chunkId, documentId, title, version, page, text,
+score. Tidak ada generasi jawaban. Audit privat menyimpan query, konteks dan referensi
+hasil. 400 input invalid; 401 tanpa sesi; 403 akses/tahap/Origin ditolak; 404 run
+hilang; 503 embeddings gagal atau model/dimensi berbeda. Semua respons no-store
+serta request ID. Impor, review, publikasi dan binding hanya CLI, bukan API guru.

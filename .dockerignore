@@ -22,3 +22,9 @@ private-instruments/
 # Owner source packages are private review inputs, not runtime/public assets.
 docs/materi/
 docs/video/
+
+# Private PDF storage and developer previews
+private-materials/
+docs/JAWABAN_KONFIRMASI.MD
+docs/PAKET_KONTEN_REMEDIASI.md
+docs/PAKET_KONTENT_REMEDIASI.md

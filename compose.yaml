@@ -4,18 +4,35 @@ x-app: &app
   image: flubot-local-app
   build: .
   # Shared private network namespace keeps the existing loopback-only CLI guard.
+  volumes:
+    - material_data:/app/private-materials
   network_mode: service:database
   environment:
     APP_MODE: DEVELOPMENT
     DATABASE_URL: postgresql://flubot_development:${POSTGRES_PASSWORD:?Isi POSTGRES_PASSWORD di .env.docker}@127.0.0.1:5432/flubot_development
     AUTH_SECRET: ${AUTH_SECRET:?Isi AUTH_SECRET di .env.docker}
     AUTH_BASE_URL: http://localhost:${FLUBOT_PORT:-3000}
+    MATERIAL_STORAGE_DIR: /app/private-materials
+    OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
     DB_POOL_MAX: "5"
     DB_CONNECT_TIMEOUT_MS: "2000"
 
 services:
+  ollama:
+    image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    # Only reachable on the Compose network; no host/public API port.
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 12
+
   database:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:0.8.0-pg16@sha256:a132765ec351c65111b5b675928a3a0515a466a40f97277329db8b8209ad8bc9
     environment:
       POSTGRES_USER: flubot_development
       POSTGRES_DB: flubot_development
@@ -66,3 +83,5 @@ services:
 
 volumes:
   database_data:
+  material_data:
+  ollama_data:

@@ -1,6 +1,80 @@
 # Status implementasi FluBot
 
-Tanggal pembaruan: 5 Desember 2026 (Asia/Jakarta).
+Tanggal pembaruan: 7 Desember 2026 (Asia/Jakarta).
+
+## Ollama Docker dan verifikasi nyata — 7 Desember 2026
+
+Ollama 0.40.21 terpasang pada service Compose, dipin manifest digest
+8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd.
+Volume ollama_data persisten; tidak ada port Ollama dipublikasikan ke host.
+.env.docker memakai http://ollama:11434; tidak membutuhkan instalasi Ollama native.
+Model embeddinggemma:latest berhasil diunduh (sekitar 621 MB), digest
+85462619ee721b466c5927d109d4cb765861907d5417b9109caebc4e614679f1,
+dimensi aktual 768. Helper scripts/embedding-info.mjs memeriksa koneksi,
+model/digest sebelum-sesudah dan vektor nyata tanpa mengakses database.
+
+Verifikasi: build image aplikasi dan TypeScript lulus; Compose valid; ESLint helper
+lulus; health aplikasi 200. Restart Ollama dan startup Compose --no-build --wait
+lulus; probe embedding setelah restart menghasilkan digest/dimensi yang sama
+tanpa mengunduh ulang model. 48 unit lulus dengan satu worker dan timeout 30 detik
+(default paralel sempat timeout pada ekstraksi PDF saat host sibuk, 47/48 lulus).
+Uji Ollama nyata pada DB khusus flubot_test_ollama_20261207 lulus: PDF sintetis,
+review fixture, indeks pgvector, binding run fixture, FOUND dengan halaman tepat,
+NO_CORPUS, filter subkonsep, penolakan lintas kelas dan tiga audit tersimpan.
+Ini pengujian alur teknis dengan query identik, bukan evaluasi relevansi ilmiah.
+
+Metadata aktual disimpan di private-materials/embedding-info.json dan index.json.
+Modul asli yang sudah diterbitkan pengguna belum dibuatkan indeks: pageMap tersimpan
+baru halaman 1 (sampul), dan satu-satunya run aplikasi adalah fixture. Jangan ubah
+label sumber asli menjadi fixture. Pemetaan materi perlu diperbaiki melalui impor
+versi baru dan review, termasuk referensi validasi ahli yang spesifik; binding
+materi asli menunggu run non-fixture resmi. Tidak ada aktivasi atau perubahan data
+penelitian, tidak ada publikasi materi oleh agent, dan K01–K07/M04 tetap.
+
+Panduan Docker/MATERIALS diperbarui. Berikutnya finalisasi pemetaan/validasi sumber
+serta cakupan run; Tahap 8 belum diterapkan. Kualitas retrieval Bahasa Indonesia,
+rumus dan beban kelas penuh belum diuji. Perangkat ini memakai CPU Docker 4 core,
+sekitar 4 GB RAM; hasil teknis tidak menjamin performa untuk seluruh kelas.
+
+## Panduan Docker — 7 Desember 2026
+
+Docker ditetapkan sebagai jalur pengguna untuk aplikasi/database. README, panduan
+Docker dan MATERIALS memisahkan native sebagai alternatif yang harus dilewati.
+Contoh CLI material memakai Docker exec, dengan path PDF container dan JSON host
+dibedakan. Pada pembaruan panduan awal ini Ollama masih layanan host terpisah
+(kini digantikan setup Compose di atas). Perubahan dokumentasi saja; diperiksa
+dengan git diff --check, tidak menjalankan container atau mengubah database.
+
+## Tahap 7 — corpus PDF privat dan pencarian (DEVELOPMENT)
+
+CLI developer `pnpm materials` menyediakan import, preview, publish, index, bind,
+dan search. PDF disimpan di luar public; checksum, ekstraksi per halaman, metadata,
+review ahli, chunk, model/digest/dimensi dan versi disimpan. Impor tidak menerbitkan
+otomatis; PDF gagal, kosong/pindai atau glyph rusak diblokir. Review rumus dan bukti
+ahli tetap pekerjaan manusia. Tidak ada halaman upload guru atau generasi jawaban.
+
+Migrasi 0005 menambah pgvector dan tabel material/audit. Compose memakai pgvector
+0.8.0 PostgreSQL 16 dengan digest tetap; parser pdfjs-dist 5.4.624 tercatat di lockfile.
+ResearchRun dipasangkan ke satu versi indeks immutable. Pencarian cosine exact
+memfilter versi, validasi, subkonsep, tahap dan akses sebelum mengembalikan halaman.
+Akses siswa mengikuti tahap server; guru hanya run kelasnya. Audit menyimpan hasil
+pencarian privat. Model/dimensi tidak cocok gagal tertutup, tanpa fallback AI.
+
+AC16/AC17: 48 tes unit dan 8 integrasi material lulus, termasuk PDF gagal, tanpa
+corpus, versi lama, halaman, kunci privat, dimensi, perubahan model, akses lintas
+kelas dan konteks siswa. TypeScript, ESLint serta production build lulus. PDF
+sintetis dirender dan diperiksa visual. Regresi HTTP produksi lulus (auth, tes,
+pembelajaran, serta API material: 401, penolakan tahap siswa dan NO_CORPUS).
+Validasi Compose dengan env sintetis lulus. Pengujian database memakai container fixture
+khusus, bukan database pengguna. Panduan: [MATERIALS.md](MATERIALS.md).
+
+Batas: panggilan Ollama diuji melalui mock kontrak; unduhan/model Ollama nyata,
+kualitas retrieval Bahasa Indonesia/rumus, beban 35 siswa, migrasi volume pengguna
+existing, Docker app build dan browser/mobile belum diuji pada tahap ini. Tidak ada
+PDF aktual diterbitkan atau diimpor; tidak ada data penelitian berubah. RESEARCH
+masih diblokir; K01–K07 dan M04 tidak diubah. Jawaban konfirmasi bukan publikasi
+materi otomatis. Berikutnya: jalankan Ollama nyata, review sumber dan validasi
+retrieval; Tahap 8 dapat memakai kontrak ini tanpa mengaktifkan corpus yang belum sah.
 
 ## Tahap 6 — simulasi, pengamatan dan video (DEVELOPMENT)
 

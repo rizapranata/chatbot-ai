@@ -5,6 +5,11 @@ PC tidak perlu memasang Node.js, pnpm, atau PostgreSQL secara terpisah. Develope
 menyiapkan folder project; pemilik tesis mengikuti langkah berikut dari folder itu.
 Ini instalasi lokal DEVELOPMENT untuk mencoba aplikasi, bukan aktivasi penelitian.
 
+Instruksi native di dokumen lain merupakan alternatif; lewati jika mengikuti panduan
+ini. Jangan sekaligus menjalankan `npm run dev` atau `pnpm dev` di host. Untuk
+Tahap 7, Ollama berjalan sebagai service Compose. Model embedding perlu diunduh
+sekali melalui perintah dalam [MATERIALS.md](MATERIALS.md).
+
 ## 1. Pasang dan buka Docker Desktop
 
 Pasang Docker Desktop yang sesuai Windows/macOS dari situs resmi Docker, lalu buka
@@ -215,3 +220,14 @@ menampilkan status tanpa jawaban/kunci. Startup tidak mengimpor instrumen atau m
 durasi otomatis. Ikuti [ASSESSMENT.md](ASSESSMENT.md) untuk impor dan konfigurasi fixture.
 Image baru dengan worker belum dibangun dalam verifikasi Tahap 4; aplikasi production
 HTTP dan worker CLI telah diuji terpisah terhadap PostgreSQL development kosong.
+
+## Tambahan Tahap 7: pgvector dan PDF privat
+
+Compose kini memakai image pgvector 0.8.0 berbasis PostgreSQL 16 dengan digest tetap.
+Cadangkan database/volume sebelum memperbarui instalasi existing; perpindahan image
+pada volume pengguna belum diuji. Jangan memakai `down -v` untuk memperbaiki migrasi.
+Volume `material_data` menyimpan PDF/preview di `/app/private-materials`, tidak di public.
+Ollama berjalan pada service `ollama`, dengan volume `ollama_data` dan tanpa port
+host. Set `.env.docker`: `OLLAMA_BASE_URL=http://ollama:11434`. Unduh model sekali
+dan ambil metadata melalui helper pada panduan material.
+Lihat [MATERIALS.md](MATERIALS.md) untuk langkah impor dan pencarian tanpa generasi.

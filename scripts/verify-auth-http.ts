@@ -112,6 +112,7 @@ async function main() {
       401,
     );
     assert.equal((await fetch(base + "/api/dashboard")).status, 401);
+    assert.equal((await fetch(base + "/api/materials/search", {method:"POST"})).status, 401);
     for (const [username, home] of [
       ["fixture-student", "/siswa"],
       ["fixture-teacher", "/guru"],
@@ -121,6 +122,12 @@ async function main() {
       assert.equal(r.status, 200);
       assert.equal((await r.json()).data.redirectTo, home);
       const sessionCookie = cookie(r);
+      const materials = await fetch(base + "/api/materials/search", {
+        method: "POST", headers: {Cookie:sessionCookie, Origin:base, "Content-Type":"application/json"},
+        body: JSON.stringify({runId:ids.run, query:"synthetic fixture", concept:"HYDROSTATIC", stage:"ANALYSIS"}),
+      });
+      assert.equal(materials.status, username === "fixture-student" ? 403 : 200);
+      if (materials.ok) assert.equal((await materials.json()).data.status, "NO_CORPUS");
       const room = await fetch(base + home, {
         headers: { Cookie: sessionCookie },
       });
@@ -253,7 +260,7 @@ async function main() {
     const resumedLearning=await callAssessment("GET",`/api/learning?id=${learning.id}`);
     assert.equal((await resumedLearning.json()).data.revision,9);
     console.log(
-      "PASS: CLI provisioning; rendered login/three role pages; single persistent-layout shell markup and assessment breadcrumb; direct API/session/cookies; role spoof and sign-up rejection; logout and expiry; assessment import/configuration, 15-item save/navigation/submit and private dashboard plan; learning CLI, page, private transitions and persisted completion over production HTTP.",
+      "PASS: CLI provisioning; rendered login/three role pages; single persistent-layout shell markup and assessment breadcrumb; direct API/session/cookies; role spoof and sign-up rejection; logout and expiry; assessment import/configuration, 15-item save/navigation/submit and private dashboard plan; learning CLI, page, private transitions and persisted completion; materials authentication, student stage denial and NO_CORPUS over production HTTP.",
     );
   } finally {
     if (server && server.exitCode === null) {
