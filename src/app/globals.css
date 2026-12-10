@@ -199,3 +199,19 @@ body {
 .investigation button:disabled { opacity:.5; cursor:not-allowed; }
 .investigation :focus-visible { outline:3px solid #337d9c; outline-offset:3px; }
 @media(max-width:480px) { .investigation { padding:12px; } }
+
+/* Staff monitoring: wide evidence tables stay within the content viewport. */
+.monitoring-panel { min-width: 0; }
+.monitoring-panel label { display: block; margin: 1rem 0 .5rem; }
+.monitoring-panel select, .monitoring-panel input, .monitoring-panel textarea {
+  display: block; width: 100%; max-width: 42rem; padding: .65rem;
+  border: 1px solid #cbd5e1; border-radius: .5rem; background: white; color: #172f37;
+}
+.monitoring-panel textarea { min-height: 6rem; }
+.monitoring-panel nav { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+.monitoring-panel table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.monitoring-panel th, .monitoring-panel td { text-align: left; vertical-align: top; padding: .75rem; border-bottom: 1px solid #dce5e7; }
+.monitoring-panel td button { text-align: left; overflow-wrap: anywhere; cursor: pointer; text-decoration: underline; }
+.monitoring-panel details { padding: .7rem 0; border-bottom: 1px solid #dce5e7; }
+.monitoring-panel summary { cursor: pointer; font-weight: 600; }
+.monitoring-panel h3 { margin-top: 1.5rem; }

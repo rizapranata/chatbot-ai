@@ -8,6 +8,8 @@ export async function verifyDatabase(
   const result = await database.pool.query<{ mode: string; ready: boolean }>(`
     SELECT mode, (
       to_regclass('public.accounts') IS NOT NULL AND
+      to_regclass('public.monitoring_notes') IS NOT NULL AND
+      to_regclass('public.participant_identities') IS NOT NULL AND
       to_regclass('public.classes') IS NOT NULL AND
       to_regclass('public.enrollments') IS NOT NULL AND
       to_regclass('public.research_runs') IS NOT NULL AND

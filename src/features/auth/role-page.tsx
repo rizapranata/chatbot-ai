@@ -1,3 +1,4 @@
+import { MonitoringPanel } from "@/features/monitoring/panel";
 import { PosttestSchedule } from "@/features/assessment/components/posttest-schedule";
 import Link from "next/link";
 import { LearningPlan } from "@/features/assessment/components/learning-plan";
@@ -185,6 +186,7 @@ export async function RolePage({ role }: { role: Role }) {
       ) : (
         <>
           <PosttestSchedule />
+          <MonitoringPanel classrooms={data.classrooms} researcher={data.role === "RESEARCHER"} />
           <dl className="dash-stats">
             <div>
               <dt>Kelas dalam cakupan</dt>
@@ -220,7 +222,7 @@ export async function RolePage({ role }: { role: Role }) {
                       <span className="dash-badge">Fixture development</span>
                     )}
                     <p className="dash-muted">
-                      Progres kegiatan dan hasil tes belum tersedia.
+                      Progres, hasil tes, dan ekspor tersedia di panel monitoring.
                     </p>
                   </article>
                 ))}

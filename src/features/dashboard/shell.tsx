@@ -27,9 +27,9 @@ export function DashboardShell({ identity, development, children, classLabel }: 
           <Unavailable variant="nav" icon="▤" label="Posttest" reason="Posttest belum tersedia. Pembukaannya mengikuti jadwal yang ditetapkan server." />
           <Unavailable variant="nav" icon="◷" label="Riwayat belajar" reason="Riwayat kegiatan belum tersedia. Status sesi partisipasi dapat dilihat pada bagian bawah beranda." />
         </> : <>
-          <a href="#kelas"><span className="nav-icon" aria-hidden="true">♙</span>Peserta</a>
-          <Unavailable variant="nav" icon="▤" label="Tinjauan sesi" reason="Rincian sesi kegiatan belum tersedia." />
-          <Unavailable variant="nav" icon="▧" label="Materi & instrumen" reason="Paket tervalidasi belum tersedia. Impor materi dilakukan developer, bukan melalui unggah guru." />
+          <a href="#monitoring"><span className="nav-icon" aria-hidden="true">♙</span>Peserta & ekspor</a>
+          <a href="#monitoring"><span className="nav-icon" aria-hidden="true">▤</span>Tinjauan sesi</a>
+          <a href="#monitoring"><span className="nav-icon" aria-hidden="true">▧</span>Status bahan</a>
           <a href="#fitur"><span className="nav-icon" aria-hidden="true">◷</span>Pelaksanaan</a>
         </>}
       </nav>
@@ -43,7 +43,7 @@ export function DashboardShell({ identity, development, children, classLabel }: 
     <div className="dash-workspace">
       <header className="dash-topbar"><span>{student ? "Perjalanan belajar" : "Pemantauan kelas"} / <strong>{section === "assessment" ? "Diagnosis & tes" : section === "learning" ? "Ruang belajar" : student ? "Beranda" : "Ringkasan"}</strong></span><div className="topbar-account"><span className="dash-badge gray">{classLabel || `Ruang ${roleName}`}</span><span className="dash-avatar" aria-hidden="true">{initials}</span></div></header>
       <main id="dashboard-main" tabIndex={-1} className="dash-content">{children}
-        {!student && <section id="fitur" className="dash-panel"><p className="eyebrow">Akses kegiatan</p><h2>Perangkat pemantauan</h2><p className="dash-muted">Fitur berikut sedang disiapkan. Pilih tombol untuk melihat statusnya.</p><div className="dash-grid"><Unavailable label="Detail peserta & sesi" reason="Rincian kegiatan dan percakapan belum tersedia. Akses tetap dibatasi sesuai peran dan kelas." /><Unavailable label="Pelaksanaan tes" reason="Pembukaan tes terjadwal belum tersedia." /><Unavailable label="Ekspor data" reason="Ekspor belum diimplementasikan. Belum ada berkas yang dapat diunduh." /></div></section>}
+        {!student && <section id="fitur" className="dash-panel"><h2>Perangkat pemantauan</h2><p>Kelola jadwal posttest melalui panel jadwal. Pilih kelas di monitoring untuk meninjau peserta, mencatat insiden, dan mengunduh ekspor pseudonim.</p><a className="dash-button" href="#monitoring">Buka monitoring</a></section>}
       </main>
     </div>
   </div>;

@@ -75,7 +75,8 @@ describe("real Better Auth + PostgreSQL", () => {
     expect((await readScopedClass(database, student, ids.classroom)).id).toBe(ids.classroom);
     await expect(readScopedClass(database, student, otherClass)).rejects.toMatchObject({ status: 404 });
     await expect(readScopedAccount(database, student, otherStudent)).rejects.toMatchObject({ status: 404 });
-    expect((await readScopedAccount(database, teacher, ids.student)).id).toBe(ids.student);
+    // Teacher monitoring uses pseudonymous enrollment codes, not account identities.
+    await expect(readScopedAccount(database, teacher, ids.student)).rejects.toMatchObject({ status: 404 });
     await expect(readScopedAccount(database, teacher, otherStudent)).rejects.toMatchObject({ status: 404 });
     await expect(readScopedClass(database, teacher, otherClass)).rejects.toMatchObject({ status: 404 });
     expect((await readScopedClass(database, researcher, otherClass)).id).toBe(otherClass);

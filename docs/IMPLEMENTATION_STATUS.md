@@ -2,6 +2,46 @@
 
 Tanggal pembaruan: 10 Desember 2026 (Asia/Jakarta).
 
+## Tahap 10 — monitoring, ekspor dan pengelolaan kelas (tersedia untuk uji DEVELOPMENT)
+
+- Dashboard guru/peneliti menampilkan peserta dari database, kategori tes, progres,
+  detail sesi/jalur/target, bantuan, prediksi, sumber pengamatan/arsip, video evidence,
+  percakapan per giliran, tindak lanjut, insiden, dan status PDF/video read-only.
+- Guru hanya kelasnya. Catatan teknis/insiden tidak mengubah tahap atau hasil.
+  Bantuan konsep guru hanya dapat dicatat setelah POST peserta final; peneliti
+  dapat mencatat observasi bantuan darurat sebelum POST. Retry catatan idempotent.
+- Kode peserta stabil per enrollment; nama–kode disimpan terpisah dan hanya dapat
+  diakses/diisi peneliti. Endpoint akun juga tidak lagi mengungkap username siswa
+  kepada guru. Nama penghubung dan metadata autentikasi tidak masuk ekspor default.
+- CSV tes/rekap dan JSON percakapan/audit memakai snapshot transaksi konsisten,
+  versi, fixture, flag kelengkapan/perlakuan/bantuan, serta seluruh peserta termasuk
+  yang belum mulai. Formula injection CSV dinetralkan. Hasil followup terpisah.
+- Migrasi 0008 menambah `monitoring_notes` dan `participant_identities`; readiness
+  memeriksa keduanya. Tidak ada dependency baru, perubahan keputusan atau deploy.
+
+File utama: `src/server/monitoring/`, `src/features/monitoring/panel.tsx`,
+`src/app/api/monitoring/route.ts`, schema/migrasi 0008, navigasi dashboard,
+`tests/monitoring*`, serta panduan [MONITORING.md](MONITORING.md).
+
+Mapping AC: AC12 mempertahankan sumber data, evidence video dan mode/log AI tiap
+turn dalam ekspor; AC13 scope kelas, penghubung identitas peneliti, bantuan teknis
+sebelum POST dan tanpa override; AC10/AC11 flag perlakuan dan followup tetap terpisah;
+AC17 status bahan read-only tanpa upload guru.
+
+Pemeriksaan: 64 unit test dan 5 integrasi monitoring lulus. Integrasi menjalankan
+migrasi 0000–0008 pada PostgreSQL pgvector Docker kosong khusus test; mencakup
+AC12/AC13, kecocokan hasil/response/state dengan DB, peserta tanpa tes, 401/403/404,
+CSRF, no-store, formula injection (unit), retry catatan, identitas privat, dan
+larangan mutasi tahap melalui catatan. TypeScript, ESLint file terkait, `git diff
+--check`, dan build produksi `--webpack` lulus.
+
+Batas: belum ada uji browser/mobile, beban 35 peserta atau build image Compose
+terbaru. Isi teks bebas tidak disensor otomatis; gunakan kode peserta pada catatan.
+Status video konfigurasi bukan pemeriksaan uptime URL. Tabel cadangan aktual belum
+tersedia; uji ekspor memakai marker historis sintetis, tidak mengaktifkan fallback.
+Aktivasi RESEARCH tetap diblokir; K01–K07 dan M04 tidak diubah. Selanjutnya Tahap 11:
+uji terpadu, browser, beban, backup/restore, dan kesiapan penelitian.
+
 ## Tahap 9 — posttest, hasil dan tindak lanjut (tersedia untuk uji DEVELOPMENT)
 
 - Release per kelas oleh guru pemilik kelas/peneliti, dalam jendela konfigurasi POST
