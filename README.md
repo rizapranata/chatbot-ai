@@ -166,3 +166,15 @@ Ikuti [docs/MATERIALS.md](docs/MATERIALS.md) untuk menyiapkan pgvector/Ollama,
 migrasi, impor PDF melalui CLI, preview per halaman, review, indeks dan pencarian.
 Tidak ada unggah guru atau publikasi PDF otomatis. `pnpm test:materials` memerlukan
 DB kosong khusus `flubot_test_*`; fixture dan embeddings tes tidak untuk penelitian.
+
+### Dialog Sokratik lokal (Tahap 8)
+
+Chat pada ruang belajar memakai antrean server dan worker Docker terpisah. Respons
+model harus cocok dengan naskah dan sumber tervalidasi; tidak mengubah nilai/tahap.
+Jalankan pembaruan Docker untuk migrasi 0006 dan service dialogue-worker. Model dialog
+berbeda dari model embedding. Tanpa config naskah/corpus, UI memberi respons terbatas.
+Panduan konfigurasi dan batas: [docs/DIALOGUE.md](docs/DIALOGUE.md).
+
+Tahap 9: [panduan posttest, pembukaan jadwal kelas, dan tindak lanjut](docs/POSTTEST.md).
+Setelah rebuild Docker, guru/peneliti menetapkan release kelas sebelum siswa memulai
+posttest baru. Paket alternatif/pembahasan aktual tetap menunggu bahan tervalidasi.

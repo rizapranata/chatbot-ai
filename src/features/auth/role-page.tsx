@@ -1,3 +1,4 @@
+import { PosttestSchedule } from "@/features/assessment/components/posttest-schedule";
 import Link from "next/link";
 import { LearningPlan } from "@/features/assessment/components/learning-plan";
 import { redirect } from "next/navigation";
@@ -183,6 +184,7 @@ export async function RolePage({ role }: { role: Role }) {
         </>
       ) : (
         <>
+          <PosttestSchedule />
           <dl className="dash-stats">
             <div>
               <dt>Kelas dalam cakupan</dt>

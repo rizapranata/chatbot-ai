@@ -222,3 +222,50 @@ score. Tidak ada generasi jawaban. Audit privat menyimpan query, konteks dan ref
 hasil. 400 input invalid; 401 tanpa sesi; 403 akses/tahap/Origin ditolak; 404 run
 hilang; 503 embeddings gagal atau model/dimensi berbeda. Semua respons no-store
 serta request ID. Impor, review, publikasi dan binding hanya CLI, bukan API guru.
+
+## Dialog Sokratik — Tahap 8
+
+`GET /api/dialogue?sessionId=UUID`: 50 giliran terakhir milik siswa, urutan waktu.
+`POST /api/dialogue`: body ketat `{sessionId, commandId, revision, message}`;
+message 1–1500 karakter. Respons 200 adalah ack QUEUED atau hasil command yang sama,
+bukan tanda jawaban model sudah diterima. Poll GET untuk status berikutnya.
+`DELETE /api/dialogue`: `{sessionId, commandId}` membatalkan QUEUED/RUNNING secara
+persisten; pengulangan aman. Client tidak menentukan role, tahap, sumber, nilai atau model.
+
+Semua membutuhkan sesi server, kepemilikan sesi belajar dan mode DEVELOPMENT.
+POST/DELETE memerlukan Origin aplikasi. Jadwal, revisi, tahap dan kuota diputuskan
+server. 401 tanpa sesi, 403 role/Origin, 404 sesi bukan miliknya, 409 jadwal/revisi/
+kuota klarifikasi, 429 antrean penuh/pending sesi/rate limit, 400 input invalid.
+Replay commandId+body yang sama tidak menggandakan jawaban atau bantuan.
+
+DTO hanya id, commandId, message, status, reply, mode, createdAt, fixture dan
+assessment=UNASSESSABLE. Status QUEUED/RUNNING/DONE/CANCELLED/STALE/EXPIRED.
+Reply null sebelum selesai atau ketika respons terlambat. Tidak ada raw model output,
+source text, kategori tes, penguasaan, rubrik atau auth session ID. Envelope requestId
+serta no-store mengikuti kontrak existing. Config/audit lengkap hanya di server;
+CLI pengaturan naskah: [DIALOGUE.md](DIALOGUE.md).
+
+## Tahap 9: jadwal, hasil posttest, followup
+
+Semua endpoint memakai sesi server, response envelope `{data,requestId}`, no-store,
+dan error terstruktur existing. Mutasi memeriksa Origin; input tambahan ditolak.
+
+| Endpoint | Metode | Kontrak / izin |
+|---|---|---|
+| `/api/posttest-schedules` | GET | Guru: kelas sendiri; peneliti: cakupan database. Daftar konfigurasi dan release kelas. Siswa 403. |
+| `/api/posttest-schedules` | POST | `{classId,opensAt,closesAt}` ISO timestamp ber-offset. Dalam rentang konfigurasi POST. Release immutable; request identik idempotent; perubahan 409. |
+| `/api/assessments` | POST | Existing `{enrollmentId,phase:"POST"}`; pretest final + release kelas aktif. Tidak mensyaratkan completion/video. Order/deadline dan treatment snapshot tersimpan. |
+| `/api/posttest-results?id=…` | GET | Hanya pemilik posttest final. Ringkasan, treatmentComplete (null untuk attempt lama), pembahasan yang tersedia, status kegiatan tanpa label kategori. Tes OPEN ditolak. |
+| `/api/followups` | POST | `{posttestId,concept,activityAcknowledged:true}`. Hanya pemilik, MSC server, paket alternatif tersedia. Satu attempt per posttest/subkonsep, termasuk timeout. |
+| `/api/followups?id=…` | GET/PATCH | Pemilik; command save/navigate/submit sama dengan mesin tes, tetapi tepat 2 item. Navigasi di luar item ditolak. Revision/ack, transaksi, deadline, auto-final worker. |
+
+DTO AttemptView menambah `treatmentComplete?: boolean` pada posttest baru; hasil
+utama, snapshot, order dan deadline immutable. Field tersebut bukan syarat akses.
+Kunci tidak muncul pada attempt OPEN; teks jawaban/alasan benar hanya muncul pada
+hasil final untuk item yang punya pembahasan approved. Tidak ada hasil mentah atau
+key alternatif pada payload evaluasi followup. Hasil followup berada pada tabel
+`followup_attempts`, tidak pernah ditulis kembali ke `assessment_attempts`.
+
+Paket konten melalui CLI developer `posttest:content` saja. `posttest_packages`
+dan `posttest_releases` immutable. Konten hanya kutipan sumber terbit pada indeks
+run; tidak ada generasi AI. RESEARCH masih gagal tertutup termasuk K03.

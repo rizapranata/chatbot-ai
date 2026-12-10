@@ -43,6 +43,20 @@
       "when": 1796562940938,
       "tag": "0005_next_vertigo",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796641037757,
+      "tag": "0006_icy_cassandra_nova",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796737131963,
+      "tag": "0007_strange_longshot",
+      "breakpoints": true
     }
   ]
 }

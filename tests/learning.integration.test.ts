@@ -81,6 +81,7 @@ describe("learning persistence/access",()=>{
   for(let n=0;n<5;n++)a=await accessLearning(db,env,actor,a.id,body(a,{reflection:"keliru",reason:"sesuai"}));
   expect(a.status).toBe("BLOCKED");expect(a.feedback).toContain("K01/K02");
   await configureAssessment(db,env,{runId:run,phase:"POST",instrumentId,durationSeconds:60,opensAt:new Date(Date.now()-1000).toISOString(),closesAt:new Date(Date.now()+60000).toISOString()});
+  await db.pool.query("INSERT INTO posttest_releases(class_id,config_id,actor_id,opens_at,closes_at) SELECT cl.id,cfg.id,$2,cfg.opens_at,cfg.closes_at FROM classes cl JOIN assessment_configs cfg ON cfg.run_id=cl.research_run_id AND cfg.phase='POST' WHERE cl.research_run_id=$1",[run,ids.teacher]);
   expect((await startAttempt(db,env,actor,enrollment,"POST")).status).toBe("OPEN");
  });
  it("enforces fixture, meeting, control, research and cross-owner guards",async()=>{
@@ -97,6 +98,7 @@ describe("learning persistence/access",()=>{
   await configureAssessment(db,env,{runId:run,phase:"POST",instrumentId,durationSeconds:60,opensAt:new Date(Date.now()-1000).toISOString(),closesAt:new Date(Date.now()+60000).toISOString()});
   expect((await accessLearning(db,env,actor,a.id)).writable).toBe(false);
   await expect(accessLearning(db,env,actor,a.id,body(a,good(a)))).rejects.toMatchObject({code:"LEARNING_BLOCKED"});
+  await db.pool.query("INSERT INTO posttest_releases(class_id,config_id,actor_id,opens_at,closes_at) SELECT cl.id,cfg.id,$2,cfg.opens_at,cfg.closes_at FROM classes cl JOIN assessment_configs cfg ON cfg.run_id=cl.research_run_id AND cfg.phase='POST' WHERE cl.research_run_id=$1",[run,ids.teacher]);
   expect((await startAttempt(db,env,actor,enrollment,"POST")).status).toBe("OPEN");
  });
  it("persists Pascal readings, reset archives, and assistance across reload; denies fake video",async()=>{

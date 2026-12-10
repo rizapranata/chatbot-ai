@@ -76,6 +76,7 @@ export const assessmentAttempts = pgTable(
       .$type<Record<string, TierResponse>>()
       .notNull()
       .default({}),
+    treatmentSnapshot: jsonb("treatment_snapshot").$type<import("../assessment/posttest-policy").TreatmentSnapshot>(),
     scoringVersion: text("scoring_version").notNull().default("v2"),
     currentIndex: integer("current_index").notNull().default(0),
     revision: integer("revision").notNull().default(0),

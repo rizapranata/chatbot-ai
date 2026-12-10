@@ -199,3 +199,10 @@ Verifikasi upgrade tersendiri: arahkan environment hanya ke database kosong bern
 `flubot_test_*`, lalu `node --import tsx scripts/verify-assessment-upgrade.ts`.
 Skrip ini membangun schema lama berisi hasil sintetis, menerapkan 0003 dan memastikan
 JSON hasil final identik serta attempt lama masih dinilai v1. Jangan memakai DB pengguna.
+
+### Pembaruan Tahap 9
+
+POST yang baru dimulai sekarang memerlukan release kelas dari dashboard guru atau
+peneliti, selain konfigurasi CLI. Penyelesaian pembelajaran/video tidak menjadi gate.
+Setelah final, hasil dan tindak lanjut tersedia; paket yang belum ada menampilkan
+menunggu konten. Ikuti [POSTTEST.md](POSTTEST.md) untuk urutan Docker dan izin jadwal.

@@ -251,6 +251,18 @@ async function main() {
     assert.equal((learningHtml.match(/<aside class="dash-sidebar"/g)??[]).length,1);
     const begunLearning=await callAssessment("POST","/api/learning",{enrollmentId:ids.enrollment});assert.equal(begunLearning.status,200);
     let learning=(await begunLearning.json()).data;
+    assert.equal((await fetch(base+"/api/dialogue?sessionId="+learning.id)).status,401);
+    const chatCommand={sessionId:learning.id,revision:learning.revision,commandId:randomUUID(),message:"FIXTURE: jelaskan maksud kegiatan"};
+    const queued=await callAssessment("POST","/api/dialogue",chatCommand);assert.equal(queued.status,200);
+    const chatTurn=(await queued.json()).data;assert.equal(chatTurn.status,"QUEUED");
+    const duplicate=await callAssessment("POST","/api/dialogue",chatCommand);assert.equal((await duplicate.json()).data.id,chatTurn.id);
+    run("dialogue-worker",undefined,["--once"]);
+    const chatHistory=await callAssessment("GET","/api/dialogue?sessionId="+learning.id);assert.equal(chatHistory.status,200);
+    const messages=(await chatHistory.json()).data;assert.equal(messages[0].status,"DONE");assert.equal(messages[0].assessment,"UNASSESSABLE");assert.equal(messages[0].mode,"LIMITED");
+    assert.doesNotMatch(JSON.stringify(messages),/sourceIds|digest|rubricVersion|"plan"|"mastery"/);
+    const toCancel={...chatCommand,commandId:randomUUID()};assert.equal((await callAssessment("POST","/api/dialogue",toCancel)).status,200);
+    assert.equal((await callAssessment("DELETE","/api/dialogue",{sessionId:learning.id,commandId:toCancel.commandId})).status,200);
+
     for(let step=0;step<9;step++){
       const reply=await callAssessment("PATCH",`/api/learning?id=${learning.id}`,{action:"submit",commandId:randomUUID(),revision:learning.revision,questionId:learning.questionId,evidence:Object.fromEntries(learning.fields.map((f:string)=>[f,"sesuai"]))});
       assert.equal(reply.status,200);learning=(await reply.json()).data;
@@ -260,7 +272,7 @@ async function main() {
     const resumedLearning=await callAssessment("GET",`/api/learning?id=${learning.id}`);
     assert.equal((await resumedLearning.json()).data.revision,9);
     console.log(
-      "PASS: CLI provisioning; rendered login/three role pages; single persistent-layout shell markup and assessment breadcrumb; direct API/session/cookies; role spoof and sign-up rejection; logout and expiry; assessment import/configuration, 15-item save/navigation/submit and private dashboard plan; learning CLI, page, private transitions and persisted completion; materials authentication, student stage denial and NO_CORPUS over production HTTP.",
+      "PASS: CLI provisioning; rendered login/three role pages; single persistent-layout shell markup and assessment breadcrumb; direct API/session/cookies; role spoof and sign-up rejection; logout and expiry; assessment import/configuration, 15-item save/navigation/submit and private dashboard plan; learning CLI, page, private transitions and persisted completion; materials authentication, student stage denial and NO_CORPUS; chat queue, idempotency, worker, limited response, history and cancellation over production HTTP.",
     );
   } finally {
     if (server && server.exitCode === null) {

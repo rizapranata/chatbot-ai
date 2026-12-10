@@ -1,3 +1,4 @@
+import { treatmentSnapshot, type TreatmentSnapshot } from "./posttest-policy";
 import { randomInt } from "node:crypto";
 import type { PoolClient } from "pg";
 import type { Database } from "../db/connection";
@@ -20,7 +21,8 @@ import {
   type ScoringVersion,
 } from "./scoring";
 
-type Row = {
+export type Row = {
+  treatment_snapshot?: TreatmentSnapshot | null;
   scoring_version: ScoringVersion;
   id: string;
   enrollment_id: string;
@@ -56,13 +58,13 @@ export async function transaction<T>(
   }
 }
 
-function student(identity: Identity | null) {
+export function student(identity: Identity | null) {
   const actor = requireIdentity(identity);
   if (actor.role !== "STUDENT") throw new AppError("FORBIDDEN", 403);
   return actor;
 }
 
-async function mode(c: PoolClient, env: Environment) {
+export async function mode(c: PoolClient, env: Environment) {
   const r = await c.query("SELECT mode FROM database_environment WHERE id=1");
   if (r.rows[0]?.mode !== env.APP_MODE)
     throw new AppError("SERVICE_UNAVAILABLE", 503);
@@ -71,7 +73,7 @@ async function mode(c: PoolClient, env: Environment) {
     throw new AppError("ASSESSMENT_BLOCKED", 409);
 }
 
-async function now(c: PoolClient): Promise<Date> {
+export async function now(c: PoolClient): Promise<Date> {
   return (await c.query("SELECT clock_timestamp() AS now")).rows[0].now;
 }
 
@@ -98,15 +100,16 @@ export function shuffled(
   return blocks.flat();
 }
 
-async function finish(
+export async function finish(
   c: PoolClient,
   row: Row,
   status: "SUBMITTED" | "TIMED_OUT",
   time: Date,
+  table: "assessment_attempts" | "followup_attempts" = "assessment_attempts",
 ) {
   const result = score(row.payload, row.responses, row.scoring_version);
   const changed = await c.query(
-    "UPDATE assessment_attempts SET status=$2,results=$3::jsonb,finalized_at=$4,revision=revision+1 WHERE id=$1 RETURNING *",
+    `UPDATE ${table} SET status=$2,results=$3::jsonb,finalized_at=$4,revision=revision+1 WHERE id=$1 RETURNING *`,
     [
       row.id,
       status,
@@ -114,18 +117,19 @@ async function finish(
       status === "TIMED_OUT" ? row.deadline : time,
     ],
   );
-  return { ...changed.rows[0], payload: row.payload } as Row;
+  return { ...row, ...changed.rows[0], payload: row.payload } as Row;
 }
 
-async function expire(c: PoolClient, row: Row, time: Date) {
+export async function expire(c: PoolClient, row: Row, time: Date, table: "assessment_attempts" | "followup_attempts" = "assessment_attempts") {
   return row.status === "OPEN" && time >= row.deadline
-    ? finish(c, row, "TIMED_OUT", time)
+    ? finish(c, row, "TIMED_OUT", time, table)
     : row;
 }
 
-function view(row: Row, time: Date): AttemptView {
+export function view(row: Row, time: Date): AttemptView {
   const open = row.status === "OPEN";
   return {
+    ...(row.phase === "POST" && row.treatment_snapshot ? { treatmentComplete: row.treatment_snapshot.treatment_complete } : {}),
     id: row.id,
     phase: row.phase,
     status: row.status,
@@ -186,13 +190,18 @@ export async function accessAttempt(
     let row = await owned(c, id, actor);
     const time = await now(c);
     row = await expire(c, row, time);
+    return applyAttemptCommand(c,row,time,command);
+  });
+}
+
+export async function applyAttemptCommand(c: PoolClient, row: Row, time: Date, command?: Command, table: "assessment_attempts" | "followup_attempts" = "assessment_attempts") {
     if (!command || row.status !== "OPEN") return view(row, time);
     if (command.revision !== row.revision)
       throw new AppError("REVISION_CONFLICT", 409);
     if (command.action === "submit") {
       if (!row.item_order.every((id) => complete(row.responses[id])))
         throw new AppError("INCOMPLETE_RESPONSE", 422);
-      return view(await finish(c, row, "SUBMITTED", time), time);
+      return view(await finish(c, row, "SUBMITTED", time, table), time);
     }
     if (command.action === "navigate") {
       if (
@@ -200,6 +209,7 @@ export async function accessAttempt(
         !complete(row.responses[row.item_order[row.current_index]])
       )
         throw new AppError("INCOMPLETE_RESPONSE", 422);
+      if (command.index >= row.item_order.length) throw new AppError("INVALID_INPUT", 400);
       row.current_index = command.index;
     } else {
       if (command.itemId !== row.item_order[row.current_index])
@@ -215,11 +225,10 @@ export async function accessAttempt(
       row.responses = { ...row.responses, [command.itemId]: command.response };
     }
     const updated = await c.query(
-      "UPDATE assessment_attempts SET responses=$2::jsonb,current_index=$3,revision=revision+1 WHERE id=$1 RETURNING *",
-      [id, JSON.stringify(row.responses), row.current_index],
+      `UPDATE ${table} SET responses=$2::jsonb,current_index=$3,revision=revision+1 WHERE id=$1 RETURNING *`,
+      [row.id, JSON.stringify(row.responses), row.current_index],
     );
-    return view({ ...updated.rows[0], payload: row.payload }, time);
-  });
+    return view({ ...row, ...updated.rows[0], payload: row.payload }, time);
 }
 
 export async function startAttempt(
@@ -268,6 +277,12 @@ export async function startAttempt(
       time >= config.closes_at
     )
       throw new AppError("ASSESSMENT_BLOCKED", 409);
+    if (phase === "POST") {
+      const release = (await c.query("SELECT * FROM posttest_releases WHERE class_id=$1 AND config_id=$2", [membership.class_id,config.id])).rows[0];
+      if (!release || time < release.opens_at || time >= release.closes_at) throw new AppError("ASSESSMENT_BLOCKED",409);
+      config.opens_at = release.opens_at;
+      config.closes_at = release.closes_at;
+    }
     let previous: string[] | undefined;
     if (phase === "POST") {
       const pre = (
@@ -324,8 +339,10 @@ export async function startAttempt(
         config.closes_at.getTime(),
       ),
     );
+    const learning = phase === "POST" ? (await c.query("SELECT plan,state FROM learning_sessions WHERE enrollment_id=$1",[enrollmentId])).rows[0] : null;
+    const snapshot = phase === "POST" ? treatmentSnapshot(learning?.plan ?? null,learning?.state ?? null,time.toISOString()) : null;
     const inserted = await c.query(
-      `INSERT INTO assessment_attempts(enrollment_id,phase,instrument_id,item_order,started_at,deadline) VALUES($1,$2,$3,$4::jsonb,$5,$6) RETURNING *`,
+      `INSERT INTO assessment_attempts(enrollment_id,phase,instrument_id,item_order,started_at,deadline,treatment_snapshot) VALUES($1,$2,$3,$4::jsonb,$5,$6,$7::jsonb) RETURNING *`,
       [
         enrollmentId,
         phase,
@@ -333,6 +350,7 @@ export async function startAttempt(
         JSON.stringify(order),
         time,
         deadline,
+        JSON.stringify(snapshot),
       ],
     );
     return view({ ...inserted.rows[0], payload: config.payload }, time);
@@ -356,7 +374,7 @@ export async function listAssessments(
     const rows = await c.query(
       `SELECT e.id AS enrollment_id,c.code AS class_code,r.code AS run_code,p.phase,a.id AS attempt_id,a.status,
    (e.is_fixture AND r.is_fixture AND (i.fixture OR (cfg.allow_owner_draft AND i.status='DRAFT' AND i.payload->'form'->>'phase'=p.phase)) AND clock_timestamp()>=cfg.opens_at AND clock_timestamp()<cfg.closes_at AND
-     (p.phase='PRE' OR EXISTS(SELECT 1 FROM assessment_attempts pre WHERE pre.enrollment_id=e.id AND pre.phase='PRE' AND pre.status<>'OPEN'))) AS ready
+     (p.phase='PRE' OR (EXISTS(SELECT 1 FROM posttest_releases rel WHERE rel.class_id=e.class_id AND rel.config_id=cfg.id AND clock_timestamp()>=rel.opens_at AND clock_timestamp()<rel.closes_at) AND EXISTS(SELECT 1 FROM assessment_attempts pre WHERE pre.enrollment_id=e.id AND pre.phase='PRE' AND pre.status<>'OPEN')))) AS ready
    FROM enrollments e JOIN classes c ON c.id=e.class_id JOIN research_runs r ON r.id=e.research_run_id
    CROSS JOIN (VALUES ('PRE'),('POST')) AS p(phase)
    LEFT JOIN assessment_configs cfg ON cfg.run_id=r.id AND cfg.phase=p.phase

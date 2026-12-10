@@ -1,3 +1,4 @@
+import { importPosttestContent } from "../src/server/assessment/posttest-content";
 import { createDatabase } from "../src/server/db/connection";
 import { developmentEnvironment } from "./environment";
 import {
@@ -6,7 +7,7 @@ import {
 } from "../src/server/assessment/admin";
 async function main() {
   const action = process.argv[2];
-  if (!["import", "configure"].includes(action) || process.stdin.isTTY)
+  if (!["import", "configure", "posttest-content"].includes(action) || process.stdin.isTTY)
     throw new Error("Use import/configure with JSON stdin.");
   const chunks: Buffer[] = [];
   let size = 0;
@@ -19,7 +20,8 @@ async function main() {
   const env = developmentEnvironment();
   const db = createDatabase(env);
   try {
-    if (action === "import")
+    if (action === "posttest-content") console.log(JSON.stringify(await importPosttestContent(db,env,input)));
+    else if (action === "import")
       console.log(
         JSON.stringify({
           instrumentId: await importInstrument(db, env, input),

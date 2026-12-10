@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import {DialogueChat} from "../../dialogue/chat";
 import { InvestigationWorkspace } from "../../investigation/components/workspace";
 import type { MediaAction } from "../../investigation/contracts";
 import { stageLabels, type Evidence, type LearningView } from "../contracts";
@@ -49,6 +50,7 @@ export function LearningWorkspace() {
       { enrollmentId: string; classCode: string }[] | null
     >(null),
     [session, setSession] = useState<LearningView | null>(null);
+  const [chatBusy,setChatBusy]=useState(false);
   const [inputs, setInputs] = useState<Record<string, string>>({}),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -104,7 +106,7 @@ export function LearningWorkspace() {
   }
   
   async function sendMedia(media: MediaAction) {
-    if (!session || busy) return;
+    if (!session || busy || chatBusy) return;
     setBusy(true);
     setError("");
     try {
@@ -135,7 +137,7 @@ export function LearningWorkspace() {
 
   const send = useCallback(
     async (action: "save" | "submit") => {
-      if (!session || busy) return;
+      if (!session || busy || chatBusy) return;
       setBusy(true);
       setError("");
       try {
@@ -172,7 +174,7 @@ export function LearningWorkspace() {
         setBusy(false);
       }
     },
-    [session, busy, inputs, adopt],
+    [session, busy, chatBusy, inputs, adopt],
   );
 
   useEffect(() => {
@@ -256,7 +258,7 @@ export function LearningWorkspace() {
               <InvestigationWorkspace
                 key={session.questionId}
                 view={session.investigation}
-                disabled={busy || paused || !session.writable}
+                disabled={busy || chatBusy || paused || !session.writable}
                 send={sendMedia}
               />
             )}
@@ -267,7 +269,7 @@ export function LearningWorkspace() {
                   <textarea
                     rows={3}
                     maxLength={4000}
-                    disabled={busy || paused || !session.writable}
+                    disabled={busy || chatBusy || paused || !session.writable}
                     value={inputs[field] ?? ""}
                     onChange={(e) => {
                       setInputs({ ...inputs, [field]: e.target.value });
@@ -280,7 +282,7 @@ export function LearningWorkspace() {
               <button
                 className="dash-button"
                 disabled={
-                  busy ||
+                  busy || chatBusy ||
                   paused ||
                   !session.writable ||
                   Boolean(session.investigation)
@@ -292,7 +294,7 @@ export function LearningWorkspace() {
               <button
                 className="dash-button primary"
                 disabled={
-                  busy ||
+                  busy || chatBusy ||
                   paused ||
                   !session.writable ||
                   (!!session.investigation &&
@@ -308,6 +310,7 @@ export function LearningWorkspace() {
               bantuan tidak otomatis berarti menguasai.
             </p>
           </section>
+          <DialogueChat key={session.id} session={session} disabled={busy || paused || dirty} onBusy={setChatBusy} onComplete={load}/>
           <section className="dash-panel">
             <h2>Riwayat kegiatan tersimpan</h2>
             {!session.history.length ? (

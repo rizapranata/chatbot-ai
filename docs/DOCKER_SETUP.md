@@ -231,3 +231,22 @@ Ollama berjalan pada service `ollama`, dengan volume `ollama_data` dan tanpa por
 host. Set `.env.docker`: `OLLAMA_BASE_URL=http://ollama:11434`. Unduh model sekali
 dan ambil metadata melalui helper pada panduan material.
 Lihat [MATERIALS.md](MATERIALS.md) untuk langkah impor dan pencarian tanpa generasi.
+
+## Tambahan Tahap 8: worker dialog
+
+`docker compose --env-file .env.docker up -d --build --wait` juga menjalankan migrasi
+0006 dan service `dialogue-worker`. Tidak ada konfigurasi naskah atau corpus otomatis.
+Ollama yang gagal tidak menghentikan login; chat menampilkan keterbatasan/fallback
+sesuai validasi. Model dialog dan naskah disiapkan sesuai [DIALOGUE.md](DIALOGUE.md).
+Jangan menjalankan worker native sekaligus untuk penggunaan biasa. Antrean bersama
+membatasi satu inferensi aktif; kapasitas 35 siswa belum diuji.
+
+### Setelah pembaruan Tahap 9
+
+Jalankan kembali `docker compose --env-file .env.docker up -d --build --wait`.
+Migrasi 0007 menambah jadwal kelas, paket konten, followup dan snapshot perlakuan.
+Worker tes existing juga menutup followup yang waktunya habis. Tidak ada service
+atau dependency tambahan. Konfigurasi POST saja sekarang belum membuka tes baru:
+guru/peneliti menetapkan release kelas lewat dashboard. Panduan lengkap dan urutan
+percobaan: [POSTTEST.md](POSTTEST.md). Konten alternatif/pembahasan belum tersedia
+akan tampil menunggu konten; posttest utama tetap bisa dicoba sesuai jadwal.

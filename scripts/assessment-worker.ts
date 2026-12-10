@@ -1,3 +1,4 @@
+import { closeDueFollowups } from "../src/server/assessment/posttest";
 import { loadEnvConfig } from "@next/env";
 import { getEnvironment } from "../src/config/env";
 import { createDatabase } from "../src/server/db/connection";
@@ -16,7 +17,7 @@ async function main() {
   try {
     do {
       try {
-        const closed = await closeDueAttempts(db, env);
+        const closed = (await closeDueAttempts(db, env)) + (await closeDueFollowups(db, env));
         console.log(
           JSON.stringify({ event: "assessment_deadline_tick", closed }),
         );

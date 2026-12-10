@@ -37,7 +37,9 @@ export function authHttp(database: Database, auth: AuthInstance, env: Environmen
     await verifyDatabase(database, env);
     if (sessionPath) {
       const identity = requireIdentity(await resolveIdentity(database, auth, env, request.headers));
-      return Response.json({ data: identity, requestId });
+      const { sessionId, ...publicIdentity } = identity;
+      void sessionId;
+      return Response.json({ data: publicIdentity, requestId });
     }
     if (request.headers.get("origin") !== new URL(authEnv.AUTH_BASE_URL).origin) throw new AppError("FORBIDDEN", 403);
     if (login) await consumeLoginAttempt(database);

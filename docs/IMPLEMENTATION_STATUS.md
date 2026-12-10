@@ -1,6 +1,92 @@
 # Status implementasi FluBot
 
-Tanggal pembaruan: 7 Desember 2026 (Asia/Jakarta).
+Tanggal pembaruan: 10 Desember 2026 (Asia/Jakarta).
+
+## Tahap 9 — posttest, hasil dan tindak lanjut (tersedia untuk uji DEVELOPMENT)
+
+- Release per kelas oleh guru pemilik kelas/peneliti, dalam jendela konfigurasi POST
+  pengelola. Siswa dan guru lintas kelas ditolak. Release immutable dan idempotent.
+- Mesin 15 butir existing dipakai untuk POST; pretest harus final, tetapi completion
+  pembelajaran/video bukan gate. Order berbeda tersimpan. Snapshot perlakuan diambil
+  saat POST dimulai, immutable; attempt lama tidak diisi ulang dengan tebakan.
+- Hasil utama final tetap immutable. UI hasil final menampilkan ringkasan dan hanya
+  pembahasan yang telah disiapkan/approved; tanpa bahan tampil menunggu konten.
+- MSC: satu followup/subkonsep, fenomena/kegiatan alternatif dan dua butir three-tier,
+  durasi eksplisit, autosave/revision/ack, deadline worker dan transaksi. LK: penguatan,
+  tidak dipromosikan otomatis. Hasil followup terpisah dari efektivitas utama.
+- Paket konten developer-only, versi tetap, bukti ahli dan kutipan PDF terbit pada
+  indeks run diperiksa. Tidak ada generasi soal/materi AI. Migrasi 0007 menambah tiga
+  tabel, snapshot dan trigger immutable. Tidak ada dependency/service baru.
+
+Mapping AC: AC04/AC08/AC21 posttest bagi peserta belum selesai (termasuk video),
+AC07 rencana/hasil sesuai fase tanpa label diagnosis di payload siswa, AC09 reuse
+mekanisme tes/deadline/revision, AC10 hasil utama dan status perlakuan terpisah,
+AC11 satu followup/subkonsep dengan dua butir dan konten alternatif tervalidasi.
+
+Pemeriksaan yang sudah dijalankan: 62 unit, 13 integrasi assessment, 10 integrasi
+learning/video, 5 integrasi posttest/followup lulus. Migrasi 0000–0007 dijalankan pada
+PostgreSQL pgvector Docker kosong khusus test. Pengujian meliputi release/kelas/role,
+CSRF/401, peserta belum selesai, snapshot/order, bahan belum tersedia, akses pemilik,
+followup ganda, revisi dua tab, LK, timeout tanpa browser, serta hasil immutable.
+Fixture PDF/embedding hanya dibuat dalam direktori sementara pengujian.
+TypeScript, ESLint pada file terkait, dan build produksi `--webpack` lulus. Build
+Turbopack dua kali terhambat pembatasan port proses CSS di lingkungan agen;
+konfigurasi bundler project tidak diubah. Build image Compose belum dijalankan.
+
+Batas: belum diuji melalui browser nyata/mobile, 35 pengguna serentak atau build
+image Docker aplikasi terbaru. Paket pembahasan/followup aktual belum diterbitkan.
+K03 tetap terbuka; akses kontrol DEVELOPMENT mengikuti konfigurasi tes/release,
+remediasi kontrol sebelum POST tetap ditutup. Aktivasi RESEARCH tetap diblokir;
+K01–K07 dan M04 tidak diubah. Tidak ada deploy atau perubahan data penelitian.
+Panduan percobaan Docker dan CLI: [POSTTEST.md](POSTTEST.md).
+
+## Tahap 8 — dialog Sokratik (kode tersedia, verifikasi model akhir tertunda)
+
+UI chat di ruang belajar, Route Handler, antrean PostgreSQL dan dialogue-worker
+Compose tersedia. Model hanya memilih naskah klarifikasi yang direview; ID naskah,
+source IDs dan kutipan harus cocok dengan sumber retrieval terikat run, tahap dan
+pertanyaan server. JSON valid tidak dianggap bukti kebenaran. Tidak ada output mentah,
+variasi materi baru, kunci, penilaian atau transisi dari model. Konteks kurang memberi
+respons terbatas. Orientasi/prediksi tidak menerima koreksi konsep melalui model.
+
+Antrean maksimum 8, satu pending per sesi/satu aktif global; idempotency, pembatalan,
+lease crash dan respons stale ditangani persisten. Respons diterima memakai counter
+klarifikasi existing (maksimum 2); counter petunjuk tetap terpisah. Batas 30 detik,
+satu retry, gangguan >120 detik dan fallback naskah tervalidasi tersedia. Tanpa
+naskah/evaluator semantik yang disetujui, UNASSESSABLE/needsReview, bukan lulus.
+Audit final immutable mencatat model/digest, prompt, naskah/rubrik, versi sumber,
+mode, dukungan, percobaan dan latensi. Migrasi 0006 menambah config/turns serta guard.
+
+AC01: tahap awal tidak dikoreksi; chat tidak mentransisikan tahap. AC12: mode/naskah/
+sumber dan latensi tersimpan untuk ekspor berikutnya; fitur ekspor belum ditambahkan.
+AC16: hanya naskah approved dengan dukungan chunk relevan; sumber palsu, instruksi
+chat/PDF, output tambahan, variasi baru dan respons terlambat ditolak. Tidak ada
+library baru atau perubahan lockfile. CLI konfigurasi khusus developer DEVELOPMENT.
+
+Pemeriksaan yang telah dijalankan:
+- 57 unit lulus (9 khusus dialog), ESLint dan TypeScript lulus.
+- 8 integrasi pada DB kosong flubot_test_stage8_final lulus: migrasi, akses,
+  idempotency, counter, fallback, sumber kurang, cancel/stale, lease dan kapasitas.
+- Regresi HTTP produksi pada flubot_test_stage8_http lulus: login/role/tes/belajar,
+  chat enqueue, worker, limited response, history, idempotency dan DELETE cancel.
+- Production build dengan /api/dialogue lulus; tidak deploy ke aplikasi pengguna.
+- Model qwen3:0.6b berhasil diunduh, adapter nyata menghasilkan JSON tetapi sourceIds
+  duplikat; respons ditolak server (diagnostik sekitar 19,4 detik, bukan benchmark).
+  Schema generasi kemudian dipersempit ke ID/jumlah sumber aktual tanpa melonggarkan
+  validator. Uji ulang nyata tertunda: Docker Desktop mengembalikan Internal Server
+  Error pada 8 Desember. Integrasi/HTTP penuh juga belum diulang setelah penyempurnaan
+  metadata audit, whitelist auth session ID, schema model dan pemulihan UI terakhir.
+
+Batas: tidak ada klaim dialog model nyata sudah diterima atau mutu pembelajaran telah
+tervalidasi. Browser/mobile/keyboard, 35 siswa, model semantik/evaluator penelitian
+belum diuji. Naskah/rubrik/source binding asli harus disiapkan; jangan melabeli sumber
+asli sebagai fixture. Research tetap diblokir, K01–K07/M04 tetap. Tidak ada migrasi,
+config naskah atau perubahan data penelitian pada DB pengguna. Container tes terpisah
+flubot-stage8-audit dipertahankan; status akhir Docker belum dapat diperiksa.
+
+Cara menjalankan dan menyiapkan naskah: [DIALOGUE.md](DIALOGUE.md).
+Berikutnya pulihkan Docker, ulang uji adapter nyata dan integrasi akhir, lalu review
+naskah/sumber sebelum penggunaan peserta. Tahap 9 belum dikerjakan.
 
 ## Ollama Docker dan verifikasi nyata — 7 Desember 2026
 

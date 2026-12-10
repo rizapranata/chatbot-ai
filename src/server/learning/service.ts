@@ -320,3 +320,13 @@ export async function listLearning(
   );
   return rows.rows.map((r) => ({ enrollmentId: r.id, classCode: r.code }));
 }
+
+// Shared authorization/window/state snapshot for chat. Caller owns the short transaction.
+export async function learningDialogueContext(c:PoolClient,env:Environment,identity:Identity|null,id:string){
+ const a=actor(identity,env);
+ const owner=(await c.query("SELECT s.enrollment_id,e.research_run_id FROM learning_sessions s JOIN enrollments e ON e.id=s.enrollment_id JOIN accounts a ON a.id=e.account_id WHERE s.id=$1 AND e.account_id=$2 AND a.enabled AND a.role='STUDENT'",[id,a.id])).rows[0];
+ if(!owner)throw new AppError("NOT_FOUND",404);
+ const ctx=await context(c,owner.enrollment_id,a,env);
+ const row=(await c.query<Row>("SELECT * FROM learning_sessions WHERE id=$1 FOR UPDATE",[id])).rows[0];
+ return {actor:a,row,runId:owner.research_run_id as string,concept:row.plan[row.state.conceptIndex].concept,qid:questionId(row.state,row.plan),scope:scopeKey(row.state,row.plan),budget:budgetFor(row.state,row.plan),writable:ctx.writable&&row.state.status==="IN_PROGRESS",rubricVersion:ctx.pack.version};
+}

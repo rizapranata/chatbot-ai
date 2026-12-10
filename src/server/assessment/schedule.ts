@@ -1,0 +1,77 @@
+import { z } from "zod";
+import type { Database } from "../db/connection";
+import type { Environment } from "../../config/env";
+import { requireIdentity, type Identity } from "../auth/identity";
+import { AppError } from "../http/errors";
+import { mode, transaction } from "./service";
+export const releaseSchema = z
+  .object({
+    classId: z.uuid(),
+    opensAt: z.iso.datetime({ offset: true }),
+    closesAt: z.iso.datetime({ offset: true }),
+  })
+  .strict()
+  .refine((v) => Date.parse(v.closesAt) > Date.parse(v.opensAt));
+  
+export async function schedules(
+  db: Database,
+  env: Environment,
+  identity: Identity | null,
+  input?: unknown,
+) {
+  const actor = requireIdentity(identity);
+  if (actor.role !== "TEACHER" && actor.role !== "RESEARCHER")
+    throw new AppError("FORBIDDEN", 403);
+  const parsed = input === undefined ? null : releaseSchema.safeParse(input);
+  if (parsed && !parsed.success) throw new AppError("INVALID_INPUT", 400);
+  return transaction(db, async (c) => {
+    await mode(c, env);
+    const rows = await c.query(
+      `SELECT cl.id,cl.code,r.code AS run_code,cfg.id AS config_id,cfg.opens_at,cfg.closes_at,cfg.duration_seconds,rel.opens_at AS released_opens,rel.closes_at AS released_closes
+    FROM classes cl JOIN research_runs r ON r.id=cl.research_run_id
+    LEFT JOIN assessment_configs cfg ON cfg.run_id=r.id AND cfg.phase='POST'
+    LEFT JOIN posttest_releases rel ON rel.class_id=cl.id
+    WHERE ($1='RESEARCHER' OR cl.teacher_account_id=$2) AND cl.is_fixture AND r.is_fixture ORDER BY cl.code FOR UPDATE OF cl`,
+      [actor.role, actor.id],
+    );
+    if (parsed?.success) {
+      const v = parsed.data,
+        row = rows.rows.find((r) => r.id === v.classId);
+      if (!row) throw new AppError("NOT_FOUND", 404);
+      if (row.released_opens) {
+        if (
+          row.released_opens.toISOString() ===
+            new Date(v.opensAt).toISOString() &&
+          row.released_closes.toISOString() ===
+            new Date(v.closesAt).toISOString()
+        )
+          return { released: true };
+        throw new AppError("REVISION_CONFLICT", 409);
+      }
+      const time = (await c.query("SELECT clock_timestamp() AS now")).rows[0]
+        .now;
+      if (
+        !row.config_id ||
+        new Date(v.opensAt) < row.opens_at ||
+        new Date(v.closesAt) > row.closes_at ||
+        new Date(v.closesAt) <= time
+      )
+        throw new AppError("ASSESSMENT_BLOCKED", 409);
+      await c.query(
+        "INSERT INTO posttest_releases(class_id,config_id,actor_id,opens_at,closes_at) VALUES($1,$2,$3,$4,$5)",
+        [v.classId, row.config_id, actor.id, v.opensAt, v.closesAt],
+      );
+      return { released: true };
+    }
+    return rows.rows.map((r) => ({
+      classId: r.id,
+      classCode: r.code,
+      runCode: r.run_code,
+      opensAt: r.opens_at?.toISOString() ?? null,
+      closesAt: r.closes_at?.toISOString() ?? null,
+      durationSeconds: r.duration_seconds ?? null,
+      releasedOpens: r.released_opens?.toISOString() ?? null,
+      releasedCloses: r.released_closes?.toISOString() ?? null,
+    }));
+  });
+}

@@ -81,6 +81,17 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  dialogue-worker:
+    <<: *app
+    init: true
+    restart: unless-stopped
+    command: ["pnpm", "dialogue:worker"]
+    depends_on:
+      database:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
 volumes:
   database_data:
   material_data:

@@ -23,7 +23,12 @@
     "learning:fixture": "tsx scripts/learning-fixture.ts",
     "test:learning": "vitest run --config vitest.learning.config.mts",
     "materials": "tsx scripts/materials.ts",
-    "test:materials": "vitest run --config vitest.materials.config.mts"
+    "test:materials": "vitest run --config vitest.materials.config.mts",
+    "dialogue:configure": "tsx scripts/dialogue-configure.ts",
+    "dialogue:worker": "tsx scripts/dialogue-worker.ts",
+    "test:dialogue": "vitest run --config vitest.dialogue.config.mts",
+    "test:posttest": "vitest run --config vitest.posttest.config.mts",
+    "posttest:content": "tsx scripts/assessment.ts posttest-content"
   },
   "dependencies": {
     "@next/env": "16.4.6",

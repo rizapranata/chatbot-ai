@@ -469,3 +469,37 @@ bukan penetapan kualitas retrieval penelitian; relevansi Bahasa Indonesia dan ru
 masih perlu evaluasi sumber aktual. Tidak ada generasi jawaban pada tahap ini.
 Referensi implementasi: https://docs.ollama.com/docker dan
 https://docs.ollama.com/api/embed (diperiksa 7 Desember 2026).
+
+## Realisasi Tahap 8 — 8 Desember 2026
+
+Adapter `/api/chat` lokal dipisahkan dari retrieval dan evaluator bukti. Tanpa rubrik
+semantik/fallback yang disetujui, dialog tidak memberikan hasil lulus. Perumusan
+memilih wording dari katalog klarifikasi yang direview, dengan source IDs/quote
+sesuai retrieval dan tahap; parafrasa bebas tidak diterima. Ini menghindari anggapan
+bahwa JSON valid membuktikan kebenaran materi. Tidak ada dependency baru.
+
+Antrean PostgreSQL persisten (maksimum 8, satu aktif global) dipilih agar pembatalan,
+lease, restart worker dan dua proses tidak bergantung state memory Next. Worker di
+Compose terpisah dari Route Handler. Satu slot CPU merupakan batas awal teknis,
+bukan klaim kapasitas kelas. Snapshot model/digest, naskah, prompt/rubrik dan indeks
+run dicatat tiap giliran; config dan audit final immutable. UI hanya menerima DTO
+tervalidasi, bukan token streaming mentah. Penelitian tetap diblokir oleh gate existing.
+
+## Tahap 9 — reuse tes dan hasil terpisah
+
+Migrasi 0007 menambah release per kelas (guru tidak mengubah konfigurasi run), paket
+konten terikat run/instrumen, snapshot perlakuan, serta tabel followup unik per
+posttest/subkonsep. Server memisahkan gate jadwal dari aktivitas/mastery. Snapshot
+completion diambil saat mulai POST dan tidak direkonstruksi untuk hasil lama.
+
+Mesin save/navigate/submit/timeout dibagi oleh tes 15 butir dan evaluasi followup 2
+butir, dengan tabel allowlist server dan validasi jumlah item aktual. Trigger menjaga
+hasil utama, hasil followup, versi paket dan release immutable. Shared worker menangani
+kedua deadline. Konten developer-only berupa kutipan PDF terbit dengan evidence ahli;
+fenomena dan dua butir alternatif tidak dibuat AI. LK menerima penguatan tanpa
+promosi status. K03 dan gate RESEARCH tetap terbuka/diblokir seperti sebelumnya.
+
+Batas desain saat ini: satu release kelas dan satu paket per run; revisi percobaan
+memerlukan run DEVELOPMENT baru. Ini pembatasan teknis awal, bukan keputusan tesis.
+Pengakuan telah mengikuti kegiatan alternatif dicatat melalui start evaluasi, bukan
+bukti otomatis penguasaan/pengamatan. Detail operasional: `docs/POSTTEST.md`.
