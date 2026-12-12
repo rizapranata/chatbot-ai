@@ -6,8 +6,8 @@ Ini memperbarui M03/AC17 terkait impor. Guru dan siswa tetap tidak dapat upload,
 review, publish, membuat indeks, mengaitkan sumber, atau membaca PDF privat.
 Tidak ada role ADMIN baru. Validasi ahli dan versi sumber tetap wajib.
 
-Backend tersedia di `/api/research/materials`. Antarmuka dashboard merupakan
-Tahap 10A.2; dokumen ini kontrak backend, bukan pengganti UI yang belum dibuat.
+Backend tersedia di `/api/research/materials`. Antarmuka Tahap 10A.2 tersedia pada `/peneliti/materi`; dokumen ini
+menjelaskan kontrak backend yang dipakai antarmuka tersebut.
 RESEARCH tidak diaktifkan. Authoring memakai database DEVELOPMENT yang sudah
 lolos pemeriksaan lingkungan dan migrasi. Materi unggahan selalu non-fixture;
 tidak ada parameter API untuk mengubahnya menjadi fixture.
@@ -68,12 +68,16 @@ unggah PDF perbaikan sebagai versi baru.
 PATCH membawa `id`, `revision`, dan salah satu/keduanya:
 
 - `pageMap`: array `{page, concept, stages}` sesuai enum existing, halaman unik,
-  benar-benar ada, minimal satu pemetaan. Tidak ada pemetaan ilmiah otomatis.
+  benar-benar ada. Draf boleh kosong; publikasi tetap minimal satu pemetaan. Tidak ada pemetaan ilmiah otomatis.
 - `review`: `expertEvidence` (referensi bukti validasi), `reviewedPages`,
-  `formulasChecked: true`, `extractionMatchesSource: true`,
-  `noAssessmentKeys: true`, `approvedForStudentMaterial: true`.
+  `formulasChecked`, `extractionMatchesSource`, `noAssessmentKeys`,
+  `approvedForStudentMaterial`. Draf menerima konfirmasi `false` dan bukti/daftar
+  halaman kosong. Publikasi tetap mensyaratkan semua konfirmasi `true`, bukti
+  validasi, dan pemeriksaan seluruh halaman.
 
-Draf dapat disimpan sebelum siap publish. Mengubah pemetaan membatalkan review
+Draf dapat disimpan sebelum siap publish. Nomor halaman review harus unik dan
+berada dalam PDF. UI menyimpan hanya field review yang dapat diedit; identitas
+reviewer selalu ditetapkan ulang oleh server. Mengubah pemetaan membatalkan review
 lama kecuali review baru disertakan. Reviewer diambil dari sesi server.
 Publish mensyaratkan pemeriksaan seluruh halaman sumber, bukan hanya halaman
 terpilih. Revision mencegah tab kedua menimpa perubahan. Review tidak otomatis
@@ -118,6 +122,8 @@ retry pada status lain tidak menggandakan pekerjaan. Pemohon menggunakan kembali
 command ID yang sama untuk retry request/double click; payload berbeda dengan
 command ID sama ditolak. Retry pekerjaan dilakukan pemohon peneliti yang sama.
 Kode kegagalan beserta pesan aman disimpan agar dapat ditampilkan kembali.
+Daftar job juga menyediakan `can_retry` sesuai pemohon dan `subject` (referensi
+draf/run atau nama model) untuk label UI; payload internal tidak dikirim.
 
 ## Worker, persistensi, dan pemulihan
 
@@ -152,3 +158,31 @@ retrieval, worker bersamaan dan simulasi restart pada batas commit/ack.
 Tahap ini tidak membuat UI, mengubah sumber pengguna, melakukan deploy,
 mengaktifkan RESEARCH, atau menyelesaikan ketergantungan fixture pembelajaran.
 Pengujian Ollama/hardware aktual dan browser dilakukan pada tahap berikutnya.
+
+## Antarmuka Tahap 10A.2
+
+Buka **Kelola Materi** pada navigasi peneliti (`/peneliti/materi`). Guru/siswa
+redirect ke ruang masing-masing; endpoint tetap memeriksa role dan origin.
+
+1. Pilih PDF, isi kode, judul dan versi, lalu unggah. Tunggu status ekstraksi.
+2. Pilih draf tersimpan. Bandingkan PDF privat dengan teks setiap halaman.
+3. Pilih rentang, subkonsep dan tahap, lalu terapkan. Rentang mengganti pemetaan
+   pada halaman pilihan; semua konfirmasi review dibatalkan ketika peta berubah.
+   Cakupan belum dipetakan terlihat. Tidak ada pemetaan ilmiah otomatis.
+4. Tandai halaman yang benar-benar diperiksa, catat bukti ahli dan konfirmasi.
+   **Simpan draf** dapat dipakai meskipun review belum lengkap. Perubahan lokal
+   bertanda belum tersimpan; reload hanya memulihkan hasil simpan server.
+5. Setelah lengkap dan tersimpan, terbitkan dengan konfirmasi. Server tetap
+   memblokir warning ekstraksi dan review yang tidak lengkap.
+6. Pilih materi terbit non-fixture dan model lokal untuk membuat indeks. Tidak
+   perlu memasukkan ID, digest, dimensi, path atau perintah operasional.
+7. Pilih indeks siap dan run/kelas. Periksa seluruh kelas terdampak, kemudian
+   konfirmasi pengaitan tetap. Run fixture atau yang sudah terikat tidak bisa
+   menerima pengaitan baru. Pengaitan tidak berarti penelitian/chatbot aktif.
+
+Daftar materi existing tetap read-only; tidak ada impor ulang atau perubahan
+otomatis. Semua halaman daftar API dimuat, termasuk lebih dari 100 record.
+Pemilihan draf terakhir dan kunci permintaan disimpan di session storage bila
+tersedia; status pekerjaan dan hasil simpan selalu bersumber dari database.
+Antrean dipantau tanpa persentase buatan; kegagalan tetap terlihat dan retry
+tersedia bagi pemohon. Model tidak tersedia tidak menghalangi review draf.

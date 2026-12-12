@@ -13,8 +13,11 @@ dan pengaitan run tersedia; lihat [kontrak backend](MATERIAL_MANAGEMENT_API.md).
 Guru/siswa tetap tidak memiliki akses mutasi. Compose menambahkan
 `materials-worker` dan migrasi 0009 diperlukan. Materi existing tidak diubah.
 
-Antarmuka dashboard belum dibuat pada Tahap 10A.1. Langkah CLI di bawah tetap
-tersedia untuk developer sampai Tahap 10A.2/10A.3 mengganti alur utama dengan UI.
+Antarmuka **Kelola Materi** tersedia pada `/peneliti/materi` (Tahap 10A.2).
+Peneliti memakai form unggah, review, indeks dan pengaitan run tanpa perintah CLI;
+lihat [alur antarmuka](MATERIAL_MANAGEMENT_API.md#antarmuka-tahap-10a2).
+Langkah CLI di bawah tetap tersedia untuk developer. Verifikasi browser lapangan
+masih perlu dilanjutkan pada Tahap 10A.3.
 
 ## Jalur utama: Docker (pilihan pengguna)
 

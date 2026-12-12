@@ -57,9 +57,9 @@ export function managementHttp(db:Database,env:Environment,origin:string,identif
      if(!rows.length)throw new AppError('NOT_FOUND',404);
     }else rows=(await db.pool.query(`SELECT ${fields},jsonb_array_length(pages) AS page_count FROM ${table} ORDER BY created_at DESC,id LIMIT 100 OFFSET $1`,[offset])).rows;
    }else if(resource==='jobs'){
-    rows=(await db.pool.query(`SELECT id,kind,status,attempts,error_code,result,created_at,started_at,finished_at FROM material_jobs ${id?'WHERE id=$1':''} ORDER BY created_at DESC,id LIMIT 100 OFFSET ${id?'0':'$1'}`,[id??offset])).rows;
+    rows=(await db.pool.query(`SELECT id,actor_id,kind,status,attempts,error_code,result,payload,created_at,started_at,finished_at FROM material_jobs ${id?'WHERE id=$1':''} ORDER BY created_at DESC,id LIMIT 100 OFFSET ${id?'0':'$1'}`,[id??offset])).rows;
     if(id&&!rows.length)throw new AppError('NOT_FOUND',404);
-    rows=rows.map(j=>({...j,error_message:j.error_code?failureMessages[j.error_code as FailureCode]??failureMessages.PROCESSING_FAILED:null}));
+    rows=rows.map(({actor_id,payload,...j})=>({...j,can_retry:actor_id===actor.id,subject:payload.draftId??payload.model??payload.runId,error_message:j.error_code?failureMessages[j.error_code as FailureCode]??failureMessages.PROCESSING_FAILED:null}));
    }else if(resource==='indexes'){
     rows=(await db.pool.query('SELECT id,code,version,model,digest,dimensions,fixture,manifest,created_at FROM material_indexes ORDER BY created_at DESC,id LIMIT 100 OFFSET $1',[offset])).rows;
    }else if(resource==='runs'){

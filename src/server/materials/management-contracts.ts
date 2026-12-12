@@ -1,7 +1,14 @@
 import { z } from 'zod';
 import { importSchema, indexSchema, pageMapSchema, reviewSchema, type ExtractedPage } from './contracts';
 export const uploadSchema=importSchema.pick({code:true,version:true,title:true,purpose:true}).strict();
-export const draftSchema=z.object({id:z.uuid(),revision:z.number().int().nonnegative(),pageMap:pageMapSchema.optional(),review:reviewSchema.omit({documentId:true,reviewedBy:true}).extend({expertEvidence:z.array(z.string().trim().min(1).max(2000)).min(1).max(30)}).optional()}).strict();
+// Draft review may be incomplete; publication still uses the strict reviewSchema.
+export const draftReviewSchema = z.object({
+ expertEvidence:z.array(z.string().trim().min(1).max(2000)).max(30),
+ reviewedPages:z.array(z.number().int().positive()).max(500),
+ formulasChecked:z.boolean(), extractionMatchesSource:z.boolean(),
+ noAssessmentKeys:z.boolean(), approvedForStudentMaterial:z.boolean(),
+}).strict();
+export const draftSchema=z.object({id:z.uuid(),revision:z.number().int().nonnegative(),pageMap:z.array(pageMapSchema.element).max(500).optional(),review:draftReviewSchema.optional()}).strict();
 export const operationSchema=z.discriminatedUnion('action',[
  z.object({action:z.literal('publish'),commandId:z.uuid(),draftId:z.uuid(),revision:z.number().int().nonnegative()}).strict(),
  z.object({action:z.literal('index'),commandId:z.uuid(),documentIds:indexSchema.shape.documentIds,model:indexSchema.shape.model,runId:z.uuid().optional()}).strict(),

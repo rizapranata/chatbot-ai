@@ -37,7 +37,7 @@ afterAll(async()=>{await db.pool.end();if(dir)await rm(dir,{recursive:true,force
 it('requires researcher authentication and same origin before reading upload',async()=>{
  for(const identity of [null,{...actor,role:'TEACHER' as const},{...actor,role:'STUDENT' as const}]){
   const denied=managementHttp(db,env,origin,async()=>identity);
-  for(const request of [req('resource=documents'),upload('denied'),req('resource=jobs','POST',{})])expect((await denied(request)).status).toBe(identity?403:401);
+  for(const request of [req('resource=documents'),upload('denied'),req('resource=jobs','POST',{}),req('resource=drafts','PATCH',{}),req('resource=pdf'),req('resource=indexes'),req('resource=runs')])expect((await denied(request)).status).toBe(identity?403:401);
  }
  expect((await handler(req('resource=jobs','POST',{},'https://evil.invalid'))).status).toBe(403);
  expect((await db.pool.query('SELECT count(*)::int AS n FROM material_drafts')).rows[0].n).toBe(0);
@@ -118,4 +118,20 @@ it('worker rechecks researcher role and recovers a queued extraction after simul
  expect((await job(a.data.jobId)).error_code).toBe('ACTOR_DISABLED');
  await db.pool.query('UPDATE accounts SET enabled=true WHERE id=$1',[actor.id]);await call('resource=jobs','POST',{action:'retry',jobId:a.data.jobId});await processMaterialJob(db,env,provider);
  expect((await job(a.data.jobId)).status).toBe('SUCCEEDED');
+});
+it('resumes partial review and empty mapping without weakening publication checks',async()=>{
+ const response=await handler(upload('partial-review'));
+ const {draftId,jobId}= (await response.json()).data;
+ await processMaterialJob(db,env,provider);
+ expect((await job(jobId)).can_retry).toBe(true);
+ const partial={...review,expertEvidence:[],reviewedPages:[],formulasChecked:false,extractionMatchesSource:false,noAssessmentKeys:false,approvedForStudentMaterial:false};
+ expect((await call('resource=drafts','PATCH',{id:draftId,revision:0,pageMap:[],review:partial})).status).toBe(200);
+ expect((await draft(draftId)).review).toMatchObject(partial);
+ expect((await call('resource=jobs','POST',{action:'publish',commandId:randomUUID(),draftId,revision:1})).status).toBe(409);
+ expect((await call('resource=drafts','PATCH',{id:draftId,revision:1,review:{...partial,reviewedPages:[2]}})).status).toBe(400);
+ expect((await call('resource=drafts','PATCH',{id:draftId,revision:1,review:{...partial,reviewedPages:[1,1]}})).status).toBe(400);
+ expect((await call('resource=drafts','PATCH',{id:draftId,revision:1,pageMap:map,review})).status).toBe(200);
+ expect((await call('resource=drafts','PATCH',{id:draftId,revision:2,pageMap:[]})).status).toBe(200);
+ expect((await draft(draftId)).review).toBeNull();
+ expect((await draft(draftId)).page_map).toEqual([]);
 });

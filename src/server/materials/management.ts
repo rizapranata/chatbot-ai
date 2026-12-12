@@ -48,6 +48,7 @@ export async function updateDraft(db:Database,actor:Identity,input:unknown){
   if(d.status!=='DRAFT'||d.revision!==v.revision)throw new AppError('REVISION_CONFLICT',409);
   if(d.purpose!=='MATERIAL')throw new AppError('FORBIDDEN',403);
   if(v.pageMap && (new Set(v.pageMap.map(m=>m.page)).size!==v.pageMap.length || v.pageMap.some(m=>m.page>d.pages.length)))throw new AppError('INVALID_INPUT',400);
+  if(v.review && (new Set(v.review.reviewedPages).size!==v.review.reviewedPages.length || v.review.reviewedPages.some(p=>p>d.pages.length)))throw new AppError('INVALID_INPUT',400);
   // A mapping edit invalidates previous approval unless a new review is submitted with it.
   const review=v.review ? {...v.review,reviewedBy:actor.id} : v.pageMap ? null : d.review;
   const row=(await c.query('UPDATE material_drafts SET page_map=$2,review=$3,revision=revision+1 WHERE id=$1 RETURNING id,revision,status',[v.id,JSON.stringify(v.pageMap??d.page_map),JSON.stringify(review)])).rows[0];

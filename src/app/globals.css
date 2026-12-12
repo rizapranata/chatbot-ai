@@ -215,3 +215,27 @@ body {
 .monitoring-panel details { padding: .7rem 0; border-bottom: 1px solid #dce5e7; }
 .monitoring-panel summary { cursor: pointer; font-weight: 600; }
 .monitoring-panel h3 { margin-top: 1.5rem; }
+
+/* Researcher material workflow: native controls and bounded PDF/text previews. */
+.materials-manager { min-width: 0; }
+.materials-manager .dash-panel { margin-block: 1.5rem; overflow-wrap: anywhere; }
+.materials-manager label { display: grid; gap: .45rem; margin-block: .8rem; }
+.materials-manager input:not([type=checkbox]), .materials-manager select, .materials-manager textarea { width: 100%; min-width: 0; min-height: 44px; border: 1px solid #a6bab5; border-radius: 8px; padding: .65rem; background: white; color: #19383e; }
+.materials-manager textarea { min-height: 7rem; }
+.materials-manager fieldset { min-width: 0; border: 1px solid #dce5e7; border-radius: 10px; padding: 1rem; margin-block: 1rem; }
+.materials-manager legend { font-weight: 600; }
+.material-fields, .material-preview { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 1rem; }
+.materials-manager .material-check { display: flex; align-items: center; gap: .65rem; min-height: 44px; }
+.material-check input { width: 20px; height: 20px; flex-shrink: 0; accent-color: #166b60; }
+.material-checks { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.material-preview { margin-block: 1rem; }
+.material-preview iframe { width: 100%; height: 560px; border: 1px solid #dce5e7; border-radius: 10px; }
+.material-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; background: #f3f7f6; padding: 1rem; font: inherit; }
+.material-steps { display: flex; gap: 1rem 2rem; flex-wrap: wrap; padding-left: 1.5rem; color: #166b60; }
+.material-actions { display: flex; gap: .75rem; flex-wrap: wrap; margin-top: 1rem; }
+.material-jobs { list-style: none; padding: 0; }
+.material-jobs li { padding-block: 1rem; border-bottom: 1px solid #dce5e7; }
+.materials-manager :is(input,select,textarea,button,summary,a):focus-visible { outline: 3px solid #14796f; outline-offset: 3px; }
+.materials-manager button:disabled { opacity: .55; cursor: not-allowed; }
+.materials-manager summary { min-height: 44px; cursor: pointer; padding-block: .75rem; }
+@media(max-width: 700px) { .material-fields, .material-preview, .material-checks { grid-template-columns: 1fr; } .material-preview iframe { height: 360px; } }

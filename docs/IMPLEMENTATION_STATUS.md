@@ -2,6 +2,58 @@
 
 Tanggal pembaruan: 12 Desember 2026 (Asia/Jakarta).
 
+## Tahap 10A.2 — antarmuka Kelola Materi Peneliti (tersedia untuk uji DEVELOPMENT)
+
+- Halaman `/peneliti/materi` dan navigasi khusus RESEARCHER mengikuti dashboard
+  existing. Halaman memeriksa identitas server; guru/siswa diarahkan ke ruangnya
+  dan endpoint baca privat/mutasi tetap menolak akses mereka.
+- Form PDF/kode/judul/versi, draf tersimpan, materi existing read-only, pratinjau
+  PDF privat dan ekstraksi per halaman tersedia. Instrumen privat tidak ditampilkan
+  sebagai PDF/materi. Tidak ada impor ulang atau perubahan data existing otomatis.
+- Pemetaan rentang subkonsep/tahap dilakukan eksplisit, dengan daftar halaman belum
+  dipetakan. Perubahan peta membatalkan konfirmasi review UI. Bukti ahli, pemeriksaan
+  halaman, rumus/tabel dan persetujuan disimpan sebagai draf parsial; tidak ada
+  pemetaan ilmiah otomatis atau persetujuan ahli yang dikarang.
+- Kontrak PATCH diperluas untuk peta kosong/review parsial, dengan validasi nomor
+  halaman unik dan sesuai PDF. Gate publikasi tetap ketat: bukti, konfirmasi penuh,
+  review seluruh halaman, peta nonkosong dan ekstraksi layak. Revision melindungi
+  konflik tab; hasil simpan dapat dimuat kembali. Field reviewer tetap milik server.
+- Pilihan dokumen, indeks dan run/kelas berasal dari database; model berasal dari
+  daftar Ollama lokal existing. Daftar API dipaginasi hingga lengkap. Digest/dimensi,
+  ID, path server, JSON dan perintah operasional tidak menjadi isian pengguna.
+- Publikasi, indeks siap dan pengaitan run dipisahkan. Sumber dalam indeks terlihat;
+  pilihan run menampilkan kelas yang benar-benar terkait dan konfirmasi dampak
+  seluruh kelas. Run fixture/terikat tidak menerima pengaitan baru. Pengaitan tetap
+  immutable dan tidak diklaim sebagai aktivasi chatbot/penelitian.
+- Status job nyata dipantau dari database, tanpa persentase perkiraan. Retry hanya
+  tersedia bagi pemohon pekerjaan gagal. Kunci request dan pilihan draf dapat pulih
+  melalui session storage; pekerjaan dan draf tersimpan pulih dari server. Isian
+  lokal belum tersimpan diberi status/peringatan, bukan diklaim sudah aman di server.
+- Kontrol native berlabel, fieldset/legend, status/error, keadaan kosong/loading,
+  fokus keyboard dan layout satu kolom mobile disediakan. Tidak ada dependency,
+  migrasi baru, deploy, atau modifikasi database aplikasi pengguna.
+
+Pemeriksaan nyata: **76 unit/struktur UI**, **9 integrasi management**, ESLint file
+terkait, TypeScript lewat build, build produksi `--webpack`, dan pemeriksaan diff
+file tahap ini lulus. Integrasi menggunakan PostgreSQL pgvector kosong terisolasi,
+migrasi 0000–0009 dan storage sementara. Mencakup izin/CSRF, upload, ekstraksi,
+publikasi, kegagalan/retry embedding, binding immutable, restart/recovery, review
+parsial, nomor halaman tidak sah, dan pembatalan review saat peta berubah.
+
+Skrip `scripts/verify-material-management-http.ts` juga lulus pada database kosong
+terpisah: halaman produksi RESEARCHER, redirect guru/siswa, penolakan mutasi lewat
+HTTP autentikasi nyata, upload PDF sintetis dua halaman, ekstraksi worker, simpan
+review parsial lalu baca ulang, PDF privat/no-store, dan blok publikasi belum lengkap.
+Server HTTP test dihentikan setelah pemeriksaan. Semua data uji sintetis; provider
+embedding integrasi sintetis, bukan klaim uji kualitas/kinerja model aktual.
+
+Batas: layanan browser/computer-use tidak tersedia ketika dicoba (browser host dan
+layanan native gagal tersedia). Karena itu **klik/keyboard nyata, rendering PDF dalam
+browser, viewport mobile dan E2E browser seluruh alur belum terverifikasi**; tes
+struktur HTML bukan penggantinya. Ollama aktual, reverse proxy, beban, build image
+Compose dan deployment belum diuji pada tahap ini. Lanjutkan verifikasi browser dan
+panduan lapangan pada 10A.3. RESEARCH tetap tidak aktif; K01–K07/M04 tidak berubah.
+
 ## Tahap 10A.1 — backend Kelola Materi Peneliti (selesai untuk uji DEVELOPMENT)
 
 - Persetujuan pengguna 12 Desember 2026 memperluas M03/AC17 dari developer-only
