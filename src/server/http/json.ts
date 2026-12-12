@@ -1,5 +1,5 @@
 import { AppError } from "./errors";
-export async function readJson(request: Request) {
+export async function readJson(request: Request, maxBytes = 8192) {
   if (!request.headers.get("content-type")?.startsWith("application/json"))
     throw new AppError("INVALID_INPUT", 400);
   const reader = request.body?.getReader();
@@ -11,7 +11,7 @@ export async function readJson(request: Request) {
       const part = await reader.read();
       if (part.done) break;
       size += part.value.length;
-      if (size > 8192) {
+      if (size > maxBytes) {
         await reader.cancel();
         throw new Error();
       }

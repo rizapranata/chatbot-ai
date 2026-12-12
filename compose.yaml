@@ -92,6 +92,17 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  materials-worker:
+    <<: *app
+    init: true
+    restart: unless-stopped
+    command: ["pnpm", "materials:worker"]
+    depends_on:
+      database:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
 volumes:
   database_data:
   material_data:

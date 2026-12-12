@@ -1,3 +1,4 @@
+import { validatePublication } from "./management-contracts";
 import { writeFile, lstat } from "node:fs/promises";
 import path from "node:path";
 import type { Database } from "../db/connection";
@@ -105,18 +106,7 @@ export async function publishMaterial(
     if (!d || d.status !== "NEEDS_REVIEW" || d.purpose !== "MATERIAL")
       throw new Error("Not publishable");
     const pages = d.pages as ExtractedPage[];
-    if (
-      !pages.length ||
-      pages.some(
-        (p) =>
-          p.warnings.includes("EMPTY_OR_SCANNED") ||
-          p.warnings.includes("BROKEN_GLYPHS"),
-      ) ||
-      v.reviewedPages.length !== pages.length ||
-      new Set(v.reviewedPages).size !== pages.length ||
-      pages.some((p) => !v.reviewedPages.includes(p.page))
-    )
-      throw new Error("Every source page needs valid extraction and review");
+    validatePublication(pages, d.metadata.pageMap, v);
     await c.query(
       "UPDATE material_documents SET status='PUBLISHED',review=$2,published_at=clock_timestamp() WHERE id=$1",
       [

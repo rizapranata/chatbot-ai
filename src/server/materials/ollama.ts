@@ -59,6 +59,22 @@ export class OllamaEmbedder implements Embedder {
     return r.json();
   }
 
+  async models(): Promise<{model:string;digest:string}[]> {
+    const data=await this.request("/api/tags");
+    return z.array(z.object({name:z.string().min(1).max(200),digest:z.string().regex(/^[a-f0-9]{64}$/)})).parse(data.models)
+      .map(m=>({model:m.name,digest:m.digest}));
+  }
+
+  async describe(model:string): Promise<EmbeddingSpec> {
+    const match=(await this.models()).find(m=>m.model===model);
+    if(!match)throw new Error("Model unavailable");
+    const output=await this.request("/api/embed",{model,input:["Embedding dimension probe"],truncate:false});
+    if(output.model!==model)throw new Error("Model mismatch");
+    const dimensions=z.number().int().min(1).max(2000).parse(output.embeddings?.[0]?.length);
+    validateVectors(output.embeddings,1,dimensions);
+    const spec={...match,dimensions};await this.verify(spec);return spec;
+  }
+
   private async verify(spec: EmbeddingSpec) {
     const data = await this.request("/api/tags");
     if (

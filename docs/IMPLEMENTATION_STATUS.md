@@ -1,6 +1,51 @@
 # Status implementasi FluBot
 
-Tanggal pembaruan: 10 Desember 2026 (Asia/Jakarta).
+Tanggal pembaruan: 12 Desember 2026 (Asia/Jakarta).
+
+## Tahap 10A.1 — backend Kelola Materi Peneliti (selesai untuk uji DEVELOPMENT)
+
+- Persetujuan pengguna 12 Desember 2026 memperluas M03/AC17 dari developer-only
+  menjadi developer atau RESEARCHER terautentikasi. Guru/siswa tetap ditolak.
+  Tidak ada role ADMIN baru. Revisi dicatat di kontrak API dan spesifikasi lokal
+  PRD/BRD/DECISIONS/playbook; folder `AGENTS/` tetap diabaikan Git, sesuai konfigurasi
+  repository. Keputusan yang berlaku juga tercatat pada dokumen API yang dilacak Git.
+- Endpoint `/api/research/materials` menyediakan upload PDF bounded ke storage privat,
+  metadata, ekstraksi/preview halaman, draf pemetaan/review dengan revision,
+  publikasi, indeks embedding, binding run, daftar sumber existing dan status/retry.
+  Preview/PDF instrumen privat tidak diekspos. Tidak ada perubahan otomatis terhadap
+  materi, file private-materials, atau data penelitian existing.
+- Migrasi 0009 menambah draf dan pekerjaan persisten. Worker material menggunakan
+  pipeline existing; publikasi memeriksa review seluruh halaman dan indeks hanya
+  dibuat lengkap dalam transaksi. Digest/dimensi ditentukan server dan dipin untuk
+  retry. Advisory lock dan koneksi SQL yang sama mencegah worker lama melakukan
+  commit setelah kehilangan lock; recovery merekonsiliasi artifact immutable.
+- Request berulang memakai idempotency key; payload berbeda ditolak. Draf dibekukan
+  saat publish. Versi terbit dan pengaitan run tetap immutable. Kegagalan tidak
+  mengganti indeks aktif. Run fixture ditolak dengan FIXTURE_MISMATCH untuk materi
+  asli. RESEARCH tidak diaktifkan; seluruh unggahan web tetap non-fixture.
+- Compose menambahkan `materials-worker`, memakai volume material_data persisten.
+  Tidak ada dependency/layanan baru. Panduan CLI tetap berlaku hingga UI Tahap
+  10A.2/10A.3 tersedia. Kontrak: [MATERIAL_MANAGEMENT_API.md](MATERIAL_MANAGEMENT_API.md);
+  pengantar [MATERIALS.md](MATERIALS.md) diperbarui.
+
+Pemeriksaan nyata: 66 unit test, 8 integrasi management, dan 8 integrasi material
+existing lulus. Kedua suite integrasi menjalankan migrasi 0000–0009 pada database
+PostgreSQL pgvector Docker kosong terpisah dan storage sementara. Cakupan: role,
+401/403/CSRF, batas upload termasuk tanpa Content-Length, input rusak, idempotency,
+revision/review, PDF privat, non-fixture, retrieval halaman/tahap, kegagalan embedding,
+retry dengan model terpin, worker bersamaan, akun nonaktif dan simulasi pemulihan
+RUNNING/crash pada batas artifact commit dan job ack. TypeScript, ESLint file terkait,
+`git diff --check`, build produksi `--webpack`, serta `docker compose config --quiet`
+dengan nilai sintetis lulus. Deklarasi runtime eksplisit dihapus mengikuti panduan
+Cache Components Next.js lokal; build final berhasil tanpa perubahan konfigurasi.
+
+Batas: belum ada UI/browser E2E, uji upload melalui reverse proxy, penghentian proses
+OS di tengah operasi, embedding model aktual untuk API baru, build image Compose
+baru, atau benchmark kapasitas. Uji embedding memakai provider sintetis di test saja;
+runtime menggunakan Ollama. Restart diuji lewat state persisten/simulasi batas commit,
+bukan klaim uji seluruh skenario listrik mati. Tidak ada deploy atau aktivasi RESEARCH.
+Berikutnya Tahap 10A.2 (antarmuka), 10A.3 (verifikasi UI dan panduan), kemudian 10B
+untuk ketergantungan fixture pembelajaran. K01–K07/M04 tidak berubah.
 
 ## Tahap 10 — monitoring, ekspor dan pengelolaan kelas (tersedia untuk uji DEVELOPMENT)
 

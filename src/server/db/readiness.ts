@@ -30,6 +30,8 @@ export async function verifyDatabase(
       to_regclass('public.dialogue_configs') IS NOT NULL AND
       to_regclass('public.dialogue_turns') IS NOT NULL AND
       to_regclass('public.material_documents') IS NOT NULL AND
+      to_regclass('public.material_drafts') IS NOT NULL AND
+      to_regclass('public.material_jobs') IS NOT NULL AND
       to_regclass('public.material_indexes') IS NOT NULL AND
       to_regclass('public.material_chunks') IS NOT NULL AND
       to_regclass('public.run_material_indexes') IS NOT NULL AND

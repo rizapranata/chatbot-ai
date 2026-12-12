@@ -29,7 +29,9 @@
     "test:dialogue": "vitest run --config vitest.dialogue.config.mts",
     "test:posttest": "vitest run --config vitest.posttest.config.mts",
     "posttest:content": "tsx scripts/assessment.ts posttest-content",
-    "test:monitoring": "vitest run --config vitest.monitoring.config.mts"
+    "test:monitoring": "vitest run --config vitest.monitoring.config.mts",
+    "materials:worker": "tsx scripts/materials-worker.ts",
+    "test:material-management": "vitest run --config vitest.material-management.config.mts"
   },
   "dependencies": {
     "@next/env": "16.4.6",

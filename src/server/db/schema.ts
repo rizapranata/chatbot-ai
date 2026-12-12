@@ -153,3 +153,4 @@ export * from "./dialogue-schema";
 export * from "./posttest-schema";
 
 export * from "./monitoring-schema";
+export * from "./material-management-schema";

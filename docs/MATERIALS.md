@@ -5,6 +5,17 @@ PDF publik atau penerbitan otomatis. Status tiap dokumen mengikuti impor/review
 yang dilakukan pengelola; instalasi Ollama tidak menerbitkan materi.
 Keputusan penelitian yang belum final tidak ditebak atau diterapkan pada tahap ini.
 
+## Tambahan Tahap 10A.1 — backend peneliti
+
+Per 12 Desember 2026, impor juga diizinkan untuk akun RESEARCHER yang
+terautentikasi. Backend upload, draf pemetaan/review, antrean publikasi/index,
+dan pengaitan run tersedia; lihat [kontrak backend](MATERIAL_MANAGEMENT_API.md).
+Guru/siswa tetap tidak memiliki akses mutasi. Compose menambahkan
+`materials-worker` dan migrasi 0009 diperlukan. Materi existing tidak diubah.
+
+Antarmuka dashboard belum dibuat pada Tahap 10A.1. Langkah CLI di bawah tetap
+tersedia untuk developer sampai Tahap 10A.2/10A.3 mengganti alur utama dengan UI.
+
 ## Jalur utama: Docker (pilihan pengguna)
 
 Jalankan aplikasi dan database melalui Docker saja. Instruksi native adalah alternatif,
