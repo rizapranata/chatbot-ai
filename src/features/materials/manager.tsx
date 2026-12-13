@@ -572,13 +572,14 @@ export function MaterialManager() {
                 onChange={(e) => setRunId(e.target.value)}
               >
                 <option value="">Pilih run / kelas</option>
-                {runs.map((r) => (
+                {[...runs].sort((a,b)=>Number(b.can_bind)-Number(a.can_bind)).map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.code} ·{" "}
                     {r.classes.map((c) => c.code).join(", ") ||
                       "belum ada kelas"}
                     {r.is_fixture ? " · fixture" : ""}
                     {r.index_id ? " · sudah terhubung" : " · belum terhubung"}
+                    {r.can_bind ? " · kompatibel" : " · tidak dapat menerima indeks"}
                   </option>
                 ))}
               </select>
@@ -595,12 +596,7 @@ export function MaterialManager() {
                     "belum ada kelas"}
                   .
                 </p>
-                {chosenRun.is_fixture && (
-                  <p>
-                    Run fixture tidak menerima materi asli. Pilih run
-                    non-fixture.
-                  </p>
-                )}
+                {chosenRun.binding_reason && <p role="status">{chosenRun.binding_reason}</p>}
                 {chosenRun.index_id ? (
                   <p>
                     Terhubung ke{" "}
@@ -621,8 +617,7 @@ export function MaterialManager() {
               disabled={
                 !chosenRun ||
                 !chosenIndex ||
-                chosenRun.is_fixture ||
-                !!chosenRun.index_id ||
+                !chosenRun.can_bind ||
                 chosenIndex.fixture
               }
               type="submit"

@@ -49,6 +49,8 @@ export type Index = {
   manifest: { documentIds: string[] };
 };
 export type Run = {
+  can_bind: boolean;
+  binding_reason: string | null;
   id: string;
   code: string;
   status: string;

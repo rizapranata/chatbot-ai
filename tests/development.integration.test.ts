@@ -176,3 +176,51 @@ it("releases posttest for non-fixture class without requiring completed remediat
  await expect(accessLearning(db,env,student,learning.id,command(learning))).rejects.toMatchObject({code:"LEARNING_BLOCKED"});
  expect((await db.pool.query("SELECT status,is_fixture FROM research_runs WHERE id=$1",[runId])).rows[0]).toEqual({status:"DRAFT",is_fixture:false});
 });
+
+it("serializes normalized duplicate accounts, protects credentials and audits only committed provisioning", async()=>{
+ const input={username:"  SYNTHETIC-CONCURRENT  ",password,role:"RESEARCHER",fixture:false};
+ const outcomes=await Promise.allSettled([provisionAccount(db,env,authEnv,input),provisionAccount(db,env,authEnv,input)]);
+ expect(outcomes.filter(r=>r.status==="fulfilled")).toHaveLength(1);
+ const account=(await db.pool.query("SELECT * FROM accounts WHERE username='synthetic-concurrent'")).rows[0];
+ const credentials=(await db.pool.query("SELECT password FROM auth_credential WHERE user_id=$1",[account.auth_user_id])).rows;
+ expect(credentials).toHaveLength(1);
+ await expect(provisionAccount(db,env,authEnv,{...input,password:randomBytes(24).toString("base64url")})).rejects.toThrow();
+ expect((await db.pool.query("SELECT password FROM auth_credential WHERE user_id=$1",[account.auth_user_id])).rows).toEqual(credentials);
+ expect((await login("synthetic-concurrent")).actor.role).toBe("RESEARCHER");
+ const audits=(await db.pool.query("SELECT * FROM provisioning_audits WHERE subject_id=$1",[account.id])).rows;
+ expect(audits).toHaveLength(1);expect(audits[0]).toMatchObject({channel:"OPERATOR_CLI",action:"ACCOUNT_PROVISIONED",fixture:false});
+ expect(JSON.stringify(audits)).not.toContain(password);
+ await expect(db.pool.query("DELETE FROM provisioning_audits WHERE subject_id=$1",[account.id])).rejects.toThrow();
+});
+it("rejects unprovisioned, disabled, wrong-role teachers and atomic class-owner conflicts",async()=>{
+ const bare=randomUUID();
+ await db.pool.query("INSERT INTO accounts(id,username,role,is_fixture) VALUES($1,'synthetic-bare','TEACHER',false)",[bare]);
+ const input={runCode:"synthetic-invalid-owner",classCode:"class",teacherAccountId:bare,fixture:false};
+ await expect(provisionDevelopmentClass(db,env,input)).rejects.toThrow();
+ await db.pool.query("UPDATE accounts SET enabled=false WHERE id=$1",[bare]);
+ await expect(provisionAccount(db,env,authEnv,{username:"synthetic-bare",password,role:"TEACHER",fixture:false})).rejects.toThrow();
+ expect((await db.pool.query("SELECT id FROM research_runs WHERE code=$1",[input.runCode])).rowCount).toBe(0);
+ for(const id of [student.id,bare])await expect(provisionDevelopmentClass(db,env,{...input,teacherAccountId:id})).rejects.toThrow();
+ const second=await provisionAccount(db,env,authEnv,{username:"synthetic-teacher-two",password,role:"TEACHER",fixture:false});
+ const cl={runCode:"synthetic-concurrent-run",classCode:"class",teacherAccountId:teacher.id,fixture:false};
+ const [a,b]=await Promise.all([provisionDevelopmentClass(db,env,cl),provisionDevelopmentClass(db,env,cl)]);expect(a).toEqual(b);
+ await expect(provisionDevelopmentClass(db,env,{...cl,teacherAccountId:second.id})).rejects.toThrow();
+ expect((await db.pool.query("SELECT count(*)::int AS n FROM provisioning_audits WHERE subject_id=ANY($1::uuid[])",[[a.runId,a.classId]])).rows[0].n).toBe(2);
+});
+it("rolls back invalid assignments without auth records and never moves existing enrollment",async()=>{
+ const before=(await db.pool.query("SELECT (SELECT count(*) FROM accounts) AS accounts,(SELECT count(*) FROM auth_user) AS users,(SELECT count(*) FROM auth_credential) AS credentials,(SELECT count(*) FROM enrollments) AS enrollments,(SELECT count(*) FROM provisioning_audits) AS audits")).rows[0];
+ for(const bad of [{role:"TEACHER",group:"CONTROL"},{role:"STUDENT",classId},{role:"STUDENT",classId:randomUUID(),group:"CONTROL"},{role:"STUDENT",classId,group:"CONTROL",fixture:true},{role:"ADMIN"}]){
+  await expect(provisionAccount(db,env,authEnv,{username:"synthetic-invalid-assignment",password,fixture:false,...bad})).rejects.toThrow();
+ }
+ expect((await db.pool.query("SELECT (SELECT count(*) FROM accounts) AS accounts,(SELECT count(*) FROM auth_user) AS users,(SELECT count(*) FROM auth_credential) AS credentials,(SELECT count(*) FROM enrollments) AS enrollments,(SELECT count(*) FROM provisioning_audits) AS audits")).rows[0]).toEqual(before);
+ const original=(await db.pool.query("SELECT * FROM enrollments WHERE account_id=$1",[student.id])).rows;
+ await expect(provisionAccount(db,env,authEnv,{username:student.username,password,role:"STUDENT",fixture:false,classId,group:"CONTROL"})).rejects.toThrow();
+ expect((await db.pool.query("SELECT * FROM enrollments WHERE account_id=$1",[student.id])).rows).toEqual(original);
+});
+it("rolls back domain identity and enrollment when credential creation fails",async()=>{
+ const authUserId=randomUUID();
+ await db.pool.query("INSERT INTO auth_user(id,name,email,username) VALUES($1,'Synthetic collision','collision@example.invalid','synthetic-collision')",[authUserId]);
+ const before=(await db.pool.query("SELECT (SELECT count(*) FROM accounts) AS accounts,(SELECT count(*) FROM auth_user) AS users,(SELECT count(*) FROM auth_credential) AS credentials,(SELECT count(*) FROM enrollments) AS enrollments,(SELECT count(*) FROM provisioning_audits) AS audits")).rows[0];
+ await expect(provisionAccount(db,env,authEnv,{username:"synthetic-collision",password,role:"STUDENT",fixture:false,classId,group:"EXPERIMENTAL"})).rejects.toThrow();
+ expect((await db.pool.query("SELECT (SELECT count(*) FROM accounts) AS accounts,(SELECT count(*) FROM auth_user) AS users,(SELECT count(*) FROM auth_credential) AS credentials,(SELECT count(*) FROM enrollments) AS enrollments,(SELECT count(*) FROM provisioning_audits) AS audits")).rows[0]).toEqual(before);
+});

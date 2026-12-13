@@ -78,6 +78,13 @@
       "when": 1797133284946,
       "tag": "0010_loud_tombstone",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797146363018,
+      "tag": "0011_noisy_sinister_six",
+      "breakpoints": true
     }
   ]
 }

@@ -15,9 +15,11 @@ K01–K07/M04 maupun evaluator fallback.
 
 ## Persiapan pengelola
 
-Gunakan aplikasi dengan migrasi sampai `0010`. Migrasi mengganti constraint
-fixture-only pada konfigurasi pembelajaran dengan kecocokan flag dan payload;
-tidak mengubah record existing. Seluruh perintah provisioning tetap khusus
+Gunakan aplikasi dengan migrasi sampai `0011`. Migrasi `0010` mengganti constraint
+fixture-only pada konfigurasi pembelajaran dengan kecocokan flag dan payload.
+Migrasi additive `0011` menambah audit provisioning append-only; tidak mengubah
+record existing, tidak melakukan backfill, dan tidak membuat akun/run.
+Readiness aplikasi mensyaratkan tabel audit tersebut. Seluruh perintah provisioning tetap khusus
 operator lokal melalui stdin; tidak ada endpoint pendaftaran atau role baru.
 
 1. Sediakan akun guru baru melalui `pnpm auth:provision < akun-baru.json` dengan
@@ -28,7 +30,7 @@ operator lokal melalui stdin; tidak ada endpoint pendaftaran atau role baru.
 2. Buat run/kelas melalui
    `pnpm development:configure class < kelas-baru.json`.
    Input: `runCode`, `classCode`, `teacherAccountId`, `fixture: false`.
-   Guru harus aktif dan non-fixture. Hasil memuat `runId`, `classId`, status DRAFT.
+   Guru harus aktif, non-fixture, dan sudah memiliki kredensial login. Hasil memuat `runId`, `classId`, status DRAFT.
    Replay pasangan kode yang sama mengembalikan ID yang sama; kelas berbeda
    pemilik/flag ditolak. Tidak ada opsi aktivasi run.
 3. Provision akun siswa baru dengan `fixture: false`, `role: "STUDENT"`,
@@ -47,6 +49,73 @@ operator lokal melalui stdin; tidak ada endpoint pendaftaran atau role baru.
    Jendela pembelajaran harus satu tanggal Asia/Jakarta dan akhir sesudah awal.
    Konfigurasi immutable; retry identik aman, isi berbeda ditolak. Gunakan run
    baru untuk konfigurasi baru, bukan mengedit sesi atau hasil existing.
+
+### Bootstrap operator dan batas kewenangan 10B.2
+
+Keputusan pengguna 13 Desember 2026: **tetap kontrak 10B.1**. Operator adalah
+akses mesin/CLI tepercaya, bukan role aplikasi. RESEARCHER hanya memakai
+dashboard untuk materi dan bind; TEACHER/STUDENT tidak mendapat endpoint
+provisioning. Tidak ada registrasi publik, promosi role, reset sandi, pindah
+kelas/guru/group, atau enrollment tambahan lewat reprovision akun berkredensial.
+
+Pada mesin operator yang diizinkan, konfigurasi `APP_MODE=DEVELOPMENT`,
+`DATABASE_URL` loopback ke database DEVELOPMENT yang telah diverifikasi,
+`AUTH_BASE_URL` sesuai origin aplikasi, dan `AUTH_SECRET` privat. Ikuti prosedur
+backup/upgrade sebelum menjalankan `pnpm db:migrate` pada tujuan yang diizinkan.
+Jangan memakai seed fixture setelah memasukkan data non-fixture. Implementasi
+10B.2 hanya menerapkan migrasi ke database pengujian terisolasi.
+
+Siapkan JSON privat dengan permission `0600` di luar Git; kirim melalui stdin,
+bukan argumen shell, URL, atau log. Gunakan sandi unik 12–128 karakter yang
+disediakan operator. Bentuk input berikut adalah **template**, bukan akun siap pakai:
+
+```json
+{"fixture":false,"username":"<username-guru>","password":"<sandi-unik>","role":"TEACHER"}
+```
+
+Jalankan `pnpm auth:provision < /lokasi-privat/guru.json` dan gunakan `id` hasilnya:
+
+```json
+{"fixture":false,"runCode":"<kode-run-baru>","classCode":"<kode-kelas>","teacherAccountId":"<id-guru>"}
+```
+
+Jalankan `pnpm development:configure class < /lokasi-privat/kelas.json`.
+Satu transaksi membuat run DRAFT beserta kelas; kode run existing hanya dipakai
+jika non-fixture DRAFT. `runId`/`classId` dikembalikan. Untuk kelas tambahan,
+gunakan kode run sama dan kode kelas baru; guru harus ditetapkan eksplisit.
+Selanjutnya jalankan `pnpm auth:provision < /lokasi-privat/siswa.json` dengan:
+
+```json
+{"fixture":false,"username":"<username-siswa>","password":"<sandi-unik>","role":"STUDENT","classId":"<id-kelas>","group":"EXPERIMENTAL"}
+```
+
+Pilih `EXPERIMENTAL` atau `CONTROL` dari assignment yang disetujui; tidak ada
+default kelompok. Untuk bootstrap peneliti gunakan input akun dengan
+`role: "RESEARCHER"`, `fixture: false`, tanpa classId/group. Login lewat halaman
+normal; kredensial tidak otomatis membuat sesi login.
+
+Username dinormalisasi menjadi lowercase/trim dan harus unik. Permintaan akun
+yang berulang ditolak tanpa mengubah hash sandi atau assignment. Jangan mengganti
+username sekadar mengatasi respons yang hilang: operator memeriksa hasil/audit
+terlebih dahulu. Replay kelas identik mengembalikan ID sama; pemilik berbeda
+ditolak. Lock transaksi menyerialkan provisioning akun/kelas bersamaan. Kegagalan
+membatalkan akun, kredensial, enrollment dan audit dalam transaksi tersebut.
+
+`provisioning_audits` mencatat aksi berhasil `ACCOUNT_PROVISIONED`, `RUN_CREATED`,
+`CLASS_CREATED`, waktu, ID subjek, provenance, role/relasi yang relevan, dan kanal
+`OPERATOR_CLI`. Replay kelas tidak menggandakan audit. Audit tidak menyimpan
+username, password, hash password atau body permintaan. UPDATE/DELETE ditolak.
+Kegagalan CLI mengembalikan exit nonzero dengan pesan generik tanpa input;
+audit sukses bukan log percobaan gagal atau identitas orang pemegang akses mesin.
+Atribusi operator manusia tetap melalui akses/log mesin tepercaya. Audit materi
+menggunakan `material_jobs` existing (aktor sesi, command, hasil/status/error).
+
+Langkah 5 Kelola Materi mengurutkan run kompatibel lebih dahulu dan menampilkan
+kelas yang memakai indeks bersama. Run fixture, bukan DRAFT, atau sudah terikat
+menampilkan alasan dan tidak dapat dikirim lewat tombol bind. Server memeriksa
+ulang sebelum antrean dan saat worker berjalan; unique/trigger binding tetap
+mencegah penggantian. Replay job/indeks yang sama aman; indeks berbeda ditolak.
+Indeks false tidak dapat dipasang ke fixture, dan jalur fixture CLI tetap terpisah.
 
 Field `package`:
 
@@ -122,3 +191,8 @@ Hasil pemeriksaan yang benar-benar dijalankan dan batas browser/deployment ada d
 [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). Jangan menjalankan suite
 mutasi pada database aplikasi. Tidak ada migrasi, provisioning atau konfigurasi
 terhadap database pengguna yang dijalankan sebagai bagian implementasi 10B.
+
+Uji migrasi additive: `node --import tsx scripts/verify-provisioning-upgrade.ts`
+memerlukan database `flubot_test_*` kosong. Harness memakai ledger migrasi
+0000–0010, memasukkan relasi dan pin sintetis, lalu membandingkan seluruh baris
+existing sesudah 0011 dan replay. Jangan menjalankannya pada database aplikasi.

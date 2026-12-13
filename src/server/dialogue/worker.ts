@@ -108,7 +108,11 @@ export async function processOne(
     const ctx = await transaction(db, (c) =>
       learningDialogueContext(c, env, identity, job.session_id),
     );
-    if (!ctx.writable || !ctx.dialogue.ready || ctx.row.revision !== job.revision)
+    if (
+      !ctx.writable ||
+      !ctx.dialogue.ready ||
+      ctx.row.revision !== job.revision
+    )
       throw new Error("Stale");
     const configRow = (
       await db.pool.query("SELECT * FROM dialogue_configs WHERE run_id=$1", [
@@ -144,7 +148,8 @@ export async function processOne(
       if (
         !pinned ||
         pinned.id !== cfg.indexId ||
-        pinned.fixture !== cfg.fixture || cfg.fixture !== ctx.fixture
+        pinned.fixture !== cfg.fixture ||
+        cfg.fixture !== ctx.fixture
       )
         throw new Error("Binding changed");
       let candidates: ReturnType<typeof eligibleUnits> = [];
@@ -257,7 +262,7 @@ export async function processOne(
     clearInterval(poll);
     parent.removeEventListener("abort", stop);
   }
-  
+
   await transaction(db, async (c) => {
     let ctx;
     try {

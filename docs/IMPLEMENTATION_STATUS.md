@@ -2,6 +2,68 @@
 
 Tanggal pembaruan: 13 Desember 2026 (Asia/Jakarta).
 
+## Tahap 10B.2 — provisioning CLI dan pengaitan dashboard
+
+Selesai sesuai keputusan pengguna 13 Desember 2026: provisioning tetap operator
+CLI; dashboard hanya materi/bind. Tidak menambah role atau endpoint provisioning.
+Bootstrap rinci: [DEVELOPMENT_NON_FIXTURE](DEVELOPMENT_NON_FIXTURE.md#bootstrap-operator-dan-batas-kewenangan-10b2).
+
+- Akun/guru nonaktif, guru belum memiliki kredensial, role/flag/relasi tidak cocok,
+  group tanpa kelas dan assignment staf ditolak. Username normalized tetap unik.
+  Provisioning akun/kelas memakai lock transaksi bersama; sandi dan assignment
+  existing tidak ditimpa. Replay kelas identik mengembalikan ID sama.
+- Migrasi additive `0011_noisy_sinister_six` menambah `provisioning_audits`
+  append-only untuk aksi berhasil. Tidak menyimpan sandi atau body input. Readiness
+  memerlukan migrasi ini; tidak ada backfill atau akun/run otomatis.
+- Langkah 5 Kelola Materi mengurutkan run kompatibel lebih dahulu, menampilkan kelas
+  dan alasan fixture/bukan DRAFT/sudah terikat. DTO berasal dari DB; server/worker
+  memeriksa ulang. Binding tetap immutable dan jalur fixture existing dipertahankan.
+- Tidak mengubah evaluator/media, aktivasi RESEARCH, konfigurasi ilmiah, atau hak
+  konfigurasi guru/peneliti. Enrollment baru melalui provisioning akun siswa baru;
+  penambahan enrollment akun berkredensial/reset/pindah kelas tetap di luar kontrak.
+
+Bukti sesi implementasi, seluruh data sintetis pada PostgreSQL/pgvector sementara
+`flubot_test_*` terisolasi (tanpa volume/database pengguna):
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Unit/UI | 79 tes lulus |
+| Integrasi DEVELOPMENT non-fixture | 12 tes lulus, termasuk race username/kelas, rollback pada kegagalan credential, audit immutable dan assignment tetap |
+| Integrasi auth/akses fixture | 15 tes lulus: login, signup tertutup, CSRF, spoof, lintas peran/kelas dan kredensial |
+| Integrasi pengelolaan materi | 11 tes lulus: run/kelas melalui service resmi, daftar kompatibel, bind, retry, fixture dan rebind ditolak |
+| Upgrade 0010→0011 + replay | `scripts/verify-provisioning-upgrade.ts` lulus; seluruh baris tabel public existing identik, pin tetap immutable, audit awal kosong |
+| HTTP produksi | `scripts/verify-material-management-http.ts` lulus dengan build terbaru: bootstrap CLI guru/run/kelas, auth, antrean, retry/restart worker, publikasi, indeks dan pin |
+| Browser Chromium | Login nyata, run kompatibel/fixture, alasan penolakan, double-click menghasilkan satu job bind SUCCEEDED, reload/pin tetap, keyboard, mobile 390×844 tanpa overflow horizontal |
+| Typecheck, lint, whitespace | Lulus |
+| Build produksi | Lulus dalam container terisolasi; dua warning tracing storage dinamis existing tetap ada |
+
+Build host gagal berulang dengan Turbopack CSS loader saat membuka port lokal
+(`Operation not permitted`), termasuk retry berizin; build source yang sama dalam
+container berhasil. Artefak disalin untuk tes HTTP/browser, dengan symlink dependensi
+`pg` disesuaikan ke instalasi host. Percobaan HTTP dengan artefak lama dan symlink
+belum lengkap tidak dihitung lulus; pengujian terakhir memakai DB baru dan lulus.
+Pada cek browser tidak ada Ollama aktif: daftar model 503, tetapi bind indeks
+existing tetap berfungsi. Log server juga memuat diagnostik prerender `Math.random()`
+pada inisialisasi auth; halaman dan pengujian interaksi tetap lulus, akar masalah
+di luar perubahan provisioning ini belum diperbaiki. Tidak ada klaim mutu model, bahan, beban penelitian atau
+kesiapan seluruh 10B/11. Migrasi tidak diterapkan ke database pengguna.
+
+## Tahap 10B.1 — audit dan kontrak implementasi non-fixture
+
+Audit 13 Desember 2026 disimpan di [STAGE_10B_PLAN.md](STAGE_10B_PLAN.md).
+Dokumen membedakan dukungan existing dari pekerjaan lanjutan, menginventarisasi
+29 kelompok guard fixture/DEVELOPMENT, matriks hak operator/peneliti/guru/siswa,
+provisioning, kesiapan per kemampuan, konfigurasi immutable, acceptance criteria
+sub-tahap, keputusan terbuka, dan batas terhadap Tahap 11.
+
+Skema existing sampai migrasi 0010 memadai untuk pencatatan non-fixture terbatas;
+tidak dibuat atau dijalankan migrasi baru. Evaluator/media non-fixture penuh tetap
+terblokir. Hak kelola materi RESEARCHER tidak diperluas menjadi hak provisioning.
+Pemeriksaan hanya source/skema/SQL, referensi dokumen dan whitespace; tidak ada
+build, tes runtime, perubahan data, aktivasi RESEARCH, deployment atau commit.
+Perubahan lokal pengguna pada `src/server/dialogue/worker.ts` dipertahankan.
+Hasil tes pada catatan 10B di bawah adalah riwayat, tidak dijalankan ulang pada audit ini.
+
 ## Tahap 10B — dukungan non-fixture DEVELOPMENT; evaluator tetap terblokir
 
 Cakupan dikonfirmasi pengguna 13 Desember 2026: provisioning akun/run/kelas,

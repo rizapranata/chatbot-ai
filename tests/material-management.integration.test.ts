@@ -10,6 +10,8 @@ import {fixtureIds as ids} from '../fixtures/development/foundation';
 import {syntheticPdf} from '../fixtures/development/pdf';
 import {managementHttp} from '../src/server/materials/management-http';
 import {processMaterialJob} from '../src/server/materials/management-worker';
+import {provisionAccount} from '../src/server/auth/provision';
+import {provisionDevelopmentClass} from '../src/server/learning/development';
 import {searchMaterials} from '../src/server/materials/retrieval';
 const env=parseEnvironment(process.env);requireDevelopmentDatabase(env);
 if(!new URL(env.DATABASE_URL).pathname.startsWith('/flubot_test_'))throw new Error('Empty isolated test database required');
@@ -31,7 +33,8 @@ beforeAll(async()=>{
  expect((await db.pool.query("SELECT tablename FROM pg_tables WHERE schemaname='public'")).rowCount).toBe(0);
  for(const s of ['migrate','fixtures'])execFileSync(process.execPath,['--import','tsx',`scripts/${s}.ts`],{env:process.env,stdio:'pipe'});
  dir=await mkdtemp(join(tmpdir(),'flubot-material-management-'));process.env.MATERIAL_STORAGE_DIR=dir;
- run=randomUUID();await db.pool.query("INSERT INTO research_runs(id,code,is_fixture) VALUES($1,'synthetic-nonfixture-path-test',false)",[run]);
+ const teacher=await provisionAccount(db,env,{AUTH_BASE_URL:origin,AUTH_SECRET:randomUUID()+randomUUID()},{username:'synthetic-owner',password:randomUUID(),role:'TEACHER',fixture:false});
+ run=(await provisionDevelopmentClass(db,env,{runCode:'synthetic-nonfixture-path-test',classCode:'synthetic-class',teacherAccountId:teacher.id,fixture:false})).runId;
 });
 afterAll(async()=>{await db.pool.end();if(dir)await rm(dir,{recursive:true,force:true});delete process.env.MATERIAL_STORAGE_DIR;});
 it('requires researcher authentication and same origin before reading upload',async()=>{
@@ -41,6 +44,10 @@ it('requires researcher authentication and same origin before reading upload',as
  }
  expect((await handler(req('resource=jobs','POST',{},'https://evil.invalid'))).status).toBe(403);
  expect((await db.pool.query('SELECT count(*)::int AS n FROM material_drafts')).rows[0].n).toBe(0);
+});
+it('lists a provisioned non-fixture draft and its class as compatible',async()=>{
+ const response=await call('resource=runs');expect(response.status).toBe(200);
+ expect(response.body.data.find((r:{id:string})=>r.id===run)).toMatchObject({status:'DRAFT',can_bind:true,binding_reason:null,classes:[expect.objectContaining({code:'synthetic-class'})]});
 });
 it('enforces upload body bounds/type and cleans partial storage',async()=>{
  expect((await handler(upload('bad',randomUUID(),Buffer.from('not pdf')))).status).toBe(400);
@@ -134,4 +141,17 @@ it('resumes partial review and empty mapping without weakening publication check
  expect((await call('resource=drafts','PATCH',{id:draftId,revision:2,pageMap:[]})).status).toBe(200);
  expect((await draft(draftId)).review).toBeNull();
  expect((await draft(draftId)).page_map).toEqual([]);
+});
+
+it('explains compatible and blocked runs and rejects replacing a permanent binding',async()=>{
+ const runs=(await call('resource=runs')).body.data;
+ expect(runs.find((r:{id:string})=>r.id===ids.run)).toMatchObject({can_bind:false,binding_reason:expect.stringContaining('fixture')});
+ expect(runs.find((r:{id:string})=>r.id===run)).toMatchObject({can_bind:false,binding_reason:expect.stringContaining('tetap'),classes:[expect.objectContaining({code:'synthetic-class'})]});
+ const queued=await call('resource=jobs','POST',{action:'index',commandId:randomUUID(),documentIds:[documentId],model:'other'});
+ await processMaterialJob(db,env,provider);
+ const second=(await job(queued.body.data.jobId)).result.indexId;
+ expect((await call('resource=jobs','POST',{action:'bind',commandId:randomUUID(),runId:run,indexId:second})).body.error.code).toBe('RUN_ALREADY_BOUND');
+ expect((await call('resource=jobs','POST',{action:'bind',commandId:randomUUID(),runId:ids.run,indexId:second})).body.error.code).toBe('FIXTURE_MISMATCH');
+ expect((await db.pool.query('SELECT index_id FROM run_material_indexes WHERE run_id=$1',[run])).rows[0].index_id).toBe(indexId);
+ await expect(db.pool.query('UPDATE run_material_indexes SET index_id=$2 WHERE run_id=$1',[run,second])).rejects.toThrow();
 });

@@ -99,7 +99,10 @@ async function main(){
    assert.equal((await getJob(restartJob)).status,"RUNNING");
    await worker();assert.equal((await getJob(restartJob)).status,"SUCCEEDED");
 
-   const runId=randomUUID();await db.pool.query("INSERT INTO research_runs(id,code,is_fixture) VALUES($1,'http-synthetic-nonfixture',false)",[runId]);
+   const provisioned=JSON.parse(execFileSync(process.execPath,["--import","tsx","scripts/provision.ts"],{env:childEnv,input:JSON.stringify({username:"http-synthetic-teacher",role:"TEACHER",password,fixture:false}),stdio:"pipe"}).toString());
+   const classroom=JSON.parse(execFileSync(process.execPath,["--import","tsx","scripts/development-configure.ts","class"],{env:childEnv,input:JSON.stringify({runCode:"http-synthetic-nonfixture",classCode:"http-synthetic-class",teacherAccountId:provisioned.id,fixture:false}),stdio:"pipe"}).toString());
+   const runId=classroom.runId;
+   const listed=(await (await api("runs")).json()).data.find((r:{id:string})=>r.id===runId);assert.equal(listed.can_bind,true);assert.equal(listed.classes[0].id,classroom.classId);
    const bindJob=await enqueue({action:"bind",commandId:randomUUID(),indexId,runId});await worker();assert.equal((await getJob(bindJob)).status,"SUCCEEDED");
    const search=async(concept:string,stage:string)=>{const r=await fetch(base+"/api/materials/search",{...json({runId,query:"synthetic",concept,stage}),headers:{cookie,Origin:base,"Content-Type":"application/json"}});assert.equal(r.status,200);return (await r.json()).data;};
    const first=await search("HYDROSTATIC","ANALYSIS");assert.equal(first.hits[0].page,1);assert.equal(first.hits[0].version,1);assert.equal(first.indexId,indexId);

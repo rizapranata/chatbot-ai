@@ -16,3 +16,12 @@ it('accepts only researcher upload metadata and bounded review inputs',()=>{
  for(const extra of [{path:'/server/file.pdf'},{fixture:true},{importedBy:'someone'}])expect(uploadSchema.safeParse({...meta,...extra}).success).toBe(false);
  expect(draftSchema.safeParse({id:review.documentId,revision:0,review:{...review,expertEvidence:[' ']}}).success).toBe(false);
 });
+
+it('explains draft, fixture and permanently bound runs consistently', async()=>{
+ const {runBindingReason}=await import('../src/features/materials/run-binding');
+ const run={is_fixture:false,status:'DRAFT',index_id:null};
+ expect(runBindingReason(run)).toBeNull();
+ expect(runBindingReason({...run,is_fixture:true})).toContain('fixture');
+ expect(runBindingReason({...run,status:'ACTIVE'})).toContain('DRAFT');
+ expect(runBindingReason({...run,index_id:'fixed'})).toContain('tetap');
+});

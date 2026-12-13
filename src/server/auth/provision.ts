@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { requireDevelopmentDatabase, type Environment } from "../../config/env";
 import type { AuthEnvironment } from "../../config/auth-env";
 import { usernameSchema } from "../../features/auth/contracts";
 import type { Database } from "../db/connection";
 import { verifyDatabase } from "../db/readiness";
-import { accounts, classes, enrollments, researchRuns } from "../db/schema";
+import { accounts, classes, enrollments, researchRuns, provisioningAudits } from "../db/schema";
 import { createAuth } from "./factory";
 
 export const provisioningInput = z
@@ -30,14 +30,21 @@ export async function provisionAccount(
   requireDevelopmentDatabase(env);
   await verifyDatabase(database, env);
   const data = provisioningInput.parse(input);
+  if (data.role !== "STUDENT" && (data.classId || data.group))
+    throw new Error("Only students may have an assignment.");
+  if (data.group && !data.classId)
+    throw new Error("Group requires an explicit class.");
   return database.db.transaction(async (tx) => {
+    // Shared with class provisioning; duplicate requests never replace credentials.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(872110)`);
     let [account] = await tx
       .select()
       .from(accounts)
-      .where(eq(accounts.username, data.username));
+      .where(eq(accounts.username, data.username))
+      .for("update");
     if (
       account &&
-      (account.isFixture !== data.fixture ||
+      (!account.enabled || account.isFixture !== data.fixture ||
         account.role !== data.role ||
         account.authUserId)
     )
@@ -102,6 +109,19 @@ export async function provisionAccount(
         .where(eq(enrollments.accountId, account.id));
       if (!enrolled.length)
         throw new Error("Student class assignment is required.");
+      const invalid = await tx.execute(sql`
+        SELECT e.id FROM enrollments e
+        JOIN classes c ON c.id=e.class_id AND c.research_run_id=e.research_run_id
+        JOIN research_runs r ON r.id=e.research_run_id
+        JOIN accounts t ON t.id=c.teacher_account_id
+        WHERE e.account_id=${account.id} AND
+          (e.is_fixture<>${data.fixture} OR c.is_fixture<>${data.fixture}
+           OR r.is_fixture<>${data.fixture} OR r.status<>'DRAFT'
+           OR t.role<>'TEACHER' OR NOT t.enabled OR t.is_fixture<>${data.fixture}
+           OR (NOT ${data.fixture} AND NOT EXISTS
+             (SELECT 1 FROM auth_credential cr WHERE cr.user_id=t.auth_user_id
+              AND cr.provider_id='credential' AND cr.password IS NOT NULL)))`);
+      if (invalid.rows.length) throw new Error("Compatible student assignment required.");
     }
     const auth = createAuth(tx, authEnv, true);
     const created = await auth.api.signUpEmail({
@@ -116,6 +136,10 @@ export async function provisionAccount(
       .update(accounts)
       .set({ authUserId: created.user.id })
       .where(eq(accounts.id, account.id));
+    await tx.insert(provisioningAudits).values({
+      action: "ACCOUNT_PROVISIONED", subjectId: account.id, fixture: data.fixture,
+      details: { role: data.role, ...(data.classId ? { classId: data.classId, group: data.group } : {}) },
+    });
     return { id: account.id, username: account.username, role: account.role };
   });
 }

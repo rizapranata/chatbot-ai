@@ -27,13 +27,14 @@ export async function provisionDevelopmentClass(
     await c.query("SELECT pg_advisory_xact_lock(872110)");
     const teacher = (
       await c.query(
-        "SELECT id FROM accounts WHERE id=$1 AND role='TEACHER' AND enabled AND NOT is_fixture",
+        `SELECT a.id FROM accounts a WHERE a.id=$1 AND a.role='TEACHER' AND a.enabled AND NOT a.is_fixture
+         AND EXISTS (SELECT 1 FROM auth_credential cr WHERE cr.user_id=a.auth_user_id AND cr.provider_id='credential' AND cr.password IS NOT NULL) FOR SHARE`,
         [v.teacherAccountId],
       )
     ).rows[0];
-    if (!teacher) throw new Error("Non-fixture teacher required");
-    await c.query(
-      "INSERT INTO research_runs(code,is_fixture) VALUES($1,false) ON CONFLICT(code) DO NOTHING",
+    if (!teacher) throw new Error("Active provisioned non-fixture teacher required");
+    const newRun = await c.query(
+      "INSERT INTO research_runs(code,is_fixture) VALUES($1,false) ON CONFLICT(code) DO NOTHING RETURNING id",
       [v.runCode],
     );
     const run = (
@@ -41,8 +42,8 @@ export async function provisionDevelopmentClass(
     ).rows[0];
     if (run.is_fixture || run.status !== "DRAFT")
       throw new Error("Compatible draft run required");
-    await c.query(
-      "INSERT INTO classes(research_run_id,code,teacher_account_id,is_fixture) VALUES($1,$2,$3,false) ON CONFLICT(research_run_id,code) DO NOTHING",
+    const newClass = await c.query(
+      "INSERT INTO classes(research_run_id,code,teacher_account_id,is_fixture) VALUES($1,$2,$3,false) ON CONFLICT(research_run_id,code) DO NOTHING RETURNING id",
       [run.id, v.classCode, v.teacherAccountId],
     );
     const cl = (
@@ -53,6 +54,11 @@ export async function provisionDevelopmentClass(
     ).rows[0];
     if (cl.is_fixture || cl.teacher_account_id !== v.teacherAccountId)
       throw new Error("Existing class cannot be overwritten");
+    if (newRun.rowCount) await c.query(
+      "INSERT INTO provisioning_audits(action,subject_id,fixture,details) VALUES('RUN_CREATED',$1,false,'{}')", [run.id]);
+    if (newClass.rowCount) await c.query(
+      "INSERT INTO provisioning_audits(action,subject_id,fixture,details) VALUES('CLASS_CREATED',$1,false,$2)",
+      [cl.id, JSON.stringify({ runId: run.id, teacherAccountId: v.teacherAccountId })]);
     return {
       runId: run.id as string,
       classId: cl.id as string,

@@ -6,6 +6,7 @@ import {
   check,
   foreignKey,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   text,
@@ -154,3 +155,14 @@ export * from "./posttest-schema";
 
 export * from "./monitoring-schema";
 export * from "./material-management-schema";
+
+// Successful trusted-operator mutations only; never store passwords or request bodies.
+export const provisioningAudits = pgTable("provisioning_audits", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  channel: text("channel").notNull().default("OPERATOR_CLI"),
+  action: text("action").notNull(),
+  subjectId: uuid("subject_id").notNull(),
+  fixture: boolean("fixture").notNull(),
+  details: jsonb("details").notNull(),
+  createdAt: createdAt(),
+});

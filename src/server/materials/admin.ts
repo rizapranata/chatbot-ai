@@ -232,7 +232,7 @@ export async function bindIndex(
 ) {
   await guard(db, env);
   const r = await db.pool.query(
-    "INSERT INTO run_material_indexes(run_id,index_id) SELECT r.id,i.id FROM research_runs r CROSS JOIN material_indexes i WHERE r.id=$1 AND i.id=$2 AND r.is_fixture=i.fixture RETURNING run_id",
+    "INSERT INTO run_material_indexes(run_id,index_id) SELECT r.id,i.id FROM research_runs r CROSS JOIN material_indexes i WHERE r.id=$1 AND i.id=$2 AND r.is_fixture=i.fixture AND r.status='DRAFT' RETURNING run_id",
     [runId, indexId],
   );
   if (!r.rowCount) throw new Error("Run/index mismatch");
