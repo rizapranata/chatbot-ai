@@ -1,6 +1,90 @@
 # Status implementasi FluBot
 
-Tanggal pembaruan: 12 Desember 2026 (Asia/Jakarta).
+Tanggal pembaruan: 13 Desember 2026 (Asia/Jakarta).
+
+## Tahap 10A.3 — verifikasi otomatis dan panduan selesai; browser tertunda
+
+Panduan utama [MATERIALS.md](MATERIALS.md) kini sepenuhnya melalui **Kelola Materi
+Peneliti**: unggah, pemetaan/review, publikasi, indeks, dan pengaitan run. Langkah,
+status, hasil, pemulihan, serta prasyarat pengelola dipisahkan dengan jelas.
+JSON/UUID/perintah Docker tidak diperlukan dalam prosedur impor peneliti.
+Panduan CLI existing dipindahkan ke [MATERIALS_CLI.md](MATERIALS_CLI.md) sebagai
+referensi pemeliharaan developer, termasuk cara mengulang verifikasi terisolasi.
+
+### Bukti pemeriksaan 13 Desember 2026
+
+Semua mutasi pengujian berlangsung dalam container baru `flubot-stage10a3-test`,
+PostgreSQL 16/pgvector 0.8.0, pada database kosong berbeda berawalan `flubot_test_`
+untuk management, retrieval, dan HTTP. Setiap suite memeriksa kekosongan database,
+menjalankan migrasi 0000–0009, dan memakai storage sementara. PDF, akun dan bukti
+persetujuan sintetis hanya dipakai oleh pengujian otomatis. Dokumen/run sintetis
+berflag non-fixture hanya menguji jalur materi asli dalam isolasi ini.
+Tidak ada pembacaan atau mutasi materi penelitian existing, perubahan label menjadi
+fixture, aktivasi RESEARCH, atau deployment aplikasi pengguna.
+
+| Pemeriksaan yang dijalankan | Hasil dan batas bukti |
+| --- | --- |
+| `pnpm typecheck` | Lulus, termasuk skrip HTTP yang diperluas. |
+| `pnpm lint` | Lulus seluruh repository. |
+| `pnpm test` | 76 tes / 12 file lulus pada pengulangan. Percobaan awal: 75 lulus, 1 timeout ekstraksi PDF pada batas 5 detik saat pemeriksaan lain berjalan; pengulangan lulus tanpa perubahan tes tersebut. |
+| `pnpm test:material-management` | 9 tes lulus: autentikasi/role, origin, PDF invalid/batas MIME/ukuran, idempotency, review/revisi, publikasi, retry, binding, privasi, dan recovery state persisten. |
+| `pnpm test:materials` | 8 tes lulus: retrieval halaman/subkonsep/tahap, binding versi tetap, batas akses kelas/siswa, instrumen privat ditolak, dan audit kegagalan embedding. |
+| `pnpm build` | Gagal: Turbopack tidak dapat bind port internal (Operation not permitted); pengulangan dengan izin eksekusi lebih luas juga gagal. Tidak dinyatakan lulus. |
+| `pnpm build --webpack` | Lulus build produksi, TypeScript, prerender dan route aplikasi. Build ini dipakai untuk verifikasi HTTP. |
+| `scripts/verify-material-management-http.ts` | Lulus end-to-end HTTP pada build produksi dengan login/sesi nyata, PostgreSQL/pgvector dan worker proses OS nyata; server protokol Ollama sintetis hanya dalam tes. |
+| Browser/computer-use | Dicoba; browser access host tidak tersedia dan native service gagal startup. Klik/keyboard, rendering PDF, reload UI/sessionStorage, double click UI dan viewport mobile belum diuji. |
+| Diff | `git diff --check` untuk berkas tahap ini lulus. Pemeriksaan seluruh working tree menemukan trailing whitespace pada perubahan lokal sebelumnya di `src/features/monitoring/panel.tsx`; tidak diubah/dimasukkan checkpoint ini. |
+
+Skrip HTTP yang diperluas memverifikasi:
+
+- Peneliti mendapat halaman dan berhasil unggah dua halaman, menyimpan review
+  parsial lalu membacanya kembali, memetakan, menerbitkan, membuat indeks, dan
+  mengaitkannya ke run non-fixture kompatibel yang disiapkan oleh harness tes.
+- Guru/siswa diarahkan ke ruangnya; akses API baca/mutasi ditolak 403, tanpa login
+  ditolak 401. PDF privat dokumen yang sudah ada ditolak untuk ketiganya;
+  akses peneliti memakai `no-store`. Origin asing ditolak server.
+- Replay unggah/publikasi bersamaan mengembalikan artifact/job yang sama, konflik
+  kode-versi dan revision lama ditolak. Ini bukti request bersamaan dan baca ulang
+  server, **bukan** bukti klik ganda atau reload browser.
+- Respons layanan embedding 503 menyebabkan daftar model gagal dan pekerjaan indeks
+  FAILED; pemulihan layanan dan retry berhasil. Adapter Ollama runtime benar-benar
+  memanggil HTTP stub; kualitas/model Ollama aktual belum diuji ulang.
+- Worker dihentikan dengan SIGKILL ketika request embedding sedang berlangsung;
+  pekerjaan tetap RUNNING dan worker proses baru menyelesaikannya. Restart antar
+  pekerjaan juga nyata. Simulasi crash pada batas commit/ack tercakup suite management;
+  bukan klaim seluruh skenario listrik mati/disk rusak.
+- Retrieval HYDROSTATIC/ANALYSIS mengembalikan halaman 1; PASCAL/CONCLUSION halaman 2;
+  kombinasi yang tidak dipetakan menghasilkan NO_MATCH. Setelah versi dokumen 2 dan
+  indeks baru dibuat, run tetap mengambil dokumen versi 1; rebind ditolak. Indeks baru
+  yang gagal juga tidak mengubah indeks terikat.
+- Dokumen unggahan tetap `fixture=false`. Instrumen ASSESSMENT_PRIVATE tidak dapat
+  dipratinjau/diterbitkan, dan akses siswa hanya pada konteks yang diizinkan, dibuktikan
+  suite integrasi. Deteksi semantik kunci tes yang salah dilabeli MATERIAL tetap
+  tanggung jawab review manusia, bukan kemampuan otomatis yang diklaim.
+
+Percobaan HTTP pertama berhenti pada publikasi versi kedua karena teks fixture terlalu
+pendek sehingga EMPTY_OR_SCANNED; pengaman bekerja sesuai aturan. Fixture diperbaiki,
+lalu **seluruh** skrip lulus pada database kosong baru. Server HTTP/embedding ditutup,
+storage sementara dibersihkan. Container uji dihentikan setelah verifikasi; tidak ada
+volume aplikasi pengguna diubah. Perubahan lokal sebelumnya pada `client.ts` dan
+`panel.tsx` dipertahankan di luar checkpoint 10A.3.
+
+### Batas impor dan langkah berikutnya menuju 10B
+
+**Sisa verifikasi impor 10A:** uji browser nyata ketika tersedia (klik, fokus keyboard,
+PDF viewer, perubahan lokal belum disimpan, konflik antartab, reload/sessionStorage,
+double click dan mobile). Uji deployment/reverse proxy, model embedding aktual,
+relevance PDF penelitian, kualitas OCR/rumus dan kapasitas kelas belum dilakukan.
+Jangan mengartikan bukti sintetis sebagai persetujuan publikasi materi penelitian.
+
+**Hambatan pembelajaran non-fixture 10B:** pipeline impor dapat menerbitkan dan
+mengikat materi non-fixture pada run kompatibel dalam isolasi. Namun pembelajaran
+existing masih memeriksa fixture pada run/enrollment/akun, konfigurasi pembelajaran,
+dan instrumen pretest (`src/server/learning/service.ts`, `admin.ts`). Tidak adanya run
+resmi bukan alasan mengubah label materi asli. Penyediaan akun/run/kelas non-fixture,
+konfigurasi pembelajaran/evaluator, instrumen dan prasyarat dialogue harus disiapkan
+secara resmi, kemudian diuji melalui alur siswa tanpa bypass guard. Status terhubung
+materi belum membuktikan chatbot siap. RESEARCH tetap tidak aktif; K01–K07/M04 tetap.
 
 ## Tahap 10A.2 — antarmuka Kelola Materi Peneliti (tersedia untuk uji DEVELOPMENT)
 

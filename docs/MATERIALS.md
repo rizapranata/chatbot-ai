@@ -1,361 +1,153 @@
-# Tahap 7 — PDF privat, embedding dan pencarian
-
-Pipeline tersedia untuk DEVELOPMENT. Tidak ada generasi jawaban AI, upload guru,
-PDF publik atau penerbitan otomatis. Status tiap dokumen mengikuti impor/review
-yang dilakukan pengelola; instalasi Ollama tidak menerbitkan materi.
-Keputusan penelitian yang belum final tidak ditebak atau diterapkan pada tahap ini.
-
-## Tambahan Tahap 10A.1 — backend peneliti
-
-Per 12 Desember 2026, impor juga diizinkan untuk akun RESEARCHER yang
-terautentikasi. Backend upload, draf pemetaan/review, antrean publikasi/index,
-dan pengaitan run tersedia; lihat [kontrak backend](MATERIAL_MANAGEMENT_API.md).
-Guru/siswa tetap tidak memiliki akses mutasi. Compose menambahkan
-`materials-worker` dan migrasi 0009 diperlukan. Materi existing tidak diubah.
-
-Antarmuka **Kelola Materi** tersedia pada `/peneliti/materi` (Tahap 10A.2).
-Peneliti memakai form unggah, review, indeks dan pengaitan run tanpa perintah CLI;
-lihat [alur antarmuka](MATERIAL_MANAGEMENT_API.md#antarmuka-tahap-10a2).
-Langkah CLI di bawah tetap tersedia untuk developer. Verifikasi browser lapangan
-masih perlu dilanjutkan pada Tahap 10A.3.
-
-## Jalur utama: Docker (pilihan pengguna)
-
-Jalankan aplikasi dan database melalui Docker saja. Instruksi native adalah alternatif,
-bukan langkah lanjutan. Semua perintah Docker di bawah dijalankan dari terminal
-komputer Anda, di folder project. Ollama sekarang berjalan sebagai service Docker `ollama`. Tidak perlu memasang
-Ollama di host. Model embedding diunduh sekali melalui perintah di bawah.
-
-### Dependensi dan menjalankan
-
-- Node 22 dan pnpm tersedia di image aplikasi; tidak perlu diinstal di host. Parser PDF `pdfjs-dist@5.4.624` dipin di pnpm-lock.yaml.
-- PostgreSQL 16 + pgvector 0.8.0. Compose kini memakai image pgvector PG16 dengan
-  digest tetap. Tidak mengganti major PostgreSQL, tetapi tetap backup database
-  development sebelum mengganti image; kompatibilitas volume pengguna belum diuji.
-- Ollama berjalan lokal di Docker dengan CPU, tanpa API berbayar atau port publik.
-  Volume `ollama_data` menyimpan model agar tidak diunduh ulang setiap startup.
-
-Backup database development, lalu
-`docker compose --env-file .env.docker up -d --build --wait`.
-Jangan hapus volume database. Volume `material_data` terpisah menyimpan PDF privat.
-Rebuild tidak menyalin docs/materi atau private-materials dari host. Compose
-menjalankan migrasi melalui service migrate; tidak perlu menjalankan `pnpm dev`,
-`npm run dev` atau migrasi native di komputer Anda.
-
-### Siapkan Ollama dan model (sekali pada instalasi awal)
-
-Di `.env.docker`, pastikan baris berikut menggunakan service Docker, bukan host:
-
-```dotenv
-OLLAMA_BASE_URL=http://ollama:11434
-```
-
-Setelah mengubah environment, jalankan Compose di atas kembali agar container app
-memakai nilai baru. Jangan mengubah `.env.local` untuk setup Docker ini.
-
-Unduh model embedding ke volume Docker:
-
-```sh
-docker compose --env-file .env.docker exec -T ollama ollama pull embeddinggemma:latest
-```
-
-Tunggu sampai berhasil. Unduhan pertama membutuhkan internet; setelah tersimpan,
-embedding berjalan lokal. Tidak perlu mengulang pull setiap membuka aplikasi.
-Jangan hapus volume `ollama_data`. Login/tes tidak membutuhkan model embedding.
-
-Periksa koneksi **dari aplikasi** dan dapatkan nilai model, digest serta dimensions:
-
-```sh
-docker compose --env-file .env.docker exec -T app node scripts/embedding-info.mjs embeddinggemma:latest
-```
-
-Perintah ini menampilkan tiga field JSON berdasarkan model nyata, tanpa mengubah
-PDF/database. Simpan nilainya untuk `private-materials/index.json` pada langkah 3.
-Jika `fetch failed`, periksa `docker compose --env-file .env.docker ps ollama` dan
-nilai OLLAMA_BASE_URL. Jika model belum ada, jalankan pull di atas. Jika timeout,
-pastikan Docker memiliki memori/CPU cukup dan coba kembali setelah model dimuat.
-
-Model/digest/dimensi disimpan immutable per indeks. Jika model berubah, gunakan versi
-indeks baru; jangan mengganti digest indeks lama. `embeddinggemma:latest` adalah tag
-unduhan, sedangkan digest hasil probe mengunci versi aktual yang dipakai indeks.
-CPU Docker dapat lebih lambat daripada GPU; performa kelas penuh belum diverifikasi.
-
-## Alur developer
-
-Seluruh perintah `pnpm materials ACTION` menerima JSON melalui stdin; hanya database
-DEVELOPMENT lokal yang lolos marker dan guard existing. Tidak ada endpoint admin
-untuk operasi ini. Simpan manifest/review di direktori privat, bukan public.
-
-### 1. Impor
-
-Jalankan langkah berikut dari **root project**, yaitu folder yang berisi
-`compose.yaml`. Pastikan aplikasi Docker sudah berjalan sesuai bagian sebelumnya.
-Gunakan folder **private-materials** untuk semua file pada panduan ini.
-
-**1a. Buat folder di komputer Anda.** Aman dijalankan kembali jika folder sudah ada.
-
-```sh
-mkdir -p private-materials
-```
-
-**1b. Masukkan PDF asli ke folder tersebut melalui Finder/File Explorer**, lalu
-beri nama `materi.pdf`. Perintah mkdir hanya membuat folder, bukan membuat PDF.
-Setelah itu, lokasi file di komputer Anda harus seperti ini:
-
-```text
-private-materials/
-└── materi.pdf
-```
-
-**1c. Salin PDF dari komputer ke container.** Nama file tetap `materi.pdf`.
-
-```sh
-docker compose --env-file .env.docker cp ./private-materials/materi.pdf app:/app/private-materials/materi.pdf
-```
-
-- `./private-materials/materi.pdf`: file asal di root project pada komputer Anda.
-- `app:/app/private-materials/materi.pdf`: file tujuan pada service Docker `app`.
-
-Kedua folder tersebut berbeda lokasi dan tidak otomatis tersinkron. Folder di
-container disediakan oleh konfigurasi Docker; tidak perlu membuat folder bernama
-lain. Jika PDF sumber diganti, salin kembali dan gunakan versi impor baru.
-
-**1d. Buat file `private-materials/import.json` di komputer Anda** menggunakan editor.
-Isi dengan contoh berikut, lalu sesuaikan metadata dengan PDF Anda. `path` tetap
-`/app/private-materials/materi.pdf` karena CLI membaca PDF di dalam container.
-Contoh pemetaan halaman 1 bukan pemetaan otomatis seluruh PDF. **Hanya halaman
-yang tercantum dalam pageMap yang masuk indeks**; halaman lainnya tetap tersimpan
-untuk review tetapi tidak dapat ditemukan saat pencarian. Petakan halaman materi
-sesuai isi/subkonsep, jangan memasukkan sampul sebagai pengganti seluruh modul.
-
-```json
-{
-  "path": "/app/private-materials/materi.pdf",
-  "code": "materi-hidrostatika",
-  "version": 1,
-  "title": "Judul sumber",
-  "fixture": false,
-  "purpose": "MATERIAL",
-  "importedBy": "kode-developer",
-  "pageMap": [{"page": 1, "concept": "HYDROSTATIC", "stages": ["ANALYSIS", "CONCLUSION"]}]
-}
-```
-
-Struktur folder di komputer Anda sekarang:
-
-```text
-private-materials/
-├── materi.pdf
-└── import.json
-```
-
-**1e. Jalankan impor setelah PDF disalin dan JSON selesai dibuat.**
-
-```sh
-docker compose --env-file .env.docker exec -T app pnpm materials import < ./private-materials/import.json
-```
-
-Tanda `<` membaca JSON dari komputer Anda dan mengirim isinya ke CLI di container;
-file JSON tidak perlu disalin ke container. Simpan nilai `id` dari hasil impor untuk
-mengisi `documentId` pada langkah berikutnya. Impor belum menerbitkan materi.
-
-Page adalah nomor halaman fisik PDF (mulai 1), bukan nomor cetak buku. Metadata
-subkonsep: HYDROSTATIC/PASCAL/ARCHIMEDES. Stage mengikuti kontrak delapan tahap.
-Versi/code unik; perubahan sumber memerlukan versi baru, tidak overwrite.
-PDF dibatasi 100 MiB/500 halaman. Sumber disalin dengan checksum SHA-256 dan nama
-checksum.pdf, mode file 0600. Pemeriksaan header PDF bukan validasi keahlian.
-Impor menyimpan metadata, waktu, pelaksana, ekstraksi per halaman, versi parser dan
-peringatan. Sukses ekstraksi selalu NEEDS_REVIEW. PDF rusak/terenkripsi/gagal parser
-menjadi EXTRACTION_FAILED. Halaman minim teks dianggap EMPTY_OR_SCANNED; glyph rusak
-juga diblokir publikasinya. OCR otomatis belum tersedia: koreksi/ekstraksi sumber
-memerlukan versi baru yang dapat direview. Rumus tidak dianggap benar oleh parser.
-
-Untuk dokumen berisi kunci gunakan ASSESSMENT_PRIVATE: tidak bisa dipublikasikan
-atau diindeks ke corpus siswa. QnA dan paket remediasi campuran tidak boleh diimpor
-utuh sebagai MATERIAL. Pemisahan sumber dan review manusia tetap wajib; scanner
-teks tidak dapat menjamin tidak adanya kunci. Markdown/video ditolak sebagai input.
-
-### 2. Preview dan review
-
-Buat file `private-materials/preview.json` **di komputer Anda**, lalu isi dan sesuaikan contoh berikut.
-
-```json
-{"documentId":"UUID-HASIL-IMPOR"}
-```
-
-Setelah file disimpan, jalankan:
-
-```sh
-docker compose --env-file .env.docker exec -T app pnpm materials preview < ./private-materials/preview.json
-```
-
-CLI menghasilkan HTML privat yang menampilkan teks/warning per halaman, dengan
-escaping dan CSP tanpa script. Buka secara lokal, bandingkan SEMUA halaman dengan
-PDF asli menggunakan pembaca PDF; preview teks bukan render rumus atau bukti ahli.
-Pada Docker, salin preview/PDF dari container hanya ke direktori privat developer
-menggunakan perintah berikut (ganti UUID dengan ID dokumen hasil impor;
-nama file harus cocok dengan path preview yang ditampilkan CLI):
-
-```sh
-docker compose --env-file .env.docker cp app:/app/private-materials/preview-UUID.html ./private-materials/preview-UUID.html
-```
-Buka `private-materials/preview-UUID.html` yang sudah disalin di komputer Anda.
-Tidak ada URL download untuk siswa/guru.
-
-Jika ekstraksi cocok dan sudah ada pengesahan materi, lanjutkan publikasi.
-
-Buat file `private-materials/review.json` **di komputer Anda**, lalu isi dan sesuaikan contoh berikut.
-
-```json
-{
-  "documentId": "UUID-DOKUMEN",
-  "reviewedBy": "kode-reviewer",
-  "expertEvidence": ["referensi-bukti-validasi-ahli"],
-  "reviewedPages": [1],
-  "formulasChecked": true,
-  "extractionMatchesSource": true,
-  "noAssessmentKeys": true,
-  "approvedForStudentMaterial": true
-}
-```
-
-Setelah file disimpan, jalankan:
-
-```sh
-docker compose --env-file .env.docker exec -T app pnpm materials publish < ./private-materials/review.json
-```
-
-reviewedPages harus mencakup seluruh halaman PDF, bukan hanya halaman yang dipilih
-untuk indexing. Halaman kosong/pindai/glyph rusak atau extraction failed tidak bisa
-diloloskan melalui flag. Referensi bukti adalah attestation operator, bukan verifikasi
-otomatis bahwa ahli benar-benar menyetujui. Jangan mengisi true sebelum pemeriksaan.
-PUBLISHED hanya kelayakan corpus, tidak mengaktifkan RESEARCH atau mengesahkan tesis.
-Fixture hanya disetujui sebagai fixture pengujian, tidak boleh dilabeli materi asli.
-
-### 3. Bangun versi indeks
-
-Buat file `private-materials/index.json` **di komputer Anda**, lalu isi dan sesuaikan contoh berikut.
-
-```json
-{
-  "code": "corpus-fluida",
-  "version": 1,
-  "documentIds": ["UUID-DOKUMEN"],
-  "fixture": false,
-  "model": "embeddinggemma:latest",
-  "digest": "64-HEKSADESIMAL-DARI-OLLAMA",
-  "dimensions": 768
-}
-```
-
-Setelah file disimpan, jalankan:
-
-```sh
-docker compose --env-file .env.docker exec -T app pnpm materials index < ./private-materials/index.json
-```
-
-Isi model/digest/dimensions dengan hasil `embedding-info.mjs` di atas.
-768 hanya contoh struktur; harus diganti jika keluaran model berbeda. Semua dokumen
-harus PUBLISHED, MATERIAL dan mempunyai label fixture yang sama. Chunk tidak
-melintasi halaman, maksimum 900 karakter dengan overlap 120, versi chunker tersimpan.
-Embedding batch 8, timeout 30 detik, truncate=false. Vektor nol, NaN/tak hingga,
-jumlah/dimensi/model/digest salah ditolak. Semua chunk/index disimpan dalam satu
-transaksi setelah embedding sukses; gagal tidak meninggalkan indeks setengah jadi.
-
-### 4. Ikat ke ResearchRun
-
-Buat file `private-materials/bind.json` **di komputer Anda**, lalu isi dan sesuaikan contoh berikut.
-
-```json
-{"runId":"UUID-RUN","indexId":"UUID-INDEKS"}
-```
-
-Setelah file disimpan, jalankan:
-
-```sh
-docker compose --env-file .env.docker exec -T app pnpm materials bind < ./private-materials/bind.json
-```
-
-Run dan indeks harus sama label fixture/non-fixture. Materi asli (`fixture: false`)
-tidak bisa dihubungkan ke run contoh (`is_fixture: true`). Jangan mengubah label
-materi asli menjadi fixture hanya agar binding lolos. Jika hanya ada run contoh,
-gunakan dokumen sintetis di database tes untuk verifikasi teknis; binding materi
-asli menunggu run non-fixture yang disiapkan melalui proses resmi.
-
-Binding immutable: run tidak
-beralih diam-diam saat model/indeks versi baru dibuat. Gunakan run baru untuk versi
-corpus baru; tidak mengubah sumber peserta existing. Status run tetap DRAFT.
-
-### 5. Cari tanpa generasi
-
-Buat file `private-materials/search.json` **di komputer Anda**, lalu isi dan sesuaikan contoh berikut.
-
-```json
-{
-  "actorId": "UUID-AKUN-YANG-BERWENANG",
-  "runId": "UUID-RUN",
-  "query": "pertanyaan pencarian",
-  "concept": "HYDROSTATIC",
-  "stage": "ANALYSIS"
-}
-```
-
-Setelah file disimpan, jalankan:
-
-```sh
-docker compose --env-file .env.docker exec -T app pnpm materials search < ./private-materials/search.json
-```
-
-API POST /api/materials/search menerima field yang sama kecuali actorId; identitas
-berasal dari sesi server dan Origin harus cocok. Guru hanya run kelas miliknya,
-peneliti mengikuti cakupan global existing. Siswa harus punya sesi belajar miliknya,
-subkonsep/tahap harus sama dengan server; pencarian siswa hanya ANALYSIS/CONCLUSION/
-REFLECTION/APPLICATION agar tidak mengoreksi prediksi awal. Tidak ada pemilihan
-indexId/documentId oleh client. RESEARCH tetap ditolak untuk run DRAFT/fixture.
-
-Hasil: status NO_CORPUS/NO_MATCH/FOUND, sumber documentId/title/version/page/chunkId,
-cuplikan teks dan skor cosine. Threshold teknis 0,5, top 5, bukan ukuran kebenaran
-ilmiah; perlu evaluasi relevance sebelum penelitian. Pencarian exact pgvector
-lebih sederhana dan menjaga filter daripada ANN pada corpus kecil. Belum ada HNSW;
-benchmark skala berikutnya menentukan kebutuhan optimisasi. Kegagalan Ollama menghasilkan
-503 dan audit RETRIEVAL_FAILED, tidak memakai pengetahuan model atau sumber lain.
-
-Audit menyimpan query privat, actor/run/index, model/digest/dimensi, konteks, ID hasil
-beserta skor/waktu. Dokumen, indeks, chunk, binding dan audit memiliki proteksi DB.
-Tidak ada tools/mutasi DB untuk AI. Query/hasil tidak ditulis ke console aplikasi.
-
-## Alternatif native — lewati jika menggunakan Docker
-
-Bagian ini hanya untuk developer yang sengaja menjalankan aplikasi tanpa Docker.
-Instal Node/pnpm, PostgreSQL dan pgvector lokal, atur `.env.local`, kemudian jalankan
-`pnpm install --frozen-lockfile`, `pnpm db:migrate`, dan `pnpm dev`.
-Untuk CLI, gunakan `pnpm materials ACTION < ./private-materials/FILE.json` dan ubah
-`path` impor ke path PDF lokal. Jangan menjalankan kedua jalur pada instalasi yang sama.
-
-## Batas dan verifikasi
-
-Perintah tes berikut khusus developer, bukan langkah menjalankan aplikasi lewat Docker.
-
-
-AC16: hanya corpus published dari versi run yang diizinkan; no corpus/failure tidak
-menghasilkan jawaban. AC17: sumber privat, halaman/provenance tersimpan, kunci dan
-akses lintas kelas ditolak. Tes memakai PDF sintetis dan **embedding palsu khusus tes**,
-bukan provider runtime. Adapter Ollama diuji kontraknya dengan respons mock. Verifikasi 7 Desember 2026
-juga memakai Ollama Docker nyata dan PDF sintetis pada database tes terpisah: indeks,
-binding dan pencarian FOUND, filter akses serta audit lulus. Model aktual
-embeddinggemma:latest, dimensi 768; digest tersimpan dalam manifest indeks.
-Model juga tetap tersedia setelah restart Ollama; startup Compose dan probe
-embedding setelah restart lulus tanpa unduhan ulang. Ini bukan penilaian mutu
-pencarian terhadap materi penelitian.
-
-Uji: `pnpm test`, `pnpm test:materials` pada database pgvector DEVELOPMENT kosong
-bernama flubot_test_*, lint, TypeScript dan build. Jangan menjalankan integrasi ke DB
-aplikasi. Belum diuji relevance PDF penelitian, kualitas OCR/rumus,
-40 pengguna, akses mobile/browser, Windows, dan upgrade volume Docker pengguna.
-Raw PDF pemilik dan status CONTENT_INVENTORY.json tidak diubah. Tahap 8 belum dikerjakan.
-Pada instalasi yang diperiksa, modul asli hanya memetakan halaman sampul dan run
-yang tersedia masih fixture; indeks/binding modul asli belum dijalankan. Nilai
-model pada index.json yang sudah terisi tidak berarti pemetaan materi sudah benar.
-
-Referensi teknis: [Ollama embed](https://docs.ollama.com/api/embed),
-[pgvector](https://github.com/pgvector/pgvector). Bukan sumber materi fisika.
+# Kelola Materi Peneliti
+
+Panduan impor melalui dashboard, Tahap 10A.3 (13 Desember 2026).
+Tersedia dalam mode DEVELOPMENT untuk akun peneliti. Guru, siswa, dan pengguna
+belum login tidak berwenang mengelola materi; server memeriksa aksesnya.
+Penerbitan materi dan pengaitan sumber **tidak mengaktifkan RESEARCH**.
+
+## Sebelum mulai
+
+Pengelola harus sudah menyiapkan aplikasi, akun peneliti, database, penyimpanan
+privat, worker materi, dan model embedding lokal (lihat bagian pengelola di bawah).
+Siapkan PDF materi pembelajaran, kode materi, judul, nomor versi, serta bukti
+validasi ahli yang benar-benar tersedia. Jangan unggah kunci tes sebagai materi.
+PDF harus memiliki teks yang dapat diekstrak; batas unggah 100 MiB / 500 halaman.
+
+Login sebagai peneliti, buka **Kelola Materi** dari dashboard (`/peneliti/materi`).
+Semua pilihan materi, model, indeks, dan pelaksanaan diambil dari server.
+Tidak perlu membuat berkas JSON, mencari UUID, atau menjalankan perintah terminal.
+Materi existing dapat dilihat melalui **Materi existing dari database** secara
+hanya baca. Jangan mengimpor ulang, menerbitkan, atau mengganti materi existing
+sekadar untuk mencoba aplikasi. Fixture hanya dipakai dalam pengujian otomatis.
+
+## 1. Unggah PDF dan identitas versi
+
+Pilih **Berkas PDF**, isi **Kode materi**, **Versi**, dan **Judul materi**.
+Kode memakai huruf kecil, angka, atau tanda hubung; gunakan kode yang sama dan
+nomor versi baru untuk revisi sumber. Klik **Unggah & mulai ekstraksi**.
+
+Hasil yang diharapkan: PDF tersimpan privat, draf muncul, dan pekerjaan ekstraksi
+masuk antrean. Tunggu sampai draf siap ditinjau; unggah belum menerbitkan materi.
+Identitas versi dibekukan setelah unggah. Kode/versi yang sudah ada ditolak.
+
+## 2. Petakan dan tinjau seluruh halaman
+
+Pilih **Draf tersimpan**. Bandingkan PDF privat dengan hasil ekstraksi halaman
+menggunakan **Halaman PDF** atau **Buka PDF privat di tab baru**. Nomor halaman
+mengikuti urutan PDF, termasuk sampul, bukan nomor cetak di dalam dokumen.
+
+Tentukan **Dari halaman**, **Sampai halaman**, **Subkonsep**, dan tahap pembelajaran,
+lalu klik **Terapkan rentang**. Periksa **Lihat pemetaan** dan daftar halaman belum
+dipetakan. Penerapan mengganti peta dalam rentang tersebut; hanya halaman terpetakan
+masuk indeks. Sampul tidak perlu dipetakan sebagai materi konsep. Tidak ada pemetaan
+ilmiah otomatis. Mengubah peta membatalkan konfirmasi review sebelumnya.
+
+Setelah peta sesuai, tinjau **seluruh halaman**, termasuk halaman yang tidak dipetakan.
+Centang pernyataan membandingkan halaman setelah benar-benar memeriksanya. Catat
+**Referensi bukti validasi ahli**, satu rujukan per baris. Konfirmasi pemeriksaan
+rumus/simbol/tabel, kesesuaian ekstraksi, tidak adanya kunci asesmen, dan persetujuan
+ahli untuk materi siswa hanya jika memang terpenuhi. Isian ini mencatat bukti;
+aplikasi tidak memverifikasi sendiri keabsahan persetujuan ahli.
+
+Klik **Simpan draf**. Review parsial boleh disimpan dan dilanjutkan kemudian.
+Hasil yang diharapkan: pemberitahuan tersimpan dan data yang sama setelah dimuat
+ulang. Isian dengan status **Perubahan belum tersimpan** masih lokal; reload atau
+menutup tab dapat membuangnya. Simpan sebelum meninggalkan halaman.
+
+## 3. Terbitkan versi
+
+Setelah peta dan review lengkap tersimpan, klik **Terbitkan versi**, lalu periksa
+konfirmasi. Server mensyaratkan peta nonkosong, bukti ahli, review semua halaman,
+seluruh konfirmasi, dan ekstraksi yang layak. Halaman kosong/pindai/glyph rusak
+menghalangi penerbitan; centang persetujuan tidak melewati pemeriksaan tersebut.
+
+Hasil yang diharapkan: pekerjaan publikasi berhasil dan versi berstatus **Terbit**.
+Versi terbit bersifat tetap; koreksi memerlukan versi baru. Terbit berarti sumber
+layak masuk corpus, belum berarti indeks selesai atau siswa dapat menggunakannya.
+
+## 4. Buat indeks embedding
+
+Pada **Buat indeks embedding**, pilih 1–20 materi non-fixture yang sudah terbit,
+lalu pilih **Model embedding lokal**. Klik **Buat indeks dari … materi**.
+Server menentukan dan menyimpan identitas model, digest, serta dimensi embedding.
+
+Hasil yang diharapkan: pekerjaan berhasil dan indeks muncul di **Indeks siap**.
+Indeks baru tersedia setelah seluruh embedding berhasil. Indeks gagal tidak
+menggantikan indeks run yang aktif dan tidak menyediakan corpus setengah jadi.
+Periksa judul dan versi dokumen sumber pada indeks sebelum mengaitkannya.
+
+## 5. Kaitkan ke pelaksanaan yang kompatibel
+
+Pilih **Indeks siap**, kemudian **Pelaksanaan dan kelas terkait**. Pilih run
+non-fixture yang belum terhubung. Periksa kode pelaksanaan dan semua kelas yang
+terkena dampak, lalu klik **Kaitkan indeks ke seluruh kelas dalam run** dan konfirmasi.
+
+Hasil yang diharapkan: pekerjaan pengaitan berhasil dan run menunjukkan indeks
+terhubung. Semua kelas dalam run memakai versi indeks yang sama. Pengaitan tidak
+dapat diganti; indeks/model baru memerlukan run baru yang disiapkan secara resmi.
+Materi asli tidak boleh diubah menjadi fixture agar cocok dengan run contoh.
+
+Jika hanya ada run fixture atau belum ada run, publikasi dan indeks tetap dapat
+disiapkan. Pengaitan menunggu run non-fixture resmi. Dashboard materi tidak membuat
+run maupun melengkapi konfigurasi pembelajaran. Ketergantungan pembelajaran pada
+fixture, evaluator, instrumen, dan konfigurasi run adalah tindak lanjut **Tahap 10B**.
+
+## Status dan pemulihan
+
+Lihat **Pekerjaan & pemulihan**; status dipantau dari server setiap beberapa detik.
+
+| Kondisi/status | Makna dan tindakan |
+| --- | --- |
+| Antrean / diproses | Permintaan sudah tersimpan. Reload tidak membatalkan pekerjaan. Jika tidak bergerak, minta pengelola memeriksa worker, database, dan storage. |
+| Ekstraksi gagal / PDF ditolak | Pastikan berkas benar-benar PDF, tidak rusak, dan dalam batas ukuran. Perbaiki sumber; gunakan versi baru bila identitas versi sudah tersimpan. Retry tidak memperbaiki isi PDF. |
+| Draf / review belum lengkap | Lanjutkan pemetaan, review seluruh halaman, bukti dan konfirmasi; simpan sebelum publikasi. |
+| Konflik versi / revisi | Untuk kode-versi yang sama, lanjutkan draf existing atau unggah versi baru. Untuk konflik antartab, catat perubahan lokal lalu **Muat ulang dari server** dan tinjau ulang. Jangan menimpa perubahan tab lain. |
+| Respons terputus / klik berulang | Periksa draf dan pekerjaan terlebih dahulu. UI menahan klik bersamaan dan menyimpan kunci permintaan di sesi tab; server memeriksa duplikasi. Sesudah reload, unggah yang belum tersimpan dapat memerlukan pemilihan file kembali. |
+| Daftar model tidak tersedia | Pengelola memulihkan Ollama/model/konektivitas; klik **Muat ulang model**. Review dan publikasi tidak memerlukan embedding. |
+| Indeks gagal | Pulihkan layanan/model lalu pemohon awal memilih **Coba ulang** pada pekerjaan gagal. Identitas model yang sudah dipin tetap diperiksa; model berubah mungkin memerlukan pekerjaan indeks baru. Indeks lama tetap terikat. |
+| Pekerjaan gagal | Baca pesan, perbaiki penyebab, lalu gunakan **Coba ulang** jika tersedia bagi pemohon awal. Pekerjaan diproses worker; bukan selesai hanya karena tombol diklik. |
+| Run fixture / sudah terhubung | Pilih run non-fixture baru yang sesuai. Pengaitan existing tetap; jangan mengganti label materi atau menjalankan bypass. |
+
+Draf dan antrean persisten dapat dilanjutkan setelah worker dinyalakan kembali.
+Pemulihan pada batas commit direkonsiliasi terhadap artifact yang sudah tersimpan;
+ini bukan jaminan terhadap semua kegagalan disk atau listrik. Cadangan tetap tanggung
+jawab pengelola. Jangan mencoba restart layanan produksi untuk pengujian.
+
+## Akses siswa dan hasil retrieval
+
+PDF mentah tetap privat dan tidak disediakan kepada siswa. Instrumen berlabel
+asesmen privat tidak dapat dipratinjau/diterbitkan sebagai materi. Isi berkunci yang
+salah dilabeli materi tetap harus ditolak dalam review manusia; tidak ada klaim
+pendeteksi kunci otomatis. Retrieval hanya memakai corpus terbit dalam indeks yang
+terikat ke run, mengikuti subkonsep dan tahap yang diizinkan server. Versi baru tidak
+mengubah sumber run lama. Hasil memuat rujukan halaman dan versi; tidak ada corpus
+atau kegagalan embedding tidak diganti dengan sumber sembarang.
+
+## Persiapan awal oleh pengelola server
+
+Ini prasyarat instalasi, bukan langkah impor peneliti:
+
+- Jalankan aplikasi dalam DEVELOPMENT dengan PostgreSQL 16/pgvector dan migrasi
+  hingga 0009, autentikasi serta akun RESEARCHER yang sudah tersedia. Penyediaan
+  akun penelitian non-fixture belum diselesaikan oleh tahap impor ini; jangan memakai
+  provisioning fixture sebagai prosedur operasional penelitian.
+- Konfigurasikan DATABASE_URL, AUTH_SECRET dan AUTH_BASE_URL sesuai origin aplikasi.
+  Request mutasi lintas origin ditolak. Reverse proxy harus mempertahankan origin
+  yang benar serta mengizinkan batas body/durasi unggah yang sesuai.
+- App dan **materials-worker** harus memakai database dan MATERIAL_STORAGE_DIR
+  privat persisten yang sama, dengan izin baca/tulis; jangan letakkan PDF di public.
+  Worker materi harus berjalan terus, bukan hanya worker asesmen/dialogue.
+- Siapkan Ollama lokal melalui OLLAMA_BASE_URL dan unduh model embedding sekali.
+  App dan worker harus dapat menjangkaunya. Pertahankan volume model; identitas
+  model yang dipin indeks diperlukan juga saat retrieval.
+- Untuk Compose, layanan migrate, app, materials-worker, database dan ollama sudah
+  didefinisikan; volume material_data dan ollama_data harus persisten. Backup database
+  beserta storage sebelum pemeliharaan. Jangan hapus volume untuk pemulihan biasa.
+- Penyediaan run/kelas dan konfigurasi pembelajaran resmi dilakukan terpisah.
+  Tidak ada aktivasi RESEARCH melalui halaman materi.
+
+Perintah instalasi, probe model, dan CLI pemeliharaan dipisahkan dalam
+[MATERIALS_CLI.md](MATERIALS_CLI.md); peneliti tidak wajib menjalankannya.
+Kontrak teknis: [MATERIAL_MANAGEMENT_API.md](MATERIAL_MANAGEMENT_API.md).
+Bukti pengujian, batas browser/model aktual, dan tindak lanjut 10B:
+[IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
