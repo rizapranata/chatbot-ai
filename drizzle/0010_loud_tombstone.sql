@@ -1,0 +1,2 @@
+ALTER TABLE "learning_configs" DROP CONSTRAINT "learning_fixture_only";--> statement-breakpoint
+ALTER TABLE "learning_configs" ADD CONSTRAINT "learning_fixture_matches_payload" CHECK ("learning_configs"."fixture"=("learning_configs"."payload"->>'fixture')::boolean);

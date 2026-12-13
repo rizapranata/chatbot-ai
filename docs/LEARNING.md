@@ -1,5 +1,9 @@
 # Mesin pembelajaran — Tahap 5
 
+Pembaruan 10B (13 Desember 2026): jalur non-fixture DEVELOPMENT tersedia dengan
+prasyarat dan batas evaluator eksplisit. Lihat [panduan 10B](DEVELOPMENT_NON_FIXTURE.md).
+Instruksi fixture di bawah tetap khusus data sintetis; RESEARCH tidak diaktifkan.
+
 Pembaruan Tahap 6: alat, pengamatan dan gate video kini tersedia menurut
 [INVESTIGATION.md](INVESTIGATION.md). Video tanpa konfigurasi tetap unavailable.
 

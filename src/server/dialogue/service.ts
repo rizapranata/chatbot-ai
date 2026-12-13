@@ -18,7 +18,7 @@ export const publicTurn = (r: Record<string, unknown>): ChatTurn => ({
   mode: r.mode as string | null,
   createdAt: new Date(r.created_at as string).toISOString(),
   assessment: "UNASSESSABLE",
-  fixture: true,
+  fixture: (r.audit as { fixture?: boolean } | undefined)?.fixture ?? true,
 });
 
 export async function expireTurns(db: Database) {
@@ -50,7 +50,8 @@ export async function enqueue(
         throw new AppError("REVISION_CONFLICT", 409);
       return publicTurn(prior);
     }
-    if (!ctx.writable) throw new AppError("LEARNING_BLOCKED", 409);
+    if (!ctx.writable || !ctx.dialogue.ready)
+      throw new AppError("LEARNING_BLOCKED", 409);
     if (v.revision !== ctx.row.revision)
       throw new AppError("REVISION_CONFLICT", 409);
     if ((ctx.budget.clarifications[ctx.qid] ?? 0) >= 2)
@@ -63,7 +64,11 @@ export async function enqueue(
     ).rows[0];
     if (load.total >= QUEUE_LIMIT || load.own || load.recent >= 8)
       throw new AppError("RATE_LIMITED", 429);
-    const config = (await c.query("SELECT payload FROM dialogue_configs WHERE run_id=$1", [ctx.runId])).rows[0]?.payload;
+    const config = (
+      await c.query("SELECT payload FROM dialogue_configs WHERE run_id=$1", [
+        ctx.runId,
+      ])
+    ).rows[0]?.payload;
     const r = (
       await c.query(
         "INSERT INTO dialogue_turns(session_id,command_id,command_hash,revision,question_id,message,status,audit) VALUES($1,$2,$3,$4,$5,$6,'QUEUED',$7) RETURNING *",
@@ -75,12 +80,15 @@ export async function enqueue(
           ctx.qid,
           v.message,
           JSON.stringify({
+            fixture: ctx.fixture,
             promptVersion: PROMPT_VERSION,
             model: config?.model ?? null,
             digest: config?.digest ?? null,
             indexId: config?.indexId ?? null,
             scriptVersion: config?.version ?? null,
-            sources: [], support: [], attempts: null,
+            sources: [],
+            support: [],
+            attempts: null,
             actorId: ctx.actor.id,
             expiresAt: ctx.actor.expiresAt,
             authSessionId: ctx.actor.sessionId,

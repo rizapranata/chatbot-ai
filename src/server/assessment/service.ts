@@ -1,3 +1,4 @@
+import { developmentInstrumentAllowed } from "./admin";
 import { treatmentSnapshot, type TreatmentSnapshot } from "./posttest-policy";
 import { randomInt } from "node:crypto";
 import type { PoolClient } from "pg";
@@ -13,7 +14,7 @@ import {
   type TierResponse,
   type AssessmentEntry,
 } from "../../features/assessment/contracts";
-import { isOwnerDraft, type Instrument } from "./instrument";
+import { type Instrument } from "./instrument";
 import {
   learningPlan,
   score,
@@ -120,7 +121,12 @@ export async function finish(
   return { ...row, ...changed.rows[0], payload: row.payload } as Row;
 }
 
-export async function expire(c: PoolClient, row: Row, time: Date, table: "assessment_attempts" | "followup_attempts" = "assessment_attempts") {
+export async function expire(
+  c: PoolClient,
+  row: Row,
+  time: Date,
+  table: "assessment_attempts" | "followup_attempts" = "assessment_attempts",
+) {
   return row.status === "OPEN" && time >= row.deadline
     ? finish(c, row, "TIMED_OUT", time, table)
     : row;
@@ -129,7 +135,9 @@ export async function expire(c: PoolClient, row: Row, time: Date, table: "assess
 export function view(row: Row, time: Date): AttemptView {
   const open = row.status === "OPEN";
   return {
-    ...(row.phase === "POST" && row.treatment_snapshot ? { treatmentComplete: row.treatment_snapshot.treatment_complete } : {}),
+    ...(row.phase === "POST" && row.treatment_snapshot
+      ? { treatmentComplete: row.treatment_snapshot.treatment_complete }
+      : {}),
     id: row.id,
     phase: row.phase,
     status: row.status,
@@ -190,45 +198,52 @@ export async function accessAttempt(
     let row = await owned(c, id, actor);
     const time = await now(c);
     row = await expire(c, row, time);
-    return applyAttemptCommand(c,row,time,command);
+    return applyAttemptCommand(c, row, time, command);
   });
 }
 
-export async function applyAttemptCommand(c: PoolClient, row: Row, time: Date, command?: Command, table: "assessment_attempts" | "followup_attempts" = "assessment_attempts") {
-    if (!command || row.status !== "OPEN") return view(row, time);
-    if (command.revision !== row.revision)
+export async function applyAttemptCommand(
+  c: PoolClient,
+  row: Row,
+  time: Date,
+  command?: Command,
+  table: "assessment_attempts" | "followup_attempts" = "assessment_attempts",
+) {
+  if (!command || row.status !== "OPEN") return view(row, time);
+  if (command.revision !== row.revision)
+    throw new AppError("REVISION_CONFLICT", 409);
+  if (command.action === "submit") {
+    if (!row.item_order.every((id) => complete(row.responses[id])))
+      throw new AppError("INCOMPLETE_RESPONSE", 422);
+    return view(await finish(c, row, "SUBMITTED", time, table), time);
+  }
+  if (command.action === "navigate") {
+    if (
+      command.index !== row.current_index &&
+      !complete(row.responses[row.item_order[row.current_index]])
+    )
+      throw new AppError("INCOMPLETE_RESPONSE", 422);
+    if (command.index >= row.item_order.length)
+      throw new AppError("INVALID_INPUT", 400);
+    row.current_index = command.index;
+  } else {
+    if (command.itemId !== row.item_order[row.current_index])
       throw new AppError("REVISION_CONFLICT", 409);
-    if (command.action === "submit") {
-      if (!row.item_order.every((id) => complete(row.responses[id])))
-        throw new AppError("INCOMPLETE_RESPONSE", 422);
-      return view(await finish(c, row, "SUBMITTED", time, table), time);
-    }
-    if (command.action === "navigate") {
-      if (
-        command.index !== row.current_index &&
-        !complete(row.responses[row.item_order[row.current_index]])
-      )
-        throw new AppError("INCOMPLETE_RESPONSE", 422);
-      if (command.index >= row.item_order.length) throw new AppError("INVALID_INPUT", 400);
-      row.current_index = command.index;
-    } else {
-      if (command.itemId !== row.item_order[row.current_index])
-        throw new AppError("REVISION_CONFLICT", 409);
-      const item = row.payload.items.find((i) => i.id === command.itemId)!;
-      if (
-        (command.response.answer !== null &&
-          !item.answers.some((o) => o.id === command.response.answer)) ||
-        (command.response.reason !== null &&
-          !item.reasons.some((o) => o.id === command.response.reason))
-      )
-        throw new AppError("INVALID_INPUT", 400);
-      row.responses = { ...row.responses, [command.itemId]: command.response };
-    }
-    const updated = await c.query(
-      `UPDATE ${table} SET responses=$2::jsonb,current_index=$3,revision=revision+1 WHERE id=$1 RETURNING *`,
-      [row.id, JSON.stringify(row.responses), row.current_index],
-    );
-    return view({ ...row, ...updated.rows[0], payload: row.payload }, time);
+    const item = row.payload.items.find((i) => i.id === command.itemId)!;
+    if (
+      (command.response.answer !== null &&
+        !item.answers.some((o) => o.id === command.response.answer)) ||
+      (command.response.reason !== null &&
+        !item.reasons.some((o) => o.id === command.response.reason))
+    )
+      throw new AppError("INVALID_INPUT", 400);
+    row.responses = { ...row.responses, [command.itemId]: command.response };
+  }
+  const updated = await c.query(
+    `UPDATE ${table} SET responses=$2::jsonb,current_index=$3,revision=revision+1 WHERE id=$1 RETURNING *`,
+    [row.id, JSON.stringify(row.responses), row.current_index],
+  );
+  return view({ ...row, ...updated.rows[0], payload: row.payload }, time);
 }
 
 export async function startAttempt(
@@ -243,12 +258,16 @@ export async function startAttempt(
     await mode(c, env);
     const membership = (
       await c.query(
-        `SELECT e.*,r.is_fixture AS run_fixture FROM enrollments e JOIN research_runs r ON r.id=e.research_run_id WHERE e.id=$1 AND e.account_id=$2 FOR UPDATE OF e`,
+        `SELECT e.*,r.is_fixture AS run_fixture,ac.is_fixture AS account_fixture,cl.is_fixture AS class_fixture FROM enrollments e JOIN accounts ac ON ac.id=e.account_id AND ac.enabled AND ac.role='STUDENT' JOIN classes cl ON cl.id=e.class_id JOIN research_runs r ON r.id=e.research_run_id WHERE e.id=$1 AND e.account_id=$2 FOR UPDATE OF e`,
         [enrollmentId, actor.id],
       )
     ).rows[0];
     if (!membership) throw new AppError("NOT_FOUND", 404);
-    if (!membership.is_fixture || !membership.run_fixture)
+    if (
+      membership.is_fixture !== membership.run_fixture ||
+      membership.account_fixture !== membership.run_fixture ||
+      membership.class_fixture !== membership.run_fixture
+    )
       throw new AppError("ASSESSMENT_BLOCKED", 409);
     const existing = (
       await c.query(
@@ -270,16 +289,26 @@ export async function startAttempt(
     const time = await now(c);
     if (
       !config ||
-      (!config.payload.fixture &&
-        !(config.allow_owner_draft && isOwnerDraft(config.payload, phase))) ||
+      !developmentInstrumentAllowed(
+        membership.run_fixture,
+        config.payload,
+        config.allow_owner_draft,
+        phase,
+      ) ||
       (config.payload.form && config.payload.form.phase !== phase) ||
       time < config.opens_at ||
       time >= config.closes_at
     )
       throw new AppError("ASSESSMENT_BLOCKED", 409);
     if (phase === "POST") {
-      const release = (await c.query("SELECT * FROM posttest_releases WHERE class_id=$1 AND config_id=$2", [membership.class_id,config.id])).rows[0];
-      if (!release || time < release.opens_at || time >= release.closes_at) throw new AppError("ASSESSMENT_BLOCKED",409);
+      const release = (
+        await c.query(
+          "SELECT * FROM posttest_releases WHERE class_id=$1 AND config_id=$2",
+          [membership.class_id, config.id],
+        )
+      ).rows[0];
+      if (!release || time < release.opens_at || time >= release.closes_at)
+        throw new AppError("ASSESSMENT_BLOCKED", 409);
       config.opens_at = release.opens_at;
       config.closes_at = release.closes_at;
     }
@@ -339,8 +368,23 @@ export async function startAttempt(
         config.closes_at.getTime(),
       ),
     );
-    const learning = phase === "POST" ? (await c.query("SELECT plan,state FROM learning_sessions WHERE enrollment_id=$1",[enrollmentId])).rows[0] : null;
-    const snapshot = phase === "POST" ? treatmentSnapshot(learning?.plan ?? null,learning?.state ?? null,time.toISOString()) : null;
+    const learning =
+      phase === "POST"
+        ? (
+            await c.query(
+              "SELECT plan,state FROM learning_sessions WHERE enrollment_id=$1",
+              [enrollmentId],
+            )
+          ).rows[0]
+        : null;
+    const snapshot =
+      phase === "POST"
+        ? treatmentSnapshot(
+            learning?.plan ?? null,
+            learning?.state ?? null,
+            time.toISOString(),
+          )
+        : null;
     const inserted = await c.query(
       `INSERT INTO assessment_attempts(enrollment_id,phase,instrument_id,item_order,started_at,deadline,treatment_snapshot) VALUES($1,$2,$3,$4::jsonb,$5,$6,$7::jsonb) RETURNING *`,
       [
@@ -373,9 +417,9 @@ export async function listAssessments(
     await mode(c, env);
     const rows = await c.query(
       `SELECT e.id AS enrollment_id,c.code AS class_code,r.code AS run_code,p.phase,a.id AS attempt_id,a.status,
-   (e.is_fixture AND r.is_fixture AND (i.fixture OR (cfg.allow_owner_draft AND i.status='DRAFT' AND i.payload->'form'->>'phase'=p.phase)) AND clock_timestamp()>=cfg.opens_at AND clock_timestamp()<cfg.closes_at AND
+   (e.is_fixture=r.is_fixture AND c.is_fixture=r.is_fixture AND ac.is_fixture=r.is_fixture AND ac.enabled AND ((i.fixture AND r.is_fixture) OR (NOT i.fixture AND NOT r.is_fixture AND i.status='VALIDATED') OR (NOT i.fixture AND cfg.allow_owner_draft AND i.status='DRAFT' AND i.payload->'form'->>'phase'=p.phase)) AND clock_timestamp()>=cfg.opens_at AND clock_timestamp()<cfg.closes_at AND
      (p.phase='PRE' OR (EXISTS(SELECT 1 FROM posttest_releases rel WHERE rel.class_id=e.class_id AND rel.config_id=cfg.id AND clock_timestamp()>=rel.opens_at AND clock_timestamp()<rel.closes_at) AND EXISTS(SELECT 1 FROM assessment_attempts pre WHERE pre.enrollment_id=e.id AND pre.phase='PRE' AND pre.status<>'OPEN')))) AS ready
-   FROM enrollments e JOIN classes c ON c.id=e.class_id JOIN research_runs r ON r.id=e.research_run_id
+   FROM enrollments e JOIN accounts ac ON ac.id=e.account_id JOIN classes c ON c.id=e.class_id JOIN research_runs r ON r.id=e.research_run_id
    CROSS JOIN (VALUES ('PRE'),('POST')) AS p(phase)
    LEFT JOIN assessment_configs cfg ON cfg.run_id=r.id AND cfg.phase=p.phase
    LEFT JOIN instrument_versions i ON i.id=cfg.instrument_id

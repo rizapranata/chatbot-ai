@@ -1,0 +1,124 @@
+# Alur non-fixture DEVELOPMENT — 10B
+
+Dukungan ini mempertahankan `APP_MODE=DEVELOPMENT` dan run `DRAFT`. Non-fixture
+menandai asal data, bukan izin penelitian atau bukti validasi ahli. Tidak ada
+konversi akun, kelas, materi, enrollment, run, hasil atau sesi existing.
+
+**Batas utama:** evaluator semantik belum disetujui. Siswa dapat menjalankan tes,
+memulai sesi sesuai hasil pretest, menyimpan/mengirim bukti dan memakai dialog
+ketika prasyaratnya tersedia. Pengiriman bukti non-fixture dicatat
+`UNASSESSABLE`; tahap, penguasaan, prediksi dan kuota bantuan tidak diubah.
+Sesi tetap pada orientasi atau refleksi awal. Seluruh delapan tahap non-fixture
+belum dapat dituntaskan. Alat/media non-fixture tidak menerima tindakan; rentang
+simulasi fixture tidak dipakai pada peserta non-fixture. Ini bukan penyelesaian
+K01–K07/M04 maupun evaluator fallback.
+
+## Persiapan pengelola
+
+Gunakan aplikasi dengan migrasi sampai `0010`. Migrasi mengganti constraint
+fixture-only pada konfigurasi pembelajaran dengan kecocokan flag dan payload;
+tidak mengubah record existing. Seluruh perintah provisioning tetap khusus
+operator lokal melalui stdin; tidak ada endpoint pendaftaran atau role baru.
+
+1. Sediakan akun guru baru melalui `pnpm auth:provision < akun-baru.json` dengan
+   field existing `username`, `password`, `role: "TEACHER"`, ditambah
+   `fixture: false`. Password tidak ditulis ke argumen perintah atau log.
+   Field fixture yang tidak diberikan tetap berarti `true` untuk kompatibilitas
+   skrip fixture lama. Akun terprovision tidak ditimpa atau di-reset.
+2. Buat run/kelas melalui
+   `pnpm development:configure class < kelas-baru.json`.
+   Input: `runCode`, `classCode`, `teacherAccountId`, `fixture: false`.
+   Guru harus aktif dan non-fixture. Hasil memuat `runId`, `classId`, status DRAFT.
+   Replay pasangan kode yang sama mengembalikan ID yang sama; kelas berbeda
+   pemilik/flag ditolak. Tidak ada opsi aktivasi run.
+3. Provision akun siswa baru dengan `fixture: false`, `role: "STUDENT"`,
+   `classId` hasil langkah sebelumnya dan `group` eksplisit
+   (`EXPERIMENTAL` atau `CONTROL`). Akun, enrollment, kelas dan run harus
+   kompatibel. Remediasi kontrol tetap ditolak. Akun RESEARCHER non-fixture
+   dapat diprovision melalui CLI yang sama, tanpa assignment kelas.
+4. Impor instrumen melalui [ASSESSMENT.md](ASSESSMENT.md). Instrumen non-fixture
+   DRAFT harus berupa form PRE/POST yang sesuai dan memakai opt-in konfigurasi
+   `allowOwnerDraft: true`. VALIDATED hanya boleh memakai bukti validasi sah.
+   Instrumen sintetis ditolak pada run non-fixture. Durasi, waktu mulai dan akhir
+   **wajib diberikan pengelola**; tidak disediakan nilai default penelitian.
+5. Konfigurasikan PRE sebelum paket pembelajaran. Jalankan
+   `pnpm development:configure learning < pembelajaran.json`.
+   Input tingkat atas: `runId`, `opensAt`, `closesAt`, `package`.
+   Jendela pembelajaran harus satu tanggal Asia/Jakarta dan akhir sesudah awal.
+   Konfigurasi immutable; retry identik aman, isi berbeda ditolak. Gunakan run
+   baru untuk konfigurasi baru, bukan mengedit sesi atau hasil existing.
+
+Field `package`:
+
+| Field | Isi yang harus disediakan |
+| --- | --- |
+| `fixture` | `false` |
+| `version` | Versi eksplisit selain `stage5-synthetic-v1` |
+| `evaluator` | `UNAVAILABLE`; tidak ada opsi yang mengesahkan evaluator |
+| `reviewReference` | Rujukan peninjauan/asal paket DEVELOPMENT yang nyata; bukan pengganti bukti ahli |
+| `targets` | ID target, subkonsep, `itemIds`, prioritas prasyarat, tingkat kognitif, nomor sumber; seluruh butir PRE harus terpetakan tepat satu kali ke konsep yang sama |
+| `applicationCount` | Jumlah eksplisit 1–5, cukup untuk target tiap subkonsep; bukan jumlah yang ditentukan aplikasi |
+| `range` | `min`, `max`, `unitX`, `unitY` eksplisit dari paket pengelola; tidak mengaktifkan alat non-fixture |
+| `prompts` | Peta `questionId` → pertanyaan yang disediakan pengelola; bukan pertanyaan buatan AI |
+| `media` | Opsional, format existing; keberadaan konfigurasi tidak membuktikan pemutaran atau membuka tahap |
+
+Enam prompt awal wajib tersedia, yaitu kombinasi `HYDROSTATIC`, `PASCAL`,
+`ARCHIMEDES` dengan `shared:ORIENTATION:0` dan `shared:REFLECTION:0`.
+Contoh **nama field**, bukan isi materi: `HYDROSTATIC:shared:ORIENTATION:0`.
+Pertanyaan/pemetaan/prioritas yang belum tersedia harus disiapkan pihak yang
+berwenang; jangan menyalin fixture atau menjadikan `reviewReference` pengesahan ahli.
+
+## Materi dan dialog
+
+Unggah/review/publikasi/indeks/pengaitan melalui Kelola Materi Peneliti menurut
+[MATERIALS.md](MATERIALS.md). Pilih run non-fixture baru yang kompatibel. Pengaitan
+versi immutable. Materi terikat saja belum membuat dialog siap.
+
+Siapkan konfigurasi `pnpm dialogue:configure < dialog.json` menurut
+[DIALOGUE.md](DIALOGUE.md): `fixture: false`, `runId` dan `indexId` terikat,
+model/digest lokal, versi naskah, `rubricVersion` sama dengan `package.version`,
+reviewer/bukti yang sah, unit pertanyaan dan kutipan sumber yang sesuai.
+Jangan mengarang naskah atau bukti validasi untuk membuka tombol. Konfigurator
+menolak rubricVersion yang tidak cocok dengan paket pembelajaran non-fixture.
+
+UI dan server memeriksa indeks serta konfigurasi dialog. Tanpa prasyarat, tombol
+chat dinonaktifkan dengan alasan. Orientasi/prediksi hanya mendapat pesan proses,
+tanpa koreksi konsep. Pada refleksi, respons dipilih dari naskah yang disetujui dan
+sumber terikat; output invalid atau sumber tidak cukup tidak diterima. Dialog
+memakai maksimum dua klarifikasi dan **tidak menilai atau meloloskan tahap**.
+Label fixture dalam DTO/audit mengikuti sesi, tidak selalu `true`.
+
+## Alur siswa dan posttest
+
+Login → `/siswa/tes` → pretest final → `/siswa/belajar` → pilih kelas yang siap.
+Kartu kelas menampilkan prasyarat yang belum terpenuhi. Di sesi tersedia status
+ack/revisi, proses, error, alasan tindakan dinonaktifkan, serta batas evaluator.
+Isian lokal belum tersimpan tidak disebut aman di server. Muat ulang setelah
+konflik membuang isian lokal sesuai label tombol. Retry server memakai commandId
++ hash dan revision; hasil tes dan peristiwa tetap immutable.
+
+Pengiriman bukti non-fixture menyimpan bukti dan hasil UNASSESSABLE, bukan
+penilaian kata `keliru`/`sesuai` oleh evaluator fixture. Tidak ada lompatan tahap,
+restart, perubahan jalur atau override guru. Materi/rubrik belum lengkap tetap
+terlihat sebagai hambatan.
+
+POST dikonfigurasi dengan durasi/jadwal eksplisit dan dibuka guru kelasnya atau
+peneliti melalui UI existing. PRE harus final, tetapi remediasi selesai bukan
+syarat. Snapshot perlakuan tidak lengkap tetap tercatat. Jendela POST konfigurasi
+existing menutup penulisan kegiatan; tidak diperpanjang otomatis. Pembahasan dan
+followup tetap mengikuti prasyarat konten existing, tidak dihasilkan dari AI;
+paket followup non-fixture belum diperluas pada 10B.
+
+## Verifikasi ulang
+
+`pnpm test:development` memerlukan `DATABASE_URL` ke PostgreSQL/pgvector **kosong**
+bernama `flubot_test_*`, `APP_MODE=DEVELOPMENT`. Suite menolak database terisi,
+menjalankan migrasi, membuat akun/instrumen/PDF sintetis untuk menguji jalur
+non-fixture, memakai storage sementara lalu membersihkannya. Bukti review dalam
+harness adalah marker tes, bukan validasi ahli penelitian. Model/embedding pada
+tes disuntikkan secara sintetis, bukan pengukuran kualitas Ollama aktual.
+
+Hasil pemeriksaan yang benar-benar dijalankan dan batas browser/deployment ada di
+[IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). Jangan menjalankan suite
+mutasi pada database aplikasi. Tidak ada migrasi, provisioning atau konfigurasi
+terhadap database pengguna yang dijalankan sebagai bagian implementasi 10B.

@@ -57,7 +57,7 @@ export const evidenceSchema = z
       .optional(),
   })
   .strict();
-  
+
 export type Evidence = z.infer<typeof evidenceSchema>;
 const evidenceCommand = z
   .object({
@@ -87,7 +87,11 @@ export type LearningView = {
   investigation: InvestigationView | null;
   id: string;
   revision: number;
-  fixture: true;
+  fixture: boolean;
+  dialogueReady?: boolean;
+  dialogueReason?: string;
+  evaluatorAvailable?: boolean;
+  evaluationReason?: string;
   writable: boolean;
   status: "IN_PROGRESS" | "COMPLETED" | "BLOCKED";
   concept: string;
@@ -102,4 +106,12 @@ export type LearningView = {
   hints: number;
   explanationShown: boolean;
   history: { at: string; stage: Stage; feedback: string; evidence: Evidence }[];
+};
+
+export type LearningEntry = {
+  enrollmentId: string;
+  classCode: string;
+  fixture: boolean;
+  ready: boolean;
+  reason: string;
 };

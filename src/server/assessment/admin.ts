@@ -56,15 +56,20 @@ export async function configureAssessment(
   requireDevelopmentDatabase(env);
   await verifyDatabase(db, env);
   const c = configSchema.parse(input);
-  // Explicit opt-in only on a synthetic DEVELOPMENT run, never on research participants.
+  // Explicit DEVELOPMENT configuration; no research activation or relabeling.
   const allowed = await db.pool.query(
-    "SELECT i.payload FROM research_runs r,instrument_versions i WHERE r.id=$1 AND i.id=$2 AND r.is_fixture",
+    "SELECT i.payload,r.is_fixture FROM research_runs r,instrument_versions i WHERE r.id=$1 AND i.id=$2 AND r.status='DRAFT'",
     [c.runId, c.instrumentId],
   );
   const pack = allowed.rows[0]?.payload;
   if (
     !pack ||
-    (!pack.fixture && !(c.allowOwnerDraft && isOwnerDraft(pack, c.phase))) ||
+    !developmentInstrumentAllowed(
+      allowed.rows[0].is_fixture,
+      pack,
+      c.allowOwnerDraft,
+      c.phase,
+    ) ||
     (pack.form && pack.form.phase !== c.phase)
   )
     throw new Error("Development instrument configuration blocked.");
@@ -79,5 +84,19 @@ export async function configureAssessment(
       c.closesAt,
       c.allowOwnerDraft,
     ],
+  );
+}
+
+// Legacy owner drafts remain opt-in on fixture runs; synthetic instruments never enter non-fixture runs.
+export function developmentInstrumentAllowed(
+  runFixture: boolean,
+  pack: import("./instrument").Instrument,
+  allowOwnerDraft: boolean,
+  phase: "PRE" | "POST",
+) {
+  if (pack.fixture) return runFixture;
+  return (
+    (!runFixture && pack.status === "VALIDATED") ||
+    (allowOwnerDraft && isOwnerDraft(pack, phase))
   );
 }

@@ -108,7 +108,7 @@ export async function processOne(
     const ctx = await transaction(db, (c) =>
       learningDialogueContext(c, env, identity, job.session_id),
     );
-    if (!ctx.writable || ctx.row.revision !== job.revision)
+    if (!ctx.writable || !ctx.dialogue.ready || ctx.row.revision !== job.revision)
       throw new Error("Stale");
     const configRow = (
       await db.pool.query("SELECT * FROM dialogue_configs WHERE run_id=$1", [
@@ -144,7 +144,7 @@ export async function processOne(
       if (
         !pinned ||
         pinned.id !== cfg.indexId ||
-        pinned.fixture !== cfg.fixture
+        pinned.fixture !== cfg.fixture || cfg.fixture !== ctx.fixture
       )
         throw new Error("Binding changed");
       let candidates: ReturnType<typeof eligibleUnits> = [];
@@ -284,6 +284,7 @@ export async function processOne(
       abort.signal.aborted ||
       Date.now() >= Date.parse(job.audit.expiresAt) ||
       !ctx?.writable ||
+      !ctx?.dialogue.ready ||
       ctx.row.revision !== job.revision ||
       ctx.qid !== job.question_id ||
       Date.now() > new Date(turn.lease_until).getTime();
@@ -343,7 +344,7 @@ export async function processOne(
           processingMs: Date.now() - started,
           queueMs: started - new Date(job.created_at).getTime(),
           failure,
-          fixture: true,
+          fixture: job.audit.fixture ?? true,
         }),
       ],
     );

@@ -12,7 +12,7 @@ export const releaseSchema = z
   })
   .strict()
   .refine((v) => Date.parse(v.closesAt) > Date.parse(v.opensAt));
-  
+
 export async function schedules(
   db: Database,
   env: Environment,
@@ -31,19 +31,26 @@ export async function schedules(
     FROM classes cl JOIN research_runs r ON r.id=cl.research_run_id
     LEFT JOIN assessment_configs cfg ON cfg.run_id=r.id AND cfg.phase='POST'
     LEFT JOIN posttest_releases rel ON rel.class_id=cl.id
-    WHERE ($1='RESEARCHER' OR cl.teacher_account_id=$2) AND cl.is_fixture AND r.is_fixture ORDER BY cl.code FOR UPDATE OF cl`,
+    WHERE ($1='RESEARCHER' OR cl.teacher_account_id=$2) AND cl.is_fixture=r.is_fixture ORDER BY cl.code FOR UPDATE OF cl`,
       [actor.role, actor.id],
     );
     if (parsed?.success) {
       const v = parsed.data,
         row = rows.rows.find((r) => r.id === v.classId);
       if (!row) throw new AppError("NOT_FOUND", 404);
-      if (row.released_opens) {
+      // Re-read after the class lock: the joined statement may have waited on
+      // another release transaction and retained its older MVCC snapshot.
+      const release = (
+        await c.query(
+          "SELECT opens_at,closes_at FROM posttest_releases WHERE class_id=$1",
+          [v.classId],
+        )
+      ).rows[0];
+      if (release) {
         if (
-          row.released_opens.toISOString() ===
+          release.opens_at.toISOString() ===
             new Date(v.opensAt).toISOString() &&
-          row.released_closes.toISOString() ===
-            new Date(v.closesAt).toISOString()
+          release.closes_at.toISOString() === new Date(v.closesAt).toISOString()
         )
           return { released: true };
         throw new AppError("REVISION_CONFLICT", 409);

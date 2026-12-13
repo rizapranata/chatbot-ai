@@ -4,7 +4,12 @@ import type { LearningView } from "../learning/contracts";
 import type { ChatTurn } from "./contracts";
 const pending = (t: ChatTurn) => ["QUEUED", "RUNNING"].includes(t.status);
 class ChatError extends Error {
-  constructor(message: string, readonly status: number) { super(message); }
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
 }
 async function call<T>(
   method: string,
@@ -20,7 +25,8 @@ async function call<T>(
   });
   if (r.status === 401) window.location.replace("/login?reason=expired");
   const v = await r.json();
-  if (!r.ok) throw new ChatError(v.error?.message ?? "Koneksi gagal.", r.status);
+  if (!r.ok)
+    throw new ChatError(v.error?.message ?? "Koneksi gagal.", r.status);
   return v.data;
 }
 
@@ -70,9 +76,13 @@ export function DialogueChat({
           (t) => !pending(t) && !seen.current.has(t.id),
         );
         rows.filter((t) => !pending(t)).forEach((t) => seen.current.add(t.id));
-        if (terminal.length && (initialized.current || terminal.some(t => t.commandId === command.current?.commandId))) {
+        if (
+          terminal.length &&
+          (initialized.current ||
+            terminal.some((t) => t.commandId === command.current?.commandId))
+        ) {
           command.current = null;
-      setRetryLocked(false);
+          setRetryLocked(false);
           await onComplete();
         }
         initialized.current = true;
@@ -110,7 +120,7 @@ export function DialogueChat({
     } catch (e) {
       if (e instanceof ChatError && e.status < 500) {
         command.current = null;
-      setRetryLocked(false);
+        setRetryLocked(false);
         if (e.status === 409) await onComplete();
       }
       setError(
@@ -142,14 +152,25 @@ export function DialogueChat({
       );
     }
   }
-  
+
+  const blockedReason = busy
+    ? "Pesan sedang diproses; tunggu hasil atau batalkan."
+    : !session.writable
+      ? "Dialog dinonaktifkan karena kegiatan tidak dapat ditulis pada jadwal/status ini."
+      : session.dialogueReady === false
+        ? (session.dialogueReason ?? "Prasyarat dialog belum tersedia.")
+        : session.clarifications >= 2
+          ? "Kuota dua klarifikasi untuk pertanyaan ini sudah digunakan."
+          : disabled
+            ? "Selesaikan penyimpanan isian atau muat status server sebelum mengirim pesan."
+            : "";
   return (
     <section className="dash-panel" aria-label="Dialog Sokratik">
       <h2>Dialog bersama FluBot</h2>
       <p>
-        FIXTURE DEVELOPMENT — dialog tidak menilai jawaban atau memindahkan
-        tahap. Maksimal dua klarifikasi per pertanyaan, berbagi kuota dengan
-        kegiatan.
+        {session.fixture ? "FIXTURE DEVELOPMENT" : "NON-FIXTURE DEVELOPMENT"} —
+        dialog tidak menilai jawaban atau memindahkan tahap. Maksimal dua
+        klarifikasi per pertanyaan, berbagi kuota dengan kegiatan.
       </p>
       <div role="log" aria-live="polite">
         {!turns.length && (
@@ -192,14 +213,20 @@ export function DialogueChat({
           rows={3}
           maxLength={1500}
           value={text}
-          disabled={busy || disabled || !session.writable || retryLocked}
+          disabled={Boolean(blockedReason) || retryLocked}
           onChange={(e) => setText(e.target.value)}
         />
       </label>
+      <p role="status">
+        {blockedReason ||
+          (!text.trim()
+            ? "Tuliskan pesan sebelum mengirim."
+            : "Pesan siap dikirim; jawaban tidak meloloskan tahap.")}
+      </p>
       <div className="test-actions">
         <button
           className="dash-button primary"
-          disabled={busy || disabled || !session.writable || !text.trim()}
+          disabled={Boolean(blockedReason) || !text.trim()}
           onClick={() => void send()}
         >
           Kirim pesan

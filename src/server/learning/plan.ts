@@ -12,12 +12,17 @@ const target = z
     sourceNumber: z.number().int().min(1).max(15),
   })
   .strict();
-  
+
 export const packageSchema = z
   .object({
     media: mediaConfigSchema.optional(),
-    version: z.literal("stage5-synthetic-v1"),
-    fixture: z.literal(true),
+    version: z.string().min(1).max(100),
+    fixture: z.boolean(),
+    evaluator: z.literal("UNAVAILABLE").optional(),
+    reviewReference: z.string().trim().min(1).max(1000).optional(),
+    prompts: z
+      .record(z.string().min(1).max(200), z.string().trim().min(1).max(4000))
+      .optional(),
     targets: z.array(target).min(3).max(15),
     applicationCount: z.number().int().min(1).max(5),
     range: z
@@ -32,6 +37,20 @@ export const packageSchema = z
   .strict()
   .superRefine((p, ctx) => {
     if (
+      p.fixture
+        ? p.version !== "stage5-synthetic-v1"
+        : p.version === "stage5-synthetic-v1" ||
+          p.evaluator !== "UNAVAILABLE" ||
+          !p.reviewReference ||
+          !p.prompts ||
+          !Object.keys(p.prompts).length
+    )
+      ctx.addIssue({
+        code: "custom",
+        message:
+          "Explicit non-fixture prompts, review reference and unavailable evaluator required",
+      });
+    if (
       concepts.some(
         (c) =>
           p.targets.filter((t) => t.concept === c).length > p.applicationCount,
@@ -39,7 +58,7 @@ export const packageSchema = z
     )
       ctx.addIssue({
         code: "custom",
-        message: "Application fixture must cover every target",
+        message: "Application package must cover every target",
       });
     if (
       p.range.min >= p.range.max ||
@@ -49,7 +68,7 @@ export const packageSchema = z
     )
       ctx.addIssue({
         code: "custom",
-        message: "Invalid fixture mapping/range",
+        message: "Invalid package mapping/range",
       });
   });
 

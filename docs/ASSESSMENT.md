@@ -1,5 +1,9 @@
 # Instrumen dan tes — Tahap 4
 
+Pembaruan 10B (13 Desember 2026): jalur non-fixture DEVELOPMENT tersedia dengan
+prasyarat dan batas evaluator eksplisit. Lihat [panduan 10B](DEVELOPMENT_NON_FIXTURE.md).
+Instruksi fixture di bawah tetap khusus data sintetis; RESEARCH tidak diaktifkan.
+
 Modul tersedia untuk DEVELOPMENT dengan fixture sintetis atau instrumen draf pemilik melalui opt-in eksplisit pada run/enrollment fixture. Tidak ada instrumen tesis
 atau durasi penelitian yang diasumsikan. Semua run tetap DRAFT; RESEARCH ditolak.
 PDF materi tervalidasi tetap disimpan sebagai PDF sumber. PRD Markdown adalah

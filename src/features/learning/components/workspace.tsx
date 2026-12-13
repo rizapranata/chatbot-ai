@@ -1,10 +1,15 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {DialogueChat} from "../../dialogue/chat";
+import { DialogueChat } from "../../dialogue/chat";
 import { InvestigationWorkspace } from "../../investigation/components/workspace";
 import type { MediaAction } from "../../investigation/contracts";
-import { stageLabels, type Evidence, type LearningView } from "../contracts";
+import {
+  stageLabels,
+  type Evidence,
+  type LearningView,
+  type LearningEntry,
+} from "../contracts";
 const labels: Record<string, string> = {
   opinion: "Pendapat",
   reason: "Alasan",
@@ -46,11 +51,9 @@ async function api<T>(
 }
 
 export function LearningWorkspace() {
-  const [entries, setEntries] = useState<
-      { enrollmentId: string; classCode: string }[] | null
-    >(null),
+  const [entries, setEntries] = useState<LearningEntry[] | null>(null),
     [session, setSession] = useState<LearningView | null>(null);
-  const [chatBusy,setChatBusy]=useState(false);
+  const [chatBusy, setChatBusy] = useState(false);
   const [inputs, setInputs] = useState<Record<string, string>>({}),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -104,7 +107,7 @@ export function LearningWorkspace() {
       setBusy(false);
     }
   }
-  
+
   async function sendMedia(media: MediaAction) {
     if (!session || busy || chatBusy) return;
     setBusy(true);
@@ -199,11 +202,12 @@ export function LearningWorkspace() {
           : "Kegiatan belajar"}
       </h1>
       <p className="dash-badge">
-        DEVELOPMENT · EVALUATOR DAN MATERI FIXTURE SINTETIS · BUKAN PENELITIAN
+        DEVELOPMENT ·{" "}
+        {session?.fixture ? "FIXTURE SINTETIS" : "BUKAN PENELITIAN"}
       </p>
       <p>
-        Belum ada evaluator jawaban bebas atau paket pembelajaran tervalidasi.
-        Mode ini hanya menguji alur perangkat lunak.
+        {session?.evaluationReason ??
+          "Paket, jadwal dan hasil pretest diperiksa server. Dukungan non-fixture tidak mengaktifkan penelitian."}
       </p>
       {error && (
         <section role="alert" className="dash-panel">
@@ -224,16 +228,19 @@ export function LearningWorkspace() {
           {entries?.map((e) => (
             <section className="dash-panel" key={e.enrollmentId}>
               <h2>{e.classCode}</h2>
-              <p>
-                Memerlukan pretest fixture final dan jadwal fixture eksplisit.
-                Draf asli menunggu paket target/rubrik tervalidasi.
+              <p id={`learning-${e.enrollmentId}`}>
+                {e.fixture
+                  ? "Fixture sintetis."
+                  : "Data non-fixture DEVELOPMENT."}{" "}
+                {e.reason}
               </p>
               <button
-                disabled={busy}
+                disabled={busy || !e.ready}
+                aria-describedby={`learning-${e.enrollmentId}`}
                 className="dash-button"
                 onClick={() => void start(e.enrollmentId)}
               >
-                Mulai / lanjutkan uji kegiatan
+                {busy ? "Memproses…" : "Mulai / lanjutkan kegiatan"}
               </button>
             </section>
           ))}
@@ -282,7 +289,8 @@ export function LearningWorkspace() {
               <button
                 className="dash-button"
                 disabled={
-                  busy || chatBusy ||
+                  busy ||
+                  chatBusy ||
                   paused ||
                   !session.writable ||
                   Boolean(session.investigation)
@@ -294,7 +302,8 @@ export function LearningWorkspace() {
               <button
                 className="dash-button primary"
                 disabled={
-                  busy || chatBusy ||
+                  busy ||
+                  chatBusy ||
                   paused ||
                   !session.writable ||
                   (!!session.investigation &&
@@ -302,15 +311,42 @@ export function LearningWorkspace() {
                 }
                 onClick={() => void send("submit")}
               >
-                Kirim bukti
+                {session.evaluatorAvailable === false
+                  ? "Catat bukti (belum dinilai)"
+                  : "Kirim bukti"}
               </button>
             </div>
+            <p role="status">
+              {busy
+                ? "Menyimpan ke server…"
+                : chatBusy
+                  ? "Dialog sedang diproses; tunggu sebelum menyimpan bukti."
+                  : paused
+                    ? "Penyimpanan dijeda setelah kesalahan. Muat status server sebelum mencoba lagi."
+                    : !session.writable
+                      ? "Tindakan dinonaktifkan: jadwal ditutup, kegiatan selesai atau pertanyaan belum tersedia."
+                      : session.evaluationReason}
+              {session.investigation &&
+                session.investigation.batch?.video.status !== "COMPLETED" &&
+                " Pengiriman bukti menunggu pengamatan dan pemutaran video lengkap."}
+              {session.investigation &&
+                " Bukti media disimpan melalui tindakan alat; tombol simpan isian tidak digunakan."}
+            </p>
             <p>
               Restart/perubahan jalur belum diizinkan (K01/K02). Kegiatan dengan
               bantuan tidak otomatis berarti menguasai.
             </p>
           </section>
-          <DialogueChat key={session.id} session={session} disabled={busy || paused || dirty} onBusy={setChatBusy} onComplete={load}/>
+          <p role="status">{session.dialogueReason}</p>
+          <DialogueChat
+            key={session.id}
+            session={session}
+            disabled={
+              busy || paused || dirty || session.dialogueReady === false
+            }
+            onBusy={setChatBusy}
+            onComplete={load}
+          />
           <section className="dash-panel">
             <h2>Riwayat kegiatan tersimpan</h2>
             {!session.history.length ? (

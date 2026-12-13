@@ -1,5 +1,9 @@
 # Tahap 8 — dialog Sokratik lokal
 
+Pembaruan 10B (13 Desember 2026): jalur non-fixture DEVELOPMENT tersedia dengan
+prasyarat dan batas evaluator eksplisit. Lihat [panduan 10B](DEVELOPMENT_NON_FIXTURE.md).
+Instruksi fixture di bawah tetap khusus data sintetis; RESEARCH tidak diaktifkan.
+
 Chat tersedia pada `/siswa/belajar` untuk sesi pembelajaran DEVELOPMENT yang sudah
 memenuhi prasyarat Tahap 5. Ini tidak membuka sesi dengan pretest asli yang masih
 menunggu paket pembelajaran final. UI menampilkan pesan setelah ack antrean dan

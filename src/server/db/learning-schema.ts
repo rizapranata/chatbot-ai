@@ -30,7 +30,7 @@ export const learningConfigs = pgTable(
   },
   (t) => [
     check("learning_window", sql`${t.closesAt}>${t.opensAt}`),
-    check("learning_fixture_only", sql`${t.fixture}=true`),
+    check("learning_fixture_matches_payload", sql`${t.fixture}=(${t.payload}->>'fixture')::boolean`),
   ],
 );
 

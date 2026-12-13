@@ -24,6 +24,16 @@ export async function configureDialogue(
     new Set(v.units.map((u) => u.id)).size !== v.units.length
   )
     throw new Error("Binding or unit mismatch");
+  if (!v.fixture) {
+    const learning = (
+      await db.pool.query(
+        "SELECT payload FROM learning_configs WHERE run_id=$1 AND NOT fixture",
+        [v.runId],
+      )
+    ).rows[0];
+    if (!learning || learning.payload.version !== v.rubricVersion)
+      throw new Error("Compatible learning configuration required");
+  }
   for (const u of v.units) {
     if (
       protectedStage(u.stage) ||

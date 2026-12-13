@@ -2,6 +2,102 @@
 
 Tanggal pembaruan: 13 Desember 2026 (Asia/Jakarta).
 
+## Tahap 10B — dukungan non-fixture DEVELOPMENT; evaluator tetap terblokir
+
+Cakupan dikonfirmasi pengguna 13 Desember 2026: provisioning akun/run/kelas,
+konfigurasi instrumen/pembelajaran, dan alur siswa non-fixture dalam DEVELOPMENT.
+**Infrastruktur dan jalur pencatatan tersedia; pembelajaran delapan tahap dengan
+penilaian non-fixture belum dapat dituntaskan karena evaluator semantik belum
+tersedia/disetujui.** Tidak mengklaim kesiapan penelitian atau menyelesaikan 10C/11.
+
+### Implementasi
+
+- CLI akun menerima `fixture: false` secara eksplisit; default legacy tetap true.
+  CLI `development:configure class` membuat run DRAFT/kelas non-fixture dengan guru
+  aktif non-fixture. Replay kelas identik aman; akun terprovision/pemilik/flag existing
+  tidak ditimpa. Enrollment harus sesuai flag akun, kelas dan run.
+- PRE/POST menerima instrumen non-fixture kompatibel. Draf pemilik tetap memerlukan
+  form sesuai fase dan opt-in `allowOwnerDraft`; VALIDATED memerlukan validasi
+  existing. Tidak ada durasi/jadwal default, aktivasi run atau RESEARCH.
+- CLI `development:configure learning` memerlukan jadwal satu hari Asia/Jakarta,
+  versi, peta seluruh butir PRE sesuai subkonsep, prioritas/rentang/jumlah eksplisit,
+  rujukan review, enam prompt awal dari pengelola dan `evaluator: UNAVAILABLE`.
+  Konfigurasi immutable dengan replay identik. Tidak memakai paket fixture sebagai
+  materi asli. Migrasi 0010 mengganti constraint fixture-only dengan kecocokan
+  payload; tidak memperbarui data existing atau menambah dependency.
+- Siswa memulai sesi sesuai hasil PRE, menyimpan draf dan mengirim bukti non-fixture.
+  Kiriman dicatat UNASSESSABLE; tidak memanggil evaluator sintetis, meloloskan tahap,
+  mengubah penguasaan/prediksi atau menambah bantuan. Sesi tetap pada orientasi atau
+  refleksi awal. Tindakan alat/media non-fixture ditolak; rentang demo tidak diterapkan.
+- Dialog memerlukan indeks non-fixture terikat dan konfigurasi naskah/model/sumber
+  dengan versi rubrik yang sesuai. Metadata/DTO/audit tidak lagi selalu berlabel
+  fixture. Orientasi hanya pesan proses; refleksi dapat memakai naskah bersumber.
+  Output invalid tidak diterima; dialog tetap tidak menilai atau mengubah tahap.
+- UI dashboard existing menampilkan prasyarat kelas, proses/ack/error, batas evaluator,
+  kesiapan dialog dan alasan tombol dinonaktifkan. Label fixture bersifat kondisional;
+  rencana pascapretest mengarahkan pemeriksaan kesiapan ke ruang belajar.
+- Guru kelasnya/peneliti dapat release POST untuk kelas non-fixture; remediasi selesai
+  tetap bukan syarat. Snapshot perlakuan tidak lengkap disimpan. Regresi menemukan
+  race release bersamaan: pembacaan join dapat memakai snapshot sebelum lock.
+  Kini release dibaca ulang setelah lock kelas; replay bersamaan lulus tanpa duplikasi.
+
+Panduan operasional: [DEVELOPMENT_NON_FIXTURE.md](DEVELOPMENT_NON_FIXTURE.md).
+Kontrak/CLI utama berada di `src/server/learning/development.ts`, `learning/admin.ts`,
+`learning/service.ts`, `auth/provision.ts`, `assessment/`, `dialogue/`,
+`scripts/development-configure.ts`, migrasi 0010 dan komponen ruang belajar/dialog.
+AC terkait: AC07/08/12/13/14/16/21 pada akses, privasi, penyimpanan, sumber, posttest
+serta pemisahan mode; bukan klaim seluruh AC atau penilaian ilmiah sudah lulus.
+
+### Pemeriksaan yang benar-benar dijalankan
+
+Semua mutasi tes memakai container baru `flubot-stage10b-test`, image
+`pgvector/pgvector:0.8.0-pg16`, database kosong terpisah berawalan `flubot_test_`,
+dan storage sementara. Akun, instrumen, PDF, review serta model/embedding semuanya
+sintetis. Flag false dibuat sejak awal hanya untuk menguji jalur non-fixture;
+tidak ada konversi data aplikasi pengguna. Kredensial tes dibuat dalam memori.
+Container pengujian telah dihentikan setelah verifikasi; storage PDF sementara
+dibersihkan oleh suite. Tidak ada volume aplikasi pengguna diubah.
+
+| Pemeriksaan | Hasil dan batas |
+| --- | --- |
+| `pnpm typecheck` | Lulus setelah koreksi nama field hasil buildIndex pada tes baru. |
+| `pnpm lint` | Lulus seluruh repository setelah perubahan final kode. |
+| `pnpm test` | 78 tes / 13 file lulus. |
+| `pnpm test:development` | 8 tes lulus pada database kosong final: provisioning/login Better Auth, flag mismatch/rollback, kontrol ditolak, konfigurasi/pemetaan immutable, seluruh PRE melalui save/navigate/submit, start/retry/resume, bukti UNASSESSABLE, revisi/idempotency, autentikasi HTTP-handler/CSRF/lintas pemilik/verdict palsu, sumber/dialog dan POST bersamaan. |
+| Regresi `test:auth` | 15 tes lulus. |
+| Regresi `test:assessment` | 13 tes lulus. |
+| Regresi `test:learning` | 10 tes lulus, termasuk fixture evaluator/media existing. |
+| Regresi `test:dialogue` | 8 tes lulus. |
+| Regresi `test:posttest` | 5 tes lulus pada database kosong baru setelah perbaikan konkurensi; percobaan pertama 4 lulus, 1 duplicate release gagal. |
+| `FLUBOT_VERIFY=1 pnpm build --webpack` | Lulus pada pengulangan final, termasuk TypeScript, prerender dan route aplikasi. |
+| Browser/computer-use | Dicoba: inventory apps/browser kosong, native service gagal startup dan browser access host unavailable. Klik/keyboard/reload/mobile belum diverifikasi. |
+| Diff | `git diff --check` untuk perubahan 10B lulus; seluruh working tree masih memiliki trailing whitespace pada perubahan lokal pengguna di `fixtures/development/pdf.ts`, tidak diperbaiki di luar lingkup. |
+
+Percobaan awal integrasi terhalang sandbox localhost, kemudian dijalankan dengan
+akses ke container khusus. Pada iterasi pertama tes sumber salah meminta REFLECTION
+untuk siswa ORIENTATION dan ditolak FORBIDDEN sebagaimana mestinya. Tes diperbaiki:
+siswa kedua menyelesaikan PRE yang sesuai melalui API layanan untuk masuk REFLECTION,
+tanpa menulis ulang state. Seluruh suite kemudian lulus pada database kosong baru.
+Model dan embedding sintetis diuji bersama pgvector/worker fungsi nyata; ini bukan
+bukti kualitas atau latency model Ollama aktual. HTTP di suite adalah Request/Response
+handler dengan sesi nyata, **bukan** server produksi melalui socket atau browser.
+
+### Batas dan keputusan yang tetap terbuka
+
+- Paket/peta/prioritas/pertanyaan/rubrik/validasi ahli aktual, durasi dan jadwal sah
+  harus disediakan pengelola. Rujukan review DEVELOPMENT bukan validasi ahli.
+- Evaluator non-fixture belum tersedia; tidak ada penilaian atau transisi otomatis.
+  Alur delapan tahap, media non-fixture dan evaluator fallback belum selesai.
+  Mengaktifkannya memerlukan paket dan aturan evaluasi sah, bukan mengubah flag.
+- Paket followup non-fixture tidak diperluas pada 10B. Konten pembahasan/followup
+  tetap tidak dibuat otomatis. K01–K07/M04 tidak diubah.
+- Belum diuji: browser/mobile/keyboard, HTTP socket produksi untuk perubahan 10B,
+  Ollama aktual, deployment/image Compose baru, beban kelas, backup/restore,
+  migrasi upgrade pada salinan database berisi data existing, dan Windows.
+- Perubahan lokal pengguna pada `fixtures/development/pdf.ts` dan
+  `src/features/materials/manager.tsx` dipertahankan. Tidak ada mutasi database
+  pengguna, provisioning akun asli, aktivasi RESEARCH, deployment atau commit.
+
 ## Tahap 10A.3 — verifikasi otomatis dan panduan selesai; browser tertunda
 
 Panduan utama [MATERIALS.md](MATERIALS.md) kini sepenuhnya melalui **Kelola Materi
