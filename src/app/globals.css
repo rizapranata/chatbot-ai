@@ -239,3 +239,9 @@ body {
 .materials-manager button:disabled { opacity: .55; cursor: not-allowed; }
 .materials-manager summary { min-height: 44px; cursor: pointer; padding-block: .75rem; }
 @media(max-width: 700px) { .material-fields, .material-preview, .material-checks { grid-template-columns: 1fr; } .material-preview iframe { height: 360px; } }
+
+.readiness-select, .readiness-form label { display: grid; gap: .5rem; margin: 1rem 0; }
+.readiness-form { display: grid; gap: .5rem; max-width: 42rem; }
+.readiness-form input:not([type=checkbox]), .readiness-form select, .readiness-select select { width: 100%; min-height: 44px; padding: .6rem; border: 1px solid #94a3b8; border-radius: .5rem; background: white; color: #172033; }
+.readiness-item { margin-block: 1rem; overflow-wrap: anywhere; }
+.readiness-json { white-space: pre-wrap; overflow-wrap: anywhere; }

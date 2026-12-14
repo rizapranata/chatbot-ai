@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 type Entry = {
+  configurationReady: boolean;
+  configurationReason: string;
   classId: string;
   classCode: string;
   runCode: string;
@@ -98,7 +100,7 @@ export function PosttestSchedule() {
               Terjadwal: {new Date(e.releasedOpens).toLocaleString()} —{" "}
               {new Date(e.releasedCloses!).toLocaleString()}
             </p>
-          ) : !e.opensAt || !e.closesAt ? (
+          ) : !e.configurationReady ? (<p>{e.configurationReason}</p>) : !e.opensAt || !e.closesAt ? (
             <p>
               Menunggu konfigurasi instrumen, durasi, dan rentang jadwal dari
               pengelola.

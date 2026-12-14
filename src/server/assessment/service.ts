@@ -1,3 +1,4 @@
+import { assertConfiguration, configurationState } from "../run-readiness/core";
 import { developmentInstrumentAllowed } from "./admin";
 import { treatmentSnapshot, type TreatmentSnapshot } from "./posttest-policy";
 import { randomInt } from "node:crypto";
@@ -280,6 +281,7 @@ export async function startAttempt(
       const time = await now(c);
       return view(await expire(c, row, time), time);
     }
+    await assertConfiguration(c, membership.research_run_id, "assessment");
     const config = (
       await c.query(
         `SELECT cfg.*,i.payload FROM assessment_configs cfg JOIN instrument_versions i ON i.id=cfg.instrument_id WHERE cfg.run_id=$1 AND cfg.phase=$2`,
@@ -416,7 +418,7 @@ export async function listAssessments(
   return transaction(db, async (c) => {
     await mode(c, env);
     const rows = await c.query(
-      `SELECT e.id AS enrollment_id,c.code AS class_code,r.code AS run_code,p.phase,a.id AS attempt_id,a.status,
+      `SELECT e.research_run_id,r.is_fixture AS run_fixture,e.id AS enrollment_id,c.code AS class_code,r.code AS run_code,p.phase,a.id AS attempt_id,a.status,
    (e.is_fixture=r.is_fixture AND c.is_fixture=r.is_fixture AND ac.is_fixture=r.is_fixture AND ac.enabled AND ((i.fixture AND r.is_fixture) OR (NOT i.fixture AND NOT r.is_fixture AND i.status='VALIDATED') OR (NOT i.fixture AND cfg.allow_owner_draft AND i.status='DRAFT' AND i.payload->'form'->>'phase'=p.phase)) AND clock_timestamp()>=cfg.opens_at AND clock_timestamp()<cfg.closes_at AND
      (p.phase='PRE' OR (EXISTS(SELECT 1 FROM posttest_releases rel WHERE rel.class_id=e.class_id AND rel.config_id=cfg.id AND clock_timestamp()>=rel.opens_at AND clock_timestamp()<rel.closes_at) AND EXISTS(SELECT 1 FROM assessment_attempts pre WHERE pre.enrollment_id=e.id AND pre.phase='PRE' AND pre.status<>'OPEN')))) AS ready
    FROM enrollments e JOIN accounts ac ON ac.id=e.account_id JOIN classes c ON c.id=e.class_id JOIN research_runs r ON r.id=e.research_run_id
@@ -427,6 +429,9 @@ export async function listAssessments(
    WHERE e.account_id=$1 ORDER BY r.code,c.code,p.phase DESC`,
       [actor.id],
     );
+    for (const r of rows.rows) {
+      if (!r.run_fixture) r.ready = r.ready && (await configurationState(c, r.research_run_id)).assessmentReady;
+    }
     return rows.rows.map((r) => ({
       enrollmentId: r.enrollment_id,
       classCode: r.class_code,

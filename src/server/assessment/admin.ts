@@ -1,3 +1,4 @@
+import { compatiblePair, consecutiveSourceItems, orderedWindows } from "../run-readiness/policy";
 import { z } from "zod";
 import type { Database } from "../db/connection";
 import { requireDevelopmentDatabase, type Environment } from "../../config/env";
@@ -56,35 +57,47 @@ export async function configureAssessment(
   requireDevelopmentDatabase(env);
   await verifyDatabase(db, env);
   const c = configSchema.parse(input);
-  // Explicit DEVELOPMENT configuration; no research activation or relabeling.
-  const allowed = await db.pool.query(
-    "SELECT i.payload,r.is_fixture FROM research_runs r,instrument_versions i WHERE r.id=$1 AND i.id=$2 AND r.status='DRAFT'",
-    [c.runId, c.instrumentId],
-  );
-  const pack = allowed.rows[0]?.payload;
-  if (
-    !pack ||
-    !developmentInstrumentAllowed(
-      allowed.rows[0].is_fixture,
-      pack,
-      c.allowOwnerDraft,
-      c.phase,
-    ) ||
-    (pack.form && pack.form.phase !== c.phase)
-  )
-    throw new Error("Development instrument configuration blocked.");
-  await db.pool.query(
-    "INSERT INTO assessment_configs(run_id,phase,instrument_id,duration_seconds,opens_at,closes_at,allow_owner_draft) VALUES($1,$2,$3,$4,$5,$6,$7)",
-    [
-      c.runId,
-      c.phase,
-      c.instrumentId,
-      c.durationSeconds,
-      c.opensAt,
-      c.closesAt,
-      c.allowOwnerDraft,
-    ],
-  );
+  const { transaction } = await import("./service");
+  return transaction(db, async (client) => {
+    // Explicit DEVELOPMENT configuration; no research activation or relabeling.
+    const allowed = await client.query(
+      "SELECT i.payload,r.is_fixture FROM research_runs r,instrument_versions i WHERE r.id=$1 AND i.id=$2 AND r.status='DRAFT' FOR UPDATE OF r",
+      [c.runId, c.instrumentId],
+    );
+    const pack = allowed.rows[0]?.payload;
+    if (
+      !pack ||
+      !developmentInstrumentAllowed(
+        allowed.rows[0].is_fixture,
+        pack,
+        c.allowOwnerDraft,
+        c.phase,
+      ) ||
+      (pack.form && pack.form.phase !== c.phase)
+    )
+      throw new Error("Development instrument configuration blocked.");
+    if (!allowed.rows[0].is_fixture) {
+      if (!pack.form || pack.form.phase !== c.phase || !consecutiveSourceItems(pack)) throw new Error("Parallel form metadata required");
+      const other = (await client.query("SELECT cfg.*,i.payload FROM assessment_configs cfg JOIN instrument_versions i ON i.id=cfg.instrument_id WHERE cfg.run_id=$1 AND cfg.phase<>$2", [c.runId,c.phase])).rows[0];
+      const candidate = { opens_at:new Date(c.opensAt), closes_at:new Date(c.closesAt), payload:pack };
+      const pre = c.phase === "PRE" ? candidate : other, post = c.phase === "POST" ? candidate : other;
+      if (other && !compatiblePair(pre.payload, post.payload, c.instrumentId === other.instrument_id)) throw new Error("Compatible PRE/POST pair required");
+      const learning = (await client.query("SELECT opens_at,closes_at FROM learning_configs WHERE run_id=$1", [c.runId])).rows[0];
+      if (!orderedWindows(pre,post,learning)) throw new Error("PRE, learning and POST opening order required");
+    }
+    await client.query(
+      "INSERT INTO assessment_configs(run_id,phase,instrument_id,duration_seconds,opens_at,closes_at,allow_owner_draft) VALUES($1,$2,$3,$4,$5,$6,$7)",
+      [
+        c.runId,
+        c.phase,
+        c.instrumentId,
+        c.durationSeconds,
+        c.opensAt,
+        c.closesAt,
+        c.allowOwnerDraft,
+      ],
+    );
+  });
 }
 
 // Legacy owner drafts remain opt-in on fixture runs; synthetic instruments never enter non-fixture runs.

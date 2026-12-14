@@ -1,6 +1,55 @@
 # Status implementasi FluBot
 
-Tanggal pembaruan: 13 Desember 2026 (Asia/Jakarta).
+Tanggal pembaruan: 14 Desember 2026 (Asia/Jakarta).
+
+## Tahap 10B.3 — konfigurasi non-fixture dan kesiapan run
+
+Selesai untuk kontrak DEVELOPMENT terbatas 10B.1. Halaman
+`/peneliti/konfigurasi` dan `/guru/konfigurasi` menampilkan daftar prasyarat dari
+server, alasan, versi/jadwal terkunci, indeks, cakupan pertanyaan dialog dan
+referensi validasi. Guru hanya melihat run/kelas miliknya; siswa ditolak.
+Peneliti memilih versi PRE/POST dan menyusun berkas konfigurasi, atau memilih
+paket JSON asli untuk dilengkapi jadwal dan diserahkan ke operator. Penyusunan
+berkas tidak menyimpan konfigurasi ilmiah: impor tetap CLI sesuai kontrak 10B.1.
+Materi/binding dan release POST menggunakan alur dashboard existing.
+
+- Pemeriksaan bersama di server menolak mulai PRE/POST baru dan release jika
+  kedua konfigurasi/pasangan belum sah. Fase, opt-in DRAFT, provenance, durasi,
+  versi/pairId/slot/subkonsep/nomor sumber, perbedaan teks dan grup 8→9 diperiksa.
+- Impor assessment/learning diserialkan dengan lock run; pasangan atau urutan
+  pembukaan yang tidak cocok ditolak sebelum disimpan. Learning memerlukan
+  paket lengkap, enam prompt, mapping tepat dan jendela satu hari Jakarta.
+  DTO siswa dan mutasi memakai pemeriksaan yang sama. Jendela boleh tumpang
+  tindih; PRE final per peserta serta cutoff konfigurasi POST tetap berlaku.
+- Dialog run memeriksa sumber naskah refleksi awal seluruh subkonsep; sesi
+  memeriksa pertanyaan/tahap aktual. Konfigurasi bukan jaminan model/antrean
+  sedang tersedia; worker tetap memeriksa sumber/keluaran. Evaluator/media penuh
+  dan persetujuan penelitian tetap diblokir, sementara POST tidak mensyaratkan
+  ketuntasan kegiatan.
+- Tidak ada migrasi, data penelitian contoh, aktivasi run, editor instrumen atau
+  endpoint konfigurasi ilmiah baru. Trigger immutable existing tetap dipakai;
+  percobaan mengganti konfigurasi/binding ditolak dan hasil lama tetap identik.
+
+Bukti verifikasi pada database PostgreSQL/pgvector sementara tanpa volume pengguna:
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Unit/UI | 85 tes lulus |
+| Integrasi non-fixture | 13 tes lulus, termasuk HTTP sesi nyata menolak PRE tanpa POST, mismatch pair/jadwal, scope staf, release tidak lengkap, sumber/hasil immutable, dialog dan cutoff |
+| Regresi assessment fixture | 13 tes lulus |
+| Regresi POST fixture | 5 tes lulus |
+| Typecheck, lint, whitespace | Lulus |
+| Build produksi | `pnpm build --webpack` lulus di host |
+| Browser Chromium | Login nyata, daftar prasyarat, pemilihan versi, opt-in DRAFT, berkas lokal belum diimpor, double-click satu tautan unduh, keyboard/reload, viewport 390×844 tanpa overflow horizontal |
+
+Browser memakai akun dan bahan **sintetis khusus uji**. Database aplikasi tidak
+menerima migrasi, provisioning atau konfigurasi. Diagnostik prerender
+`Math.random()` pada inisialisasi auth existing kembali terlihat; permintaan
+halaman dan login tetap berhasil. Percobaan browser awal mengarah ke proses uji
+lama dengan database yang sudah tidak tersedia; hasil lulus di atas memakai
+server baru dan database akhir. Tidak ada klaim mutu bahan/model, pengujian beban,
+penyelesaian 10B.6 atau penerimaan Tahap 11. Panduan alur dan batas:
+[DEVELOPMENT_NON_FIXTURE](DEVELOPMENT_NON_FIXTURE.md#dashboard-konfigurasi-dan-kesiapan--10b3).
 
 ## Tahap 10B.2 — provisioning CLI dan pengaitan dashboard
 

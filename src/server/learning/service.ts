@@ -1,4 +1,6 @@
-import { configSchema as dialogueConfigSchema } from "../dialogue/policy";
+import { configurationState } from "../run-readiness/core";
+import { dialogueSetup } from "../run-readiness/dialogue";
+import type { Stage } from "../../features/learning/contracts";
 import {
   applyMedia,
   investigationView,
@@ -81,7 +83,8 @@ async function context(
   if (!parsed.success || parsed.data.fixture !== row.run_fixture)
     throw new AppError("LEARNING_BLOCKED", 409);
   const pack = parsed.data;
-  const writable =
+  const setupReady = row.run_fixture || (await configurationState(c, row.research_run_id)).learningReady;
+  const writable = setupReady &&
     row.now >= row.opens_at &&
     row.now < row.closes_at &&
     (!row.post_opens || row.now < row.post_opens);
@@ -97,40 +100,13 @@ export async function dialogueReadiness(
   c: PoolClient,
   runId: string,
   pack: LearningPackage,
+  qid?: string,
+  stage?: Stage,
 ) {
   if (pack.fixture)
     return { ready: true, reason: "Dialog uji sintetis tersedia." };
-  const row = (
-    await c.query(
-      `SELECT dc.payload,b.index_id,i.fixture FROM research_runs r
-    LEFT JOIN dialogue_configs dc ON dc.run_id=r.id LEFT JOIN run_material_indexes b ON b.run_id=r.id
-    LEFT JOIN material_indexes i ON i.id=b.index_id WHERE r.id=$1`,
-      [runId],
-    )
-  ).rows[0];
-  if (!row?.index_id || row.fixture !== false)
-    return {
-      ready: false,
-      reason:
-        "Dialog menunggu indeks materi non-fixture yang terikat pada run.",
-    };
-  const cfg = dialogueConfigSchema.safeParse(row.payload);
-  if (
-    !cfg.success ||
-    cfg.data.fixture ||
-    cfg.data.indexId !== row.index_id ||
-    cfg.data.rubricVersion !== pack.version
-  )
-    return {
-      ready: false,
-      reason:
-        "Dialog menunggu konfigurasi model, naskah dan rujukan yang kompatibel.",
-    };
-  return {
-    ready: true,
-    reason:
-      "Dialog tersedia sesuai sumber dan naskah; jawaban belum dapat dinilai.",
-  };
+  const result = await dialogueSetup(c, runId, pack.version, qid, stage);
+  return { ready:result.ready, reason:result.reason };
 }
 
 async function view(
@@ -153,7 +129,7 @@ async function view(
       row.enrollment_id,
     ])
   ).rows[0];
-  const dialogue = await dialogueReadiness(c, run.research_run_id, pack);
+  const dialogue = await dialogueReadiness(c, run.research_run_id, pack, qid, s.stage);
   return {
     dialogueReady: dialogue.ready,
     dialogueReason: dialogue.reason,
@@ -445,7 +421,7 @@ export async function listLearning(
   const a = actor(identity, env);
   return transaction(db, async (c) => {
     const rows = await c.query(
-      `SELECT e.id,cl.code,e.study_group,e.is_fixture,r.is_fixture AS run_fixture,ac.is_fixture AS account_fixture,
+      `SELECT e.research_run_id,e.id,cl.code,e.study_group,e.is_fixture,r.is_fixture AS run_fixture,ac.is_fixture AS account_fixture,
        cl.is_fixture AS class_fixture,cfg.fixture AS config_fixture,cfg.payload,cfg.opens_at,cfg.closes_at,
        pre.results,iv.fixture AS instrument_fixture,s.id AS session_id,
        (SELECT opens_at FROM assessment_configs WHERE run_id=r.id AND phase='POST') AS post_opens,
@@ -460,6 +436,9 @@ export async function listLearning(
        WHERE e.account_id=$1 ORDER BY cl.code`,
       [a.id],
     );
+    const setup = new Map<string, boolean>();
+    for (const r of rows.rows) if (!r.run_fixture && !setup.has(r.research_run_id))
+      setup.set(r.research_run_id, (await configurationState(c, r.research_run_id)).learningReady);
     return rows.rows.map((r) => {
       let reason = "";
       const pack = packageSchema.safeParse(r.payload);
@@ -479,6 +458,8 @@ export async function listLearning(
       )
         reason =
           "Paket pembelajaran kompatibel dan jadwal belum dikonfigurasi.";
+      else if (!r.run_fixture && !setup.get(r.research_run_id))
+        reason = "Pasangan PRE/POST, paket atau urutan jadwal belum siap; hubungi pengelola.";
       else if (!r.results || r.instrument_fixture !== r.run_fixture)
         reason =
           "Selesaikan pretest dengan instrumen kompatibel terlebih dahulu.";
@@ -544,7 +525,7 @@ export async function learningDialogueContext(
     budget: budgetFor(row.state, row.plan),
     writable: ctx.writable && row.state.status === "IN_PROGRESS",
     fixture: ctx.pack.fixture,
-    dialogue: await dialogueReadiness(c, owner.research_run_id, ctx.pack),
+    dialogue: await dialogueReadiness(c, owner.research_run_id, ctx.pack, questionId(row.state, row.plan), row.state.stage),
     rubricVersion: ctx.pack.version,
   };
 }

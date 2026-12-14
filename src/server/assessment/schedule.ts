@@ -1,3 +1,4 @@
+import { assertConfiguration, configurationState } from "../run-readiness/core";
 import { z } from "zod";
 import type { Database } from "../db/connection";
 import type { Environment } from "../../config/env";
@@ -27,7 +28,7 @@ export async function schedules(
   return transaction(db, async (c) => {
     await mode(c, env);
     const rows = await c.query(
-      `SELECT cl.id,cl.code,r.code AS run_code,cfg.id AS config_id,cfg.opens_at,cfg.closes_at,cfg.duration_seconds,rel.opens_at AS released_opens,rel.closes_at AS released_closes
+      `SELECT r.id AS run_id,r.is_fixture,cl.id,cl.code,r.code AS run_code,cfg.id AS config_id,cfg.opens_at,cfg.closes_at,cfg.duration_seconds,rel.opens_at AS released_opens,rel.closes_at AS released_closes
     FROM classes cl JOIN research_runs r ON r.id=cl.research_run_id
     LEFT JOIN assessment_configs cfg ON cfg.run_id=r.id AND cfg.phase='POST'
     LEFT JOIN posttest_releases rel ON rel.class_id=cl.id
@@ -38,6 +39,7 @@ export async function schedules(
       const v = parsed.data,
         row = rows.rows.find((r) => r.id === v.classId);
       if (!row) throw new AppError("NOT_FOUND", 404);
+      await assertConfiguration(c, row.run_id, "assessment");
       // Re-read after the class lock: the joined statement may have waited on
       // another release transaction and retained its older MVCC snapshot.
       const release = (
@@ -70,7 +72,12 @@ export async function schedules(
       );
       return { released: true };
     }
+    for (const r of rows.rows) {
+      r.configuration_ready = r.is_fixture || (await configurationState(c, r.run_id)).assessmentReady;
+    }
     return rows.rows.map((r) => ({
+      configurationReady: !!r.configuration_ready,
+      configurationReason: r.configuration_ready ? "Pasangan instrumen dan jadwal siap." : "Pasangan PRE/POST atau urutan jadwal belum siap. Periksa Konfigurasi & kesiapan.",
       classId: r.id,
       classCode: r.code,
       runCode: r.run_code,

@@ -196,3 +196,54 @@ Uji migrasi additive: `node --import tsx scripts/verify-provisioning-upgrade.ts`
 memerlukan database `flubot_test_*` kosong. Harness memakai ledger migrasi
 0000–0010, memasukkan relasi dan pin sintetis, lalu membandingkan seluruh baris
 existing sesudah 0011 dan replay. Jangan menjalankannya pada database aplikasi.
+
+## Dashboard konfigurasi dan kesiapan — 10B.3
+
+Buka **Konfigurasi & kesiapan** dari navigasi peneliti atau guru:
+`/peneliti/konfigurasi` dan `/guru/konfigurasi`. Peneliti melihat semua run
+non-fixture dalam database yang diizinkan; guru hanya run dan kelas miliknya.
+Siswa tidak mendapat akses. Pilih run lalu gunakan **Periksa ulang** setelah
+operator mengimpor konfigurasi. Daftar server memuat prasyarat terpenuhi/belum
+terpenuhi, alasan, versi yang diperiksa, referensi validasi, dan langkah perbaikan.
+Tidak perlu membuka database atau Developer Tools.
+
+Kewenangan 10B.1 tetap berlaku. Peneliti dapat memilih versi instrumen yang telah
+diimpor, memasukkan durasi/jadwal ber-offset dan opt-in DRAFT, lalu mengunduh
+berkas untuk operator. Paket pembelajaran asli dapat dipilih dari berkas JSON
+untuk melengkapi run/jadwal dan diunduh. Penyusunan ini lokal di browser, **belum
+menyimpan konfigurasi**; operator tetap menjalankan CLI existing melalui stdin.
+Tidak ada endpoint mutasi konfigurasi ilmiah, editor instrumen, atau hak baru
+untuk guru. Bahan yang belum tersedia ditampilkan sebagai dependensi, tidak
+diganti dengan contoh. Materi/binding memakai Kelola Materi; release memakai
+panel POST existing dengan otorisasi kelas yang sama.
+
+Sebelum PRE baru dapat dimulai, kedua konfigurasi PRE/POST harus tersedia dan
+kompatibel: non-fixture, fase sesuai, opt-in DRAFT atau bukti VALIDATED, versi
+berbeda, pairId sama, slot/konsep/nomor sumber sama, teks berbeda, dan pengelompokan
+nomor sumber 8→9 berurutan. Pemeriksaan yang sama berlaku pada daftar tes,
+release POST dan mulai POST, bukan hanya tombol UI. Impor konfigurasi kedua
+menolak pasangan salah dan jadwal terbalik. Impor assessment dan learning
+mengunci run selama transaksi agar konfigurasi serentak tidak melewati validasi.
+
+Urutan pembukaan yang diperiksa adalah PRE ≤ learning < POST dan PRE < POST.
+Jendela dapat tumpang tindih: peserta tetap wajib menyelesaikan PRE sebelum
+learning, dan akhir efektif penulisan learning adalah nilai lebih awal antara
+akhir learning dan pembukaan konfigurasi POST. Release kelas yang lebih lambat
+tidak memperpanjang learning. Ini tidak mensyaratkan kegiatan/evaluator/video
+selesai untuk mengikuti POST. Paket learning, pemetaan, enam prompt dan jendela
+satu hari Jakarta diperiksa ulang saat menentukan kemampuan menulis evidence.
+
+Readiness dialog run memeriksa naskah bersumber untuk refleksi awal ketiga
+subkonsep; readiness sesi memeriksa pertanyaan/tahap aktual. Karena itu satu sesi
+bisa memiliki sumber yang cukup sementara cakupan seluruh run belum lengkap.
+Tahap terlindungi tetap hanya pesan proses. Model/antrean dan keluaran masih
+mengikuti guard worker existing; konfigurasi dialog bukan bukti model sedang
+tersedia atau evaluator telah disetujui. Referensi media saja tidak mengaktifkan
+media non-fixture. Full learning dan persetujuan penelitian tetap diblokir.
+
+Tidak ada migrasi baru. Trigger immutable existing tetap melindungi instrumen,
+assessment/learning/dialogue config, binding dan release; perubahan memerlukan
+versi/run baru, bukan mengubah sumber atau menghitung ulang hasil lama. Attempt
+existing tetap dapat diakses; konfigurasi lama yang tidak memenuhi pemeriksaan
+baru tidak mendapat izin memulai tindakan baru. Seluruh bahan dalam tes adalah
+sintetis pada database terisolasi, bukan konfigurasi penelitian.

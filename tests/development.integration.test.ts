@@ -16,6 +16,8 @@ import { startLearning, accessLearning, listLearning } from "../src/server/learn
 import { learningHttp } from "../src/server/learning/http";
 import { importInstrument, configureAssessment } from "../src/server/assessment/admin";
 import { startAttempt, accessAttempt, listAssessments } from "../src/server/assessment/service";
+import { readRunReadiness } from "../src/server/run-readiness/service";
+import { assessmentHttp } from "../src/server/assessment/http";
 import { schedules } from "../src/server/assessment/schedule";
 import { assessmentFixture } from "../fixtures/development/assessment";
 import { learningFixture } from "../fixtures/development/learning";
@@ -32,6 +34,20 @@ import { searchMaterials } from "../src/server/materials/retrieval";
 const env=parseEnvironment(process.env); requireDevelopmentDatabase(env);
 if (!new URL(env.DATABASE_URL).pathname.startsWith("/flubot_test_")) throw new Error("Fresh isolated database required");
 const db=createDatabase(env), password=randomBytes(24).toString("base64url");
+// Test-only virtual server clock allows chronological windows without changing immutable config.
+let testServerNow: Date | null = null;
+const connect = db.pool.connect.bind(db.pool);
+Object.defineProperty(db.pool, "connect", {value: (callback?: Parameters<typeof db.pool.connect>[0]) => {
+ if (callback) return connect(callback);
+ return (async () => {
+ const client = await connect();
+ return new Proxy(client, {get(target,property) {
+  if (property === "query") return (sql: string, values?: unknown[]) => target.query(
+   testServerNow && typeof sql === "string" ? sql.replaceAll("clock_timestamp()", `TIMESTAMPTZ '${testServerNow.toISOString()}'`) : sql, values);
+  const value = Reflect.get(target,property);return typeof value === "function" ? value.bind(target) : value;
+ }});
+ })();
+}});
 const authEnv={AUTH_BASE_URL:"http://127.0.0.1:3110",AUTH_SECRET:randomBytes(48).toString("base64url")};
 const auth=createAuth(db.db,authEnv), authHandler=authHttp(db,auth,env,authEnv);
 let teacher:Identity, student:Identity, other:Identity, cookie:string, dir:string;
@@ -39,9 +55,11 @@ let runId:string,classId:string,enrollment:string,preId:string;
 const today = new Date(); // Synthetic harness window, never a selected research duration.
 // Use Jakarta day so configureLearning enforces a single explicit meeting.
 const jakarta=new Date(today.getTime()+7*3600000).toISOString().slice(0,10);
+const postOpensAt = new Date(today.getTime()+3600000).toISOString();
+const postClosesAt = new Date(today.getTime()+7200000).toISOString();
 const opensAt=`${jakarta}T00:00:00+07:00`,closesAt=`${jakarta}T23:59:59+07:00`;
 const pack={...learningFixture(),fixture:false,version:"synthetic-nonfixture-path-v1",evaluator:"UNAVAILABLE" as const,reviewReference:"SYNTHETIC TEST ONLY; NOT EXPERT VALIDATION",prompts:Object.fromEntries(concepts.flatMap(c=>["ORIENTATION","REFLECTION"].map(s=>[`${c}:shared:${s}:0`,"SYNTHETIC TEST: record your evidence and reason."])))};
-function instrument(phase:"PRE"|"POST") { const p=assessmentFixture(); return {...p,code:`synthetic_${phase}`,fixture:false,title:"SYNTHETIC non-fixture path test",form:{pairId:"synthetic_pair",phase,sourceDocument:"SYNTHETIC TEST",sourceChecksum:"a".repeat(64),sourcePages:[1],consecutiveGroups:[]},items:p.items.map((i,n)=>({...i,sourceNumber:n+1,prompt:`${phase} SYNTHETIC ${n+1}`}))}; }
+function instrument(phase:"PRE"|"POST") { const p=assessmentFixture(); return {...p,code:`synthetic_${phase}`,fixture:false,title:"SYNTHETIC non-fixture path test",form:{pairId:"synthetic_pair",phase,sourceDocument:"SYNTHETIC TEST",sourceChecksum:"a".repeat(64),sourcePages:[1],consecutiveGroups:[[p.items[7].id,p.items[8].id]]},items:p.items.map((i,n)=>({...i,sourceNumber:n+1,prompt:`${phase} SYNTHETIC ${n+1}`}))}; }
 async function login(username:string) {
  const r=await authHandler(new Request(authEnv.AUTH_BASE_URL+"/api/auth/sign-in/username",{method:"POST",headers:{origin:authEnv.AUTH_BASE_URL,"content-type":"application/json"},body:JSON.stringify({username,password})}));
  expect(r.status).toBe(200);const c=r.headers.getSetCookie().map(v=>v.split(";")[0]).join("; ");
@@ -83,6 +101,19 @@ it("requires explicit compatible instrument, opt-in, duration and mapping",async
  const config={runId,phase:"PRE",instrumentId:preId,durationSeconds:120,opensAt,closesAt};
  await expect(configureAssessment(db,env,config)).rejects.toThrow();
  await configureAssessment(db,env,{...config,allowOwnerDraft:true});
+ const handler=assessmentHttp(db,env,authEnv.AUTH_BASE_URL,h=>resolveIdentity(db,auth,env,h));
+ const blocked=await handler(new Request(authEnv.AUTH_BASE_URL+"/api/assessments",{method:"POST",headers:{origin:authEnv.AUTH_BASE_URL,cookie,"content-type":"application/json"},body:JSON.stringify({enrollmentId:enrollment,phase:"PRE"})}));
+ expect(blocked.status).toBe(409);
+ const report=await readRunReadiness(db,env,teacher);
+ expect(report.reports[0].capabilities.assessment).toBe(false);
+ expect(report.reports[0].requirements.find(r=>r.code==="POST")?.ready).toBe(false);
+ await expect(readRunReadiness(db,env,student)).rejects.toMatchObject({code:"FORBIDDEN"});
+ const wrong=instrument("POST");wrong.form.pairId="wrong_pair";wrong.code="wrong_pair";
+ const wrongId=await importInstrument(db,env,wrong);
+ await expect(configureAssessment(db,env,{runId,phase:"POST",instrumentId:wrongId,allowOwnerDraft:true,durationSeconds:120,opensAt:postOpensAt,closesAt:postClosesAt})).rejects.toThrow("pair");
+ const postId=await importInstrument(db,env,instrument("POST"));
+ await expect(configureAssessment(db,env,{runId,phase:"POST",instrumentId:postId,allowOwnerDraft:true,durationSeconds:120,opensAt,closesAt})).rejects.toThrow("order");
+ await configureAssessment(db,env,{runId,phase:"POST",instrumentId:postId,allowOwnerDraft:true,durationSeconds:120,opensAt:postOpensAt,closesAt:postClosesAt});
  await expect(configureLearning(db,env,{runId,opensAt,closesAt,package:{...pack,targets:pack.targets.slice(1)}})).rejects.toThrow();
  const configured=await configureLearning(db,env,{runId,opensAt,closesAt,package:pack});
  expect(await configureLearning(db,env,{runId,opensAt,closesAt,package:pack})).toEqual(configured);
@@ -167,10 +198,9 @@ it("binds reviewed synthetic PDF/index and runs non-fixture dialogue without adv
  expect((await accessLearning(db,env,other,reflection.id)).stage).toBe("REFLECTION");
 });
 it("releases posttest for non-fixture class without requiring completed remediation",async()=>{
- const id=await importInstrument(db,env,instrument("POST"));
- await configureAssessment(db,env,{runId,phase:"POST",instrumentId:id,allowOwnerDraft:true,durationSeconds:120,opensAt,closesAt});
+ testServerNow = new Date(Date.parse(postOpensAt)+1000);
  await expect(startAttempt(db,env,student,enrollment,"POST")).rejects.toMatchObject({code:"ASSESSMENT_BLOCKED"});
- await Promise.all([schedules(db,env,teacher,{classId,opensAt,closesAt}),schedules(db,env,teacher,{classId,opensAt,closesAt})]);
+ await Promise.all([schedules(db,env,teacher,{classId,opensAt:postOpensAt,closesAt:postClosesAt}),schedules(db,env,teacher,{classId,opensAt:postOpensAt,closesAt:postClosesAt})]);
  const post=await startAttempt(db,env,student,enrollment,"POST");expect(post.status).toBe("OPEN");expect(post.treatmentComplete).toBe(false);expect(post.fixture).toBe(false);
  const learning=await startLearning(db,env,student,enrollment);expect(learning.writable).toBe(false);
  await expect(accessLearning(db,env,student,learning.id,command(learning))).rejects.toMatchObject({code:"LEARNING_BLOCKED"});
@@ -223,4 +253,20 @@ it("rolls back domain identity and enrollment when credential creation fails",as
  const before=(await db.pool.query("SELECT (SELECT count(*) FROM accounts) AS accounts,(SELECT count(*) FROM auth_user) AS users,(SELECT count(*) FROM auth_credential) AS credentials,(SELECT count(*) FROM enrollments) AS enrollments,(SELECT count(*) FROM provisioning_audits) AS audits")).rows[0];
  await expect(provisionAccount(db,env,authEnv,{username:"synthetic-collision",password,role:"STUDENT",fixture:false,classId,group:"EXPERIMENTAL"})).rejects.toThrow();
  expect((await db.pool.query("SELECT (SELECT count(*) FROM accounts) AS accounts,(SELECT count(*) FROM auth_user) AS users,(SELECT count(*) FROM auth_credential) AS credentials,(SELECT count(*) FROM enrollments) AS enrollments,(SELECT count(*) FROM provisioning_audits) AS audits")).rows[0]).toEqual(before);
+});
+it("scopes readiness to staff classes, exposes no keys, blocks incomplete release and preserves pins",async()=>{
+ const researcher=(await login("synthetic-concurrent")).actor;
+ const secondTeacher=(await login("synthetic-teacher-two")).actor;
+ expect((await readRunReadiness(db,env,secondTeacher)).reports).toHaveLength(0);
+ const report=await readRunReadiness(db,env,researcher);
+ const configured=report.reports.find(r=>r.id===runId)!;
+ expect(configured.capabilities).toMatchObject({assessment:true,learning:true,dialogue:false,fullLearning:false,research:false});
+ expect(configured.requirements.find(r=>r.code==="DIALOGUE")?.reason).toContain("PASCAL");
+ expect(JSON.stringify(report)).not.toMatch(/"key"|"results"|"password"|"storagePath"|"prompt"/);
+ const incomplete=report.reports.find(r=>r.code==="synthetic-concurrent-run")!;
+ await expect(schedules(db,env,teacher,{classId:incomplete.classes[0].id,opensAt:postOpensAt,closesAt:postClosesAt})).rejects.toMatchObject({code:"ASSESSMENT_BLOCKED"});
+ const before=(await db.pool.query("SELECT * FROM assessment_attempts WHERE enrollment_id=$1",[enrollment])).rows;
+ for(const sql of ["UPDATE assessment_configs SET duration_seconds=1 WHERE run_id=$1", "DELETE FROM learning_configs WHERE run_id=$1", "DELETE FROM dialogue_configs WHERE run_id=$1", "DELETE FROM run_material_indexes WHERE run_id=$1"])
+  await expect(db.pool.query(sql,[runId])).rejects.toThrow();
+ expect((await db.pool.query("SELECT * FROM assessment_attempts WHERE enrollment_id=$1",[enrollment])).rows).toEqual(before);
 });

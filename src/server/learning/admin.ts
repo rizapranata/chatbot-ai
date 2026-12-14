@@ -1,3 +1,4 @@
+import { orderedWindows } from "../run-readiness/policy";
 import { mediaConfigSchema } from "../investigation/config";
 import { z } from "zod";
 import { requireDevelopmentDatabase, type Environment } from "../../config/env";
@@ -85,12 +86,15 @@ export async function configureLearning(
     ).rows[0];
     const instrument = (
       await c.query(
-        "SELECT i.id,i.payload FROM assessment_configs cfg JOIN instrument_versions i ON i.id=cfg.instrument_id WHERE cfg.run_id=$1 AND cfg.phase='PRE' AND NOT i.fixture",
+        "SELECT i.id,i.payload,cfg.opens_at,cfg.closes_at FROM assessment_configs cfg JOIN instrument_versions i ON i.id=cfg.instrument_id WHERE cfg.run_id=$1 AND cfg.phase='PRE' AND NOT i.fixture",
         [v.runId],
       )
     ).rows[0];
     if (!run || !instrument)
       throw new Error("Non-fixture pretest configuration required");
+    const post = (await c.query("SELECT opens_at,closes_at FROM assessment_configs WHERE run_id=$1 AND phase='POST'", [v.runId])).rows[0];
+    if (!orderedWindows(instrument, post, {opens_at:start, closes_at:end}))
+      throw new Error("PRE, learning and POST opening order required");
     const items = instrument.payload.items as { id: string; concept: string }[];
     if (
       items.some(

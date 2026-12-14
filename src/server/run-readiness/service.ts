@@ -1,0 +1,63 @@
+import type { Database } from "../db/connection";
+import type { Environment } from "../../config/env";
+import { requireDevelopmentDatabase } from "../../config/env";
+import { requireIdentity, type Identity } from "../auth/identity";
+import { AppError } from "../http/errors";
+import { transaction, mode } from "../assessment/service";
+import { configurationState } from "./core";
+import { dialogueSetup } from "./dialogue";
+import { instrumentSchema } from "../assessment/instrument";
+import { packageSchema } from "../learning/plan";
+
+export async function readRunReadiness(db: Database, env: Environment, identity: Identity | null) {
+  const actor = requireIdentity(identity);
+  if (actor.role !== "TEACHER" && actor.role !== "RESEARCHER") throw new AppError("FORBIDDEN",403);
+  requireDevelopmentDatabase(env);
+  return transaction(db, async c => {
+    await mode(c,env);
+    const runs = (await c.query(`SELECT r.id FROM research_runs r WHERE NOT r.is_fixture AND
+      ($1='RESEARCHER' OR EXISTS(SELECT 1 FROM classes cl WHERE cl.research_run_id=r.id AND cl.teacher_account_id=$2 AND NOT cl.is_fixture)) ORDER BY r.code`, [actor.role,actor.id])).rows;
+    const instruments = actor.role === "RESEARCHER" ? (await c.query("SELECT id,payload FROM instrument_versions WHERE NOT fixture ORDER BY code,version")).rows.flatMap(row => {
+      const p = instrumentSchema.safeParse(row.payload);
+      if (!p.success || p.data.fixture || !p.data.form) return [];
+      return [{id:row.id as string, code:p.data.code, version:p.data.version, phase:p.data.form.phase, status:p.data.status,
+        pairId:p.data.form.pairId, validationReferences:p.data.validation ? [...p.data.validation.expertReviews,p.data.validation.aikenVReport,p.data.validation.itemAnalysisReport,p.data.validation.kr20Report,p.data.validation.supervisorApproval] : []}];
+    }) : [];
+    const reports = [];
+    for (const { id } of runs) {
+      const s = await configurationState(c,id);
+      const pack = packageSchema.safeParse(s.learning?.payload);
+      const dialog = await dialogueSetup(c,id,pack.success ? pack.data.version : "");
+      const index = (await c.query("SELECT i.id,i.code,i.version,i.fixture FROM run_material_indexes b JOIN material_indexes i ON i.id=b.index_id WHERE b.run_id=$1",[id])).rows[0];
+      const classrooms = (await c.query(`SELECT cl.id,cl.code,rel.opens_at,rel.closes_at,
+        (a.enabled AND a.role='TEACHER' AND NOT a.is_fixture AND a.auth_user_id IS NOT NULL AND NOT cl.is_fixture) AS teacher_ready
+        FROM classes cl JOIN accounts a ON a.id=cl.teacher_account_id LEFT JOIN posttest_releases rel ON rel.class_id=cl.id
+        WHERE cl.research_run_id=$1 AND ($2='RESEARCHER' OR cl.teacher_account_id=$3) ORDER BY cl.code`,[id,actor.role,actor.id])).rows;
+      const requirements = [
+        {code:"RUN",ready:s.runReady,reason:"Run harus non-fixture DRAFT; aktivasi penelitian tidak tersedia.",action:"Operator memeriksa provisioning."},
+        {code:"CLASSES",ready:classrooms.length>0 && classrooms.every(r=>r.teacher_ready),reason:"Kelas membutuhkan guru aktif non-fixture yang sudah diprovision untuk login.",action:"Operator melengkapi kelas dan akun melalui CLI."},
+        {code:"PRE",ready:s.preReady,reason:"PRE membutuhkan versi asli sesuai fase, bukti validasi atau opt-in DRAFT, durasi dan jendela eksplisit.",action:"Peneliti menyiapkan pilihan; operator menjalankan assessment:configure."},
+        {code:"POST",ready:s.postReady,reason:"POST membutuhkan versi asli sesuai fase, bukti validasi atau opt-in DRAFT, durasi dan jendela eksplisit.",action:"Peneliti menyiapkan pilihan; operator menjalankan assessment:configure."},
+        {code:"PAIR",ready:s.pair,reason:"PRE/POST harus berbeda, pairId sama, slot/subkonsep/nomor sumber cocok, nomor 8→9 berurutan dan teks soal berbeda. Metadata bukan bukti paralel empiris.",action:"Sediakan pasangan instrumen melalui assessment:import; editor instrumen tidak tersedia."},
+        {code:"ORDER",ready:!!s.pre && !!s.post && s.ordered,reason:"Pembukaan PRE ≤ pembelajaran < POST; PRE < POST. Cutoff kegiatan tetap pembukaan konfigurasi POST.",action:"Operator mengisi jadwal eksplisit. Konfigurasi tersimpan tidak dapat diubah; gunakan run baru."},
+        {code:"LEARNING",ready:s.learningReady,reason:"Paket membutuhkan mapping lengkap, enam prompt awal, versi/referensi review, jumlah penerapan, rentang dan jadwal satu hari Jakarta.",action:"Operator mengimpor paket milik pengelola melalui development:configure learning."},
+        {code:"MATERIAL_INDEX",ready:!!index && !index.fixture,reason:"Indeks materi non-fixture harus sudah dikaitkan; binding bersifat immutable.",action:"Peneliti melengkapi review, publikasi, indeks dan binding melalui Kelola Materi."},
+        {code:"DIALOGUE",ready:dialog.ready,reason:dialog.reason+(dialog.missing.length ? ` Belum tersedia: ${dialog.missing.join(", ")}.` : ""),action:"Operator mengimpor naskah bersumber dan bukti ahli melalui dialogue:configure."},
+        {code:"FULL_LEARNING",ready:false,reason:"Evaluator semantik, paket seluruh tahap dan media tervalidasi belum tersedia. UNASSESSABLE tidak meloloskan tahap.",action:"Menunggu kontrak dan bahan 10B.6; tidak memakai media/evaluator fixture."},
+        {code:"RESEARCH_APPROVAL",ready:false,reason:"Kesiapan teknis bukan persetujuan penelitian; Tahap 11, keputusan terbuka dan persetujuan terpisah masih diperlukan.",action:"Run tetap DRAFT dalam DEVELOPMENT."},
+      ];
+      const assessment = (a: typeof s.pre) => a ? {id:a.id,instrumentId:a.instrument_id,durationSeconds:a.duration_seconds,opensAt:a.opens_at.toISOString(),closesAt:a.closes_at.toISOString(),allowOwnerDraft:a.allow_owner_draft} : null;
+      reports.push({id:id as string,code:s.run.code as string, requirements,
+        capabilities:{assessment:s.assessmentReady,learning:s.learningReady,dialogue:dialog.ready,fullLearning:false,research:false},
+        pre:assessment(s.pre),post:assessment(s.post),
+        learning:pack.success && s.learning ? {id:s.learning.id,version:pack.data.version,reviewReference:pack.data.reviewReference,questions:Object.keys(pack.data.prompts??{}),targets:pack.data.targets.map(t=>({id:t.id,concept:t.concept})),mediaConfigured:!!pack.data.media,opensAt:s.learning.opens_at.toISOString(),closesAt:s.learning.closes_at.toISOString()} : null,
+        index:index ? {id:index.id as string,code:index.code as string,version:index.version as number} : null,
+        dialogue:dialog.config ? {version:dialog.config.version,rubricVersion:dialog.config.rubricVersion,reviewedBy:dialog.config.reviewedBy,expertEvidence:dialog.config.expertEvidence} : null,
+        classes:classrooms.map(r=>({id:r.id as string,code:r.code as string,opensAt:r.opens_at?.toISOString()??null,closesAt:r.closes_at?.toISOString()??null})),
+      });
+    }
+    const now = (await c.query("SELECT clock_timestamp() AS now")).rows[0].now as Date;
+    return {checkedAt:now.toISOString(),role:actor.role,instruments,reports};
+  });
+}
+export type RunReadiness = Awaited<ReturnType<typeof readRunReadiness>>;
