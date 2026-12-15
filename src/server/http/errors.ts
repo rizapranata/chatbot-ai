@@ -1,4 +1,7 @@
 export type ErrorCode =
+  | "LEARNING_PRE_REQUIRED"
+  | "LEARNING_PACKAGE_REQUIRED"
+  | "LEARNING_MEDIA_UNAVAILABLE"
   | "LEARNING_BLOCKED"
   | "ASSESSMENT_BLOCKED"
   | "REVISION_CONFLICT"
@@ -21,6 +24,12 @@ export class AppError extends Error {
 }
 
 const messages: Record<ErrorCode, string> = {
+  LEARNING_PRE_REQUIRED:
+    "Selesaikan PRE dengan versi instrumen yang ditetapkan pada run. Jika sudah selesai, minta pengelola memeriksa kecocokan hasil PRE.",
+  LEARNING_PACKAGE_REQUIRED:
+    "Paket atau tahap sesi tidak sesuai konfigurasi run. Hubungi pengelola; tahap tidak dapat diloloskan otomatis.",
+  LEARNING_MEDIA_UNAVAILABLE:
+    "Media non-fixture belum disetujui. Minta pengelola melengkapi konfigurasi media; media demo tidak dapat digunakan.",
   LEARNING_BLOCKED:
     "Kegiatan belum dapat dilanjutkan. Periksa jadwal, hasil pretest, bahan, dan keputusan yang belum tersedia.",
   ASSESSMENT_BLOCKED:

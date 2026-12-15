@@ -148,6 +148,8 @@ export function transition(
   at: string,
   mediaReady = false,
 ) {
+  if (!pack.fixture)
+    throw new Error("Synthetic transitions require a fixture package");
   if (state.status !== "IN_PROGRESS") throw new Error("Activity not open");
   const s = structuredClone(state),
     evaluation: Evaluation = evaluationSchema.parse(rawEvaluation),

@@ -69,6 +69,8 @@ Developer menyiapkan JSON privat, misalnya `private-materials/dialogue.json`:
   "reviewedBy": "IDENTITAS-PEMERIKSA",
   "expertEvidence": ["REFERENSI-BUKTI-VALIDASI-YANG-SPESIFIK"],
   "claimsAndQuestionsApproved": true,
+  "responseLanguage": "id",
+  "sourceAlignmentReviewed": true,
   "fallbackText": "Sumber belum dapat diproses. Catat bukti yang sudah kamu miliki; jawaban belum dapat dinilai.",
   "units": [
     {
@@ -142,3 +144,96 @@ mutu dialog Bahasa Indonesia, performa 35 siswa, atau kelayakan penelitian.
 Referensi teknis: [Ollama chat](https://docs.ollama.com/api/chat),
 [structured output](https://docs.ollama.com/capabilities/structured-outputs).
 Tidak ada sumber materi fisika tambahan.
+
+
+## Tahap 10B.5 — penyiapan non-fixture oleh pengelola
+
+Penomoran bagian ini mengikuti permintaan implementasi terbaru: **10B.5 penyediaan
+konfigurasi dialog**, bukan label jadwal/release pada rencana audit historis.
+Kewenangan 10B.1 tetap: peneliti menyiapkan naskah dan bukti; operator tepercaya
+memvalidasi/mengimpor melalui CLI. Guru hanya membaca kesiapan; siswa tidak dapat
+membaca katalog sumber atau mengubah konfigurasi. Tidak ada endpoint mutasi baru.
+
+1. Publikasikan PDF MATERIAL melalui review ahli, bangun indeks, dan ikat ke run
+   non-fixture DRAFT. Impor paket kegiatan dengan prompt dan versi yang sah.
+2. Operator menyiapkan berkas privat `run.json` berisi `{"runId":"UUID-RUN"}`.
+   Gunakan `umask 077` sebelum membuat berkas hasil, di direktori privat di luar Git:
+
+   ```sh
+   pnpm dialogue:configure sources < run.json > sumber-dialog.json
+   ```
+
+   Keluaran `SOURCE_CATALOG` memuat **chunkId** sebagai `sourceId`, teks ekstraksi,
+   halaman, judul/versi dokumen, subkonsep/tahap, indeks dan prompt paket. Ini katalog
+   terikat, bukan hasil pencarian semantik atau bukti model tersedia. Hanya sumber
+   non-fixture PUBLISHED MATERIAL yang disertakan; jangan membagikan katalog ke siswa.
+3. Peneliti menulis JSON menurut struktur di atas. `questionId` harus merupakan
+   prompt dalam paket, dengan konsep/target/tahap/index sesuai mesin pembelajaran.
+   Refleksi memakai `CONCEPT:shared:REFLECTION:0`; analisis/kesimpulan memakai target
+   paket atau `CONCEPT-core` untuk jalur LK; penerapan memakai indeks 0 sampai
+   `applicationCount-1`. Tahap terlindungi tidak menerima unit koreksi konsep.
+   Jangan menambahkan prompt semata untuk melewati review. Paket seluruh tahap
+   dan evaluator tetap di luar cakupan ini.
+4. Naskah respons wajib bahasa Indonesia. PDF boleh bahasa Inggris; kutipan harus
+   **persis dalam bahasa sumber**, tanpa diterjemahkan atau diparafrasekan dalam
+   field `quote`. Reviewer manusia memeriksa kesesuaian makna setiap respons,
+   pertanyaan, istilah/rumus dan fallback terhadap sumber. Setelah review nyata,
+   nyatakan `responseLanguage: "id"`, `sourceAlignmentReviewed: true`,
+   `claimsAndQuestionsApproved: true`, identitas `reviewedBy` dan referensi bukti
+   `expertEvidence` yang mencakup seluruh unit pada versi naskah/rubrik tersebut.
+   Tidak ada penerjemahan atau verifikasi keaslian bukti ahli otomatis.
+5. Dashboard **Konfigurasi & kesiapan** peneliti → **Siapkan naskah dialog untuk
+   operator** membaca JSON lokal, memeriksa struktur/pin, menampilkan pratinjau
+   unit/kutipan/fallback/reviewer/model dan menyediakan unduhan. Pratinjau tidak
+   disimpan, tidak menjalankan retrieval/model, dan belum memvalidasi sumber di DB.
+6. Operator memvalidasi lalu mengimpor berkas yang sama melalui stdin:
+
+   ```sh
+   pnpm dialogue:configure validate < dialog.json > pratinjau-tervalidasi.json
+   pnpm dialogue:configure import < dialog.json
+   ```
+
+   Perintah tanpa subcommand tetap berarti impor. `validate` memeriksa DB dan
+   mengembalikan `SCRIPT_PREVIEW`, `persisted:false`, `retrievalPerformed:false`,
+   `modelCalled:false`; tidak membuat konfigurasi atau audit giliran siswa.
+   Impor mengulangi semua pemeriksaan. Kesalahan struktur/review, binding, versi
+   rubrik, scope pertanyaan, dukungan kutipan atau konflik versi mempunyai alasan
+   aman tanpa mencetak input. Gangguan DB/JSON tetap mendapat pesan generik.
+
+`rubricVersion` harus sama dengan versi paket. Nama model/digest harus diisi
+pengelola; digest 64 karakter hex dipin dan diperiksa worker terhadap model lokal
+saat dipakai. Validasi konfigurasi tidak menghubungi Ollama. `fallback:true` hanya
+mengizinkan unit tersebut pada scope yang sama dan dengan kutipan yang ditemukan
+retrieval. Tanpa dukungan sumber tidak ada respons konseptual, termasuk fallback.
+`fallbackText` opsional hanya menerima literal proses pada contoh. Tidak ada model
+alternatif atau fallback teks bebas. Retry/timeout, kuota dua klarifikasi, kelompok,
+cutoff dan audit worker existing tetap berlaku.
+
+Impor identik (termasuk serentak) mengembalikan ID yang sama; isi berbeda ditolak.
+Payload, reviewer/bukti, versi dan waktu pembuatan tersimpan immutable; audit giliran
+merujuk configId serta pin versi/model/sumber. Identitas manusia yang menjalankan
+CLI tetap berasal dari kontrol akses mesin, bukan role operator baru di aplikasi.
+Konfigurasi non-fixture lama tanpa deklarasi review bahasa gagal tertutup pada
+readiness siswa; jangan mengedit payload immutable, siapkan konfigurasi/run baru.
+Cakupan satu pertanyaan yang sah dapat dipakai sesi terkait meskipun status kesiapan
+seluruh run masih menunjukkan refleksi subkonsep lain belum lengkap.
+
+### Batas kualitas dan verifikasi
+
+Pencocokan kutipan literal tidak membuktikan entailment, ketepatan istilah bahasa
+Indonesia, validitas pedagogis atau keaslian persetujuan. Deklarasi review bukan
+pendeteksi bahasa. Ekstraksi PDF/formula dan dukungan makna tetap memerlukan review
+manusia. Model hanya memilih unit; tidak menghasilkan klaim/pertanyaan baru dan
+tidak menilai atau meloloskan tahap. Retrieval nyata dapat tidak menemukan kutipan
+meskipun validasi katalog berhasil; keluaran tetap terbatas saat itu.
+
+`pnpm test:development` memakai database pgvector kosong `flubot_test_*`, PDF bahasa
+Inggris sintetis, naskah Indonesia sintetis, embedding/model yang disuntikkan dan
+bukti berlabel tes. Suite mencakup preview tanpa penyimpanan, katalog terikat,
+penolakan indeks/run lain, kutipan hilang, scope salah, sumber privat/tidak terbit,
+review/model/fallback invalid, replay impor serentak, serta alur siswa non-fixture
+untuk hasil tervalidasi, output model invalid, tanpa sumber dan hasil stale.
+`pnpm test:dialogue` mempertahankan regresi timeout/retry/fallback/audit fixture.
+Ini bukan pengukuran kelancaran bahasa, relevansi model Ollama nyata, latensi CPU,
+beban kelas, atau kelayakan penelitian. Tidak ada bahan/persetujuan ahli yang dibuat
+oleh implementasi ini.

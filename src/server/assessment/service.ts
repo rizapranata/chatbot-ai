@@ -1,3 +1,4 @@
+import { studentEnrollment } from "../auth/student-access";
 import { assertConfiguration, configurationState } from "../run-readiness/core";
 import { developmentInstrumentAllowed } from "./admin";
 import { treatmentSnapshot, type TreatmentSnapshot } from "./posttest-policy";
@@ -183,7 +184,28 @@ async function owned(c: PoolClient, id: string, actor: Identity) {
     [id, actor.id],
   );
   if (!r.rows[0]) throw new AppError("NOT_FOUND", 404);
-  return r.rows[0];
+  const row = r.rows[0];
+  const membership = await studentEnrollment(c, row.enrollment_id, actor);
+  if (!membership.run_fixture) {
+    const cfg = (
+      await c.query(
+        "SELECT * FROM assessment_configs WHERE run_id=$1 AND phase=$2",
+        [membership.research_run_id, row.phase],
+      )
+    ).rows[0];
+    if (
+      !cfg ||
+      cfg.instrument_id !== row.instrument_id ||
+      !developmentInstrumentAllowed(
+        false,
+        row.payload,
+        cfg.allow_owner_draft,
+        row.phase,
+      )
+    )
+      throw new AppError("ASSESSMENT_BLOCKED", 409);
+  }
+  return row;
 }
 
 export async function accessAttempt(
@@ -270,6 +292,7 @@ export async function startAttempt(
       membership.class_fixture !== membership.run_fixture
     )
       throw new AppError("ASSESSMENT_BLOCKED", 409);
+    await studentEnrollment(c, enrollmentId, actor);
     const existing = (
       await c.query(
         "SELECT id FROM assessment_attempts WHERE enrollment_id=$1 AND phase=$2",
@@ -419,7 +442,7 @@ export async function listAssessments(
     await mode(c, env);
     const rows = await c.query(
       `SELECT e.research_run_id,r.is_fixture AS run_fixture,e.id AS enrollment_id,c.code AS class_code,r.code AS run_code,p.phase,a.id AS attempt_id,a.status,
-   (e.is_fixture=r.is_fixture AND c.is_fixture=r.is_fixture AND ac.is_fixture=r.is_fixture AND ac.enabled AND ((i.fixture AND r.is_fixture) OR (NOT i.fixture AND NOT r.is_fixture AND i.status='VALIDATED') OR (NOT i.fixture AND cfg.allow_owner_draft AND i.status='DRAFT' AND i.payload->'form'->>'phase'=p.phase)) AND clock_timestamp()>=cfg.opens_at AND clock_timestamp()<cfg.closes_at AND
+   (c.research_run_id=e.research_run_id AND ac.role='STUDENT' AND e.is_fixture=r.is_fixture AND c.is_fixture=r.is_fixture AND ac.is_fixture=r.is_fixture AND ac.enabled AND ((i.fixture AND r.is_fixture) OR (NOT i.fixture AND NOT r.is_fixture AND i.status='VALIDATED') OR (NOT i.fixture AND cfg.allow_owner_draft AND i.status='DRAFT' AND i.payload->'form'->>'phase'=p.phase)) AND clock_timestamp()>=cfg.opens_at AND clock_timestamp()<cfg.closes_at AND
      (p.phase='PRE' OR (EXISTS(SELECT 1 FROM posttest_releases rel WHERE rel.class_id=e.class_id AND rel.config_id=cfg.id AND clock_timestamp()>=rel.opens_at AND clock_timestamp()<rel.closes_at) AND EXISTS(SELECT 1 FROM assessment_attempts pre WHERE pre.enrollment_id=e.id AND pre.phase='PRE' AND pre.status<>'OPEN')))) AS ready
    FROM enrollments e JOIN accounts ac ON ac.id=e.account_id JOIN classes c ON c.id=e.class_id JOIN research_runs r ON r.id=e.research_run_id
    CROSS JOIN (VALUES ('PRE'),('POST')) AS p(phase)
@@ -430,7 +453,18 @@ export async function listAssessments(
       [actor.id],
     );
     for (const r of rows.rows) {
-      if (!r.run_fixture) r.ready = r.ready && (await configurationState(c, r.research_run_id)).assessmentReady;
+      if (!r.run_fixture)
+        r.ready =
+          r.ready &&
+          (await configurationState(c, r.research_run_id)).assessmentReady;
+      if (r.ready) {
+        try {
+          await studentEnrollment(c, r.enrollment_id, actor);
+        } catch (error) {
+          if (!(error instanceof AppError)) throw error;
+          r.ready = false;
+        }
+      }
     }
     return rows.rows.map((r) => ({
       enrollmentId: r.enrollment_id,

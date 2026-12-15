@@ -250,3 +250,25 @@ atau dependency tambahan. Konfigurasi POST saja sekarang belum membuka tes baru:
 guru/peneliti menetapkan release kelas lewat dashboard. Panduan lengkap dan urutan
 percobaan: [POSTTEST.md](POSTTEST.md). Konten alternatif/pembahasan belum tersedia
 akan tampil menunggu konten; posttest utama tetap bisa dicoba sesuai jadwal.
+
+
+## Verifikasi terisolasi 10B.6 — 15 Desember 2026
+
+Image produksi kode 10B lulus build dan startup dengan user non-root. Auth kini
+menunggu request nyata sebelum inisialisasi layanan saat prerender. Pengujian
+menggunakan container/DB baru tanpa volume aplikasi, bukan menjalankan ulang
+Compose pengguna. Browser berhasil resume sesi/bukti sesudah container aplikasi
+tes diganti dengan image perbaikan. HTTP harness membunuh proses worker materi
+saat job aktif lalu memverifikasi pemulihan oleh proses baru.
+
+Ini bukan bukti backup/restore atau upgrade volume pengguna berhasil. Compose
+lengkap terbaru, Windows/ARM64/perangkat pemilik belum diuji pada 10B.6. Jangan
+menggunakan nama project/volume produksi untuk reproduksi. Lihat
+[prosedur dan bukti serah terima](STAGE_10B_HANDOFF.md).
+
+Service/model Ollama aktual tersedia, tetapi probe embedding timeout dua kali
+pada mesin Docker 4 CPU/~3,82 GiB. Dialog browser memakai **stub eksplisit** untuk
+verifikasi perangkat lunak. Tidak ada rekomendasi kapasitas atau klaim mutu model.
+Jangan menjalankan build dan cold-start model bersamaan pada mesin terbatas;
+benchmark web/DB dan Ollama harus dipisah dalam Tahap 11. Tetap gunakan timeout
+aplikasi dan catat kegagalan, bukan melabelinya lulus.

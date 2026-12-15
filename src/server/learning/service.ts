@@ -1,3 +1,5 @@
+import { studentEnrollment } from "../auth/student-access";
+import { isDeepStrictEqual } from "node:util";
 import { configurationState } from "../run-readiness/core";
 import { dialogueSetup } from "../run-readiness/dialogue";
 import type { Stage } from "../../features/learning/contracts";
@@ -39,6 +41,8 @@ import type { PoolClient } from "pg";
 type Row = {
   id: string;
   enrollment_id: string;
+  config_id: string;
+  pretest_id: string;
   revision: number;
   state: LearningState;
   plan: ConceptPlan[];
@@ -58,6 +62,7 @@ async function context(
   identity: Identity,
   env: Environment,
 ) {
+  await studentEnrollment(c, enrollmentId, identity);
   const q = await c.query(
     `SELECT e.*,r.is_fixture AS run_fixture,a.is_fixture AS account_fixture, cl.is_fixture AS class_fixture, cfg.fixture AS config_fixture,cfg.id AS config_id,cfg.payload,cfg.opens_at,cfg.closes_at,
  (SELECT opens_at FROM assessment_configs WHERE run_id=e.research_run_id AND phase='POST') AS post_opens,
@@ -83,8 +88,12 @@ async function context(
   if (!parsed.success || parsed.data.fixture !== row.run_fixture)
     throw new AppError("LEARNING_BLOCKED", 409);
   const pack = parsed.data;
-  const setupReady = row.run_fixture || (await configurationState(c, row.research_run_id)).learningReady;
-  const writable = setupReady &&
+  const setupReady =
+    row.run_fixture ||
+    (await configurationState(c, row.research_run_id)).learningReady;
+  if (!setupReady) throw new AppError("LEARNING_PACKAGE_REQUIRED", 409);
+  const writable =
+    setupReady &&
     row.now >= row.opens_at &&
     row.now < row.closes_at &&
     (!row.post_opens || row.now < row.post_opens);
@@ -94,6 +103,66 @@ async function context(
     now: Date;
     writable: boolean;
   };
+}
+
+async function learningPre(
+  c: PoolClient,
+  enrollmentId: string,
+  pack: LearningPackage,
+) {
+  const pre = (
+    await c.query(
+      `SELECT a.id,a.results,a.instrument_id,i.fixture,
+      cfg.instrument_id AS configured_instrument
+    FROM assessment_attempts a JOIN instrument_versions i ON i.id=a.instrument_id
+    JOIN enrollments e ON e.id=a.enrollment_id
+    LEFT JOIN assessment_configs cfg ON cfg.run_id=e.research_run_id AND cfg.phase='PRE'
+    WHERE a.enrollment_id=$1 AND a.phase='PRE' AND a.status<>'OPEN' AND a.finalized_at IS NOT NULL`,
+      [enrollmentId],
+    )
+  ).rows[0];
+  if (
+    !pre?.results ||
+    pre.fixture !== pack.fixture ||
+    (!pack.fixture && pre.instrument_id !== pre.configured_instrument)
+  )
+    throw new AppError("LEARNING_PRE_REQUIRED", 409);
+  try {
+    return {
+      id: pre.id as string,
+      plan: buildPlan(pre.results as Results, pack),
+    };
+  } catch {
+    throw new AppError("LEARNING_PRE_REQUIRED", 409);
+  }
+}
+
+async function validateSession(
+  c: PoolClient,
+  row: Row,
+  configId: string,
+  pack: LearningPackage,
+) {
+  const pre = await learningPre(c, row.enrollment_id, pack);
+  if (
+    row.config_id !== configId ||
+    row.pretest_id !== pre.id ||
+    !isDeepStrictEqual(row.plan, pre.plan)
+  )
+    throw new AppError("LEARNING_PACKAGE_REQUIRED", 409);
+  // The approved non-fixture contract supports initial evidence only, even if extra
+  // prompt keys are present. A prompt is not authorization for another stage.
+  if (!pack.fixture) {
+    const initial = initialState(pre.plan, row.state.stageEnteredAt);
+    if (
+      row.state.stage !== initial.stage ||
+      row.state.conceptIndex !== 0 ||
+      row.state.targetIndex !== 0 ||
+      row.state.applicationIndex !== 0 ||
+      row.state.status !== "IN_PROGRESS"
+    )
+      throw new AppError("LEARNING_PACKAGE_REQUIRED", 409);
+  }
 }
 
 export async function dialogueReadiness(
@@ -106,7 +175,7 @@ export async function dialogueReadiness(
   if (pack.fixture)
     return { ready: true, reason: "Dialog uji sintetis tersedia." };
   const result = await dialogueSetup(c, runId, pack.version, qid, stage);
-  return { ready:result.ready, reason:result.reason };
+  return { ready: result.ready, reason: result.reason };
 }
 
 async function view(
@@ -129,7 +198,13 @@ async function view(
       row.enrollment_id,
     ])
   ).rows[0];
-  const dialogue = await dialogueReadiness(c, run.research_run_id, pack, qid, s.stage);
+  const dialogue = await dialogueReadiness(
+    c,
+    run.research_run_id,
+    pack,
+    qid,
+    s.stage,
+  );
   return {
     dialogueReady: dialogue.ready,
     dialogueReason: dialogue.reason,
@@ -193,23 +268,13 @@ export async function startLearning(
         [enrollmentId],
       )
     ).rows[0];
-    if (existing) return view(c, existing, ctx.writable, ctx.pack);
-    if (!ctx.writable) throw new AppError("LEARNING_BLOCKED", 409);
-    const pre = (
-      await c.query(
-        `SELECT a.id,a.results,i.fixture FROM assessment_attempts a JOIN instrument_versions i ON i.id=a.instrument_id WHERE a.enrollment_id=$1 AND a.phase='PRE' AND a.status<>'OPEN'`,
-        [enrollmentId],
-      )
-    ).rows[0];
-    // Real owner drafts cannot silently receive synthetic remediation priorities/material.
-    if (!pre?.results || pre.fixture !== ctx.pack.fixture)
-      throw new AppError("LEARNING_BLOCKED", 409);
-    let plan: ConceptPlan[];
-    try {
-      plan = buildPlan(pre.results as Results, ctx.pack);
-    } catch {
-      throw new AppError("LEARNING_BLOCKED", 409);
+    if (existing) {
+      await validateSession(c, existing, ctx.config_id, ctx.pack);
+      return view(c, existing, ctx.writable, ctx.pack);
     }
+    if (!ctx.writable) throw new AppError("LEARNING_BLOCKED", 409);
+    const pre = await learningPre(c, enrollmentId, ctx.pack);
+    const plan = pre.plan;
     const state = initialState(plan, ctx.now.toISOString());
     if (!ctx.pack.fixture) {
       if (!ctx.pack.prompts?.[questionId(state, plan)])
@@ -258,6 +323,7 @@ export async function accessLearning(
         [id],
       )
     ).rows[0];
+    await validateSession(c, row, ctx.config_id, ctx.pack);
     if (!command) return view(c, row, ctx.writable, ctx.pack);
     const hash = createHash("sha256")
       .update(JSON.stringify(command))
@@ -284,8 +350,10 @@ export async function accessLearning(
       time = ctx.now.toISOString();
     let result: ReturnType<typeof transition> | undefined;
     if (!ctx.pack.fixture) {
-      if (command.action === "media" || !ctx.pack.prompts?.[command.questionId])
-        throw new AppError("LEARNING_BLOCKED", 409);
+      if (command.action === "media")
+        throw new AppError("LEARNING_MEDIA_UNAVAILABLE", 409);
+      if (!ctx.pack.prompts?.[command.questionId])
+        throw new AppError("LEARNING_PACKAGE_REQUIRED", 409);
       row.state.draft = command.evidence;
       row.state.feedback =
         command.action === "submit"
@@ -437,59 +505,100 @@ export async function listLearning(
       [a.id],
     );
     const setup = new Map<string, boolean>();
-    for (const r of rows.rows) if (!r.run_fixture && !setup.has(r.research_run_id))
-      setup.set(r.research_run_id, (await configurationState(c, r.research_run_id)).learningReady);
-    return rows.rows.map((r) => {
-      let reason = "";
-      const pack = packageSchema.safeParse(r.payload);
-      if (r.mode !== env.APP_MODE) reason = "Mode database tidak sesuai.";
-      else if (
-        [r.is_fixture, r.account_fixture, r.class_fixture].some(
-          (f) => f !== r.run_fixture,
+    for (const r of rows.rows)
+      if (!r.run_fixture && !setup.has(r.research_run_id))
+        setup.set(
+          r.research_run_id,
+          (await configurationState(c, r.research_run_id)).learningReady,
+        );
+    return Promise.all(
+      rows.rows.map(async (r) => {
+        let reason = "";
+        const pack = packageSchema.safeParse(r.payload);
+        if (r.mode !== env.APP_MODE) reason = "Mode database tidak sesuai.";
+        else if (
+          [r.is_fixture, r.account_fixture, r.class_fixture].some(
+            (f) => f !== r.run_fixture,
+          )
         )
-      )
-        reason = "Akun, kelas dan run tidak kompatibel; hubungi pengelola.";
-      else if (r.study_group !== "EXPERIMENTAL")
-        reason = "Kegiatan kelompok kontrol belum diizinkan.";
-      else if (
-        !pack.success ||
-        r.config_fixture !== r.run_fixture ||
-        pack.data.fixture !== r.run_fixture
-      )
-        reason =
-          "Paket pembelajaran kompatibel dan jadwal belum dikonfigurasi.";
-      else if (!r.run_fixture && !setup.get(r.research_run_id))
-        reason = "Pasangan PRE/POST, paket atau urutan jadwal belum siap; hubungi pengelola.";
-      else if (!r.results || r.instrument_fixture !== r.run_fixture)
-        reason =
-          "Selesaikan pretest dengan instrumen kompatibel terlebih dahulu.";
-      else {
-        try {
-          buildPlan(r.results, pack.data);
-        } catch {
-          reason = "Pemetaan target belum lengkap; hubungi pengelola.";
+          reason = "Akun, kelas dan run tidak kompatibel; hubungi pengelola.";
+        else if (r.study_group !== "EXPERIMENTAL")
+          reason = "Kegiatan kelompok kontrol belum diizinkan.";
+        else if (
+          !pack.success ||
+          r.config_fixture !== r.run_fixture ||
+          pack.data.fixture !== r.run_fixture
+        )
+          reason =
+            "Paket pembelajaran kompatibel dan jadwal belum dikonfigurasi.";
+        else if (!r.run_fixture && !setup.get(r.research_run_id))
+          reason =
+            "Pasangan PRE/POST, paket atau urutan jadwal belum siap; hubungi pengelola.";
+        else if (!r.results || r.instrument_fixture !== r.run_fixture)
+          reason =
+            "Selesaikan pretest dengan instrumen kompatibel terlebih dahulu.";
+        else {
+          try {
+            buildPlan(r.results, pack.data);
+          } catch {
+            reason = "Pemetaan target belum lengkap; hubungi pengelola.";
+          }
+          if (
+            !reason &&
+            !r.session_id &&
+            (r.now < r.opens_at ||
+              r.now >= r.closes_at ||
+              (r.post_opens && r.now >= r.post_opens))
+          )
+            reason = "Jadwal belajar ditutup atau posttest sudah dibuka.";
         }
-        if (
-          !reason &&
-          !r.session_id &&
-          (r.now < r.opens_at ||
-            r.now >= r.closes_at ||
-            (r.post_opens && r.now >= r.post_opens))
-        )
-          reason = "Jadwal belajar ditutup atau posttest sudah dibuka.";
-      }
-      return {
-        enrollmentId: r.id as string,
-        classCode: r.code as string,
-        fixture: r.run_fixture as boolean,
-        ready: !reason,
-        reason:
-          reason ||
-          (r.run_fixture
-            ? "Uji kegiatan sintetis tersedia."
-            : "Bukti dapat disimpan. Evaluator belum tersedia; tahap tidak otomatis diloloskan."),
-      };
-    });
+        if (!reason) {
+          try {
+            await studentEnrollment(c, r.id, a);
+            await learningPre(
+              c,
+              r.id,
+              pack.success ? pack.data : packageSchema.parse(r.payload),
+            );
+            if (r.session_id) {
+              const session = (
+                await c.query<Row>(
+                  "SELECT * FROM learning_sessions WHERE id=$1",
+                  [r.session_id],
+                )
+              ).rows[0];
+              const cfg = (
+                await c.query(
+                  "SELECT id FROM learning_configs WHERE run_id=$1",
+                  [r.research_run_id],
+                )
+              ).rows[0];
+              await validateSession(
+                c,
+                session,
+                cfg.id,
+                packageSchema.parse(r.payload),
+              );
+            }
+          } catch (error) {
+            if (!(error instanceof AppError)) throw error;
+            reason =
+              "Identitas, enrollment, versi PRE atau paket sesi tidak sesuai; hubungi pengelola.";
+          }
+        }
+        return {
+          enrollmentId: r.id as string,
+          classCode: r.code as string,
+          fixture: r.run_fixture as boolean,
+          ready: !reason,
+          reason:
+            reason ||
+            (r.run_fixture
+              ? "Uji kegiatan sintetis tersedia."
+              : "Bukti dapat disimpan. Evaluator belum tersedia; tahap tidak otomatis diloloskan."),
+        };
+      }),
+    );
   });
 }
 
@@ -515,6 +624,7 @@ export async function learningDialogueContext(
       [id],
     )
   ).rows[0];
+  await validateSession(c, row, ctx.config_id, ctx.pack);
   return {
     actor: a,
     row,
@@ -525,7 +635,13 @@ export async function learningDialogueContext(
     budget: budgetFor(row.state, row.plan),
     writable: ctx.writable && row.state.status === "IN_PROGRESS",
     fixture: ctx.pack.fixture,
-    dialogue: await dialogueReadiness(c, owner.research_run_id, ctx.pack, questionId(row.state, row.plan), row.state.stage),
+    dialogue: await dialogueReadiness(
+      c,
+      owner.research_run_id,
+      ctx.pack,
+      questionId(row.state, row.plan),
+      row.state.stage,
+    ),
     rubricVersion: ctx.pack.version,
   };
 }

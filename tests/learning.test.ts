@@ -84,3 +84,8 @@ describe("learning machine AC01–04/08–10",()=>{
   for(const result of [{assessment:"PASS"},{assessment:"CORRECT",missing:[],sourceIds:[],needsReview:false},{assessment:"CORRECT",missing:[],sourceIds:[pack.version],needsReview:true}])expect(()=>transition(s,plan,pack,{},result,at)).toThrow();
  });
 });
+
+it("never applies synthetic transitions to a non-fixture package, even with a correct verdict",()=>{
+ const state=initialState(plan,at);
+ expect(()=>transition(state,plan,{...pack,fixture:false,version:"owner-v1",evaluator:"UNAVAILABLE"},{opinion:"evidence"},{assessment:"CORRECT",missing:[],sourceIds:["owner-v1"],needsReview:false},at)).toThrow("fixture package");
+});

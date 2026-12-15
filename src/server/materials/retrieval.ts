@@ -5,6 +5,8 @@ import { requireIdentity, type Identity } from "../auth/identity";
 import { AppError } from "../http/errors";
 import { searchSchema } from "./contracts";
 import { OllamaEmbedder, validateVectors, type Embedder } from "./ollama";
+import { transaction } from "../assessment/service";
+import { learningDialogueContext } from "../learning/service";
 
 export async function searchMaterials(
   db: Database,
@@ -37,7 +39,7 @@ export async function searchMaterials(
       throw new AppError("FORBIDDEN", 403);
   } else if (actor.role === "STUDENT") {
     const rows = await db.pool.query(
-      "SELECT s.state,s.plan FROM enrollments e JOIN learning_sessions s ON s.enrollment_id=e.id WHERE e.research_run_id=$1 AND e.account_id=$2",
+      "SELECT s.id,s.state,s.plan FROM enrollments e JOIN learning_sessions s ON s.enrollment_id=e.id WHERE e.research_run_id=$1 AND e.account_id=$2",
       [v.runId, actor.id],
     );
     const row = rows.rows[0];
@@ -50,6 +52,16 @@ export async function searchMaterials(
     // Retrieval must not reveal conceptual correction during initial elicitation.
     if (
       !["ANALYSIS", "CONCLUSION", "REFLECTION", "APPLICATION"].includes(v.stage)
+    )
+      throw new AppError("FORBIDDEN", 403);
+    const ctx = await transaction(db, (c) =>
+      learningDialogueContext(c, env, actor, row.id),
+    );
+    if (
+      !ctx.writable ||
+      ctx.runId !== v.runId ||
+      ctx.concept !== v.concept ||
+      ctx.row.state.stage !== v.stage
     )
       throw new AppError("FORBIDDEN", 403);
   }

@@ -1,6 +1,133 @@
 # Status implementasi FluBot
 
-Tanggal pembaruan: 14 Desember 2026 (Asia/Jakarta).
+Tanggal pembaruan: 15 Desember 2026 (Asia/Jakarta).
+
+## Tahap 10B.6 — verifikasi dan serah terima menuju Tahap 11
+
+**10B teknis terbatas selesai; siap memulai uji terpadu teknis Tahap 11 pada
+lingkungan terisolasi, belum siap aktivasi penelitian.** Matriks AC01–AC21,
+bukti, perbaikan, prosedur reproduksi dan pekerjaan lanjutan tersedia pada
+[STAGE_10B_HANDOFF.md](STAGE_10B_HANDOFF.md).
+
+Pada 15 Desember 2026 dijalankan satu putaran verifikasi dengan data sintetis,
+database kosong terpisah dan tanpa volume aplikasi. Unit/UI **88**, integrasi
+**93** (development 18, material-management 11, learning 10, dialogue 8,
+assessment 13, posttest 5, materials 8, monitoring 5, auth 15) lulus. Typecheck,
+lint dan whitespace lulus. Dua suite diulang secara terarah setelah timeout
+setup/worker ketika build berbagi sumber daya; kegagalan awal tetap dicatat.
+Harness HTTP production Docker lulus termasuk upload/replay/conflict, publikasi,
+indeks/binding, retry, SIGKILL/restart worker nyata dan penolakan PDF privat.
+
+Build produksi Docker/Turbopack lulus. Diagnostik random value saat prerender
+inisialisasi auth diperbaiki dengan menunggu request nyata melalui `connection()`;
+image perbaikan dan login/resume tidak lagi memunculkan diagnostik tersebut.
+Harness HTTP diperbaiki agar tidak memakai socket keep-alive kedaluwarsa saat
+menjalankan CLI sinkron. Tidak ada perubahan timeout atau guard aplikasi.
+Teks dependensi evaluator/media tidak lagi menganggapnya otomatis tersedia pada
+10B.6; perubahan copy akhir diverifikasi dengan 6 tes readiness/UI dan TypeScript,
+tanpa build berat tambahan.
+
+Browser Chromium desktop 1280×720 dan emulasi mobile 360×732 diuji: login keyboard,
+klik ganda mulai → satu sesi, save/submit evidence tanpa evaluasi, reload/resume
+setelah restart container, dialog naskah (stub), CONTROL ditolak, POST sebelum
+release ditolak, release guru dengan Enter, 15 butir POST mobile dikumpulkan dan
+hasil pulih setelah reload. Peneliti mempratinjau/unduh JSON lokal; DB tetap tidak
+memiliki konfigurasi dialog pada run preview. POST menyimpan snapshot
+`treatment_complete:false`; seluruh run tetap DRAFT. Bukti visual berada di
+[docs/evidence/10b6](evidence/10b6/).
+
+Docker 26.0.0/Linux x86_64 aktual dengan 4 CPU dan sekitar 3,82 GiB RAM tersedia.
+Ollama 0.40.21 serta model embeddinggemma/qwen3 tersedia, tetapi **dua percobaan
+embedding aktual timeout 30 detik**. Tidak ada klaim retrieval atau chat model
+aktual berhasil; seluruh kelulusan dialog browser memakai protokol sintetis yang
+dinyatakan. Tidak mengunduh/mengubah model pengguna atau memperpanjang timeout.
+
+Masih terblokir: evaluator/paket delapan tahap, media dan rentang ilmiah, naskah/
+instrumen/followup dengan bukti ahli nyata, serta K01–K07/M04 relevan. Belum diuji:
+35 pengguna/90 menit, kualitas bahasa/model nyata, backup/restore terpisah,
+perangkat fisik/lintas engine dan audit aksesibilitas lengkap. PRE browser penuh
+belum dijalankan (PRE diverifikasi lewat service/HTTP). Tahap 11 memeriksa dan
+menutup dependensi tersebut; bukan persetujuan penelitian, bukan aktivasi
+RESEARCH, dan bukan deploy otomatis. Database aplikasi tidak diubah.
+
+## Tahap 10B.5 — penyediaan konfigurasi dialog non-fixture
+
+Peneliti dapat menyiapkan/pratinjau JSON lokal melalui dashboard kesiapan dan
+mengunduhnya untuk operator. CLI `dialogue:configure sources` menyediakan katalog
+chunk sumber terikat; `validate` memeriksa tanpa menyimpan atau memanggil
+retrieval/model; `import` memeriksa ulang dan menyimpan immutable. Impor identik
+serentak aman, isi berbeda ditolak dengan alasan. Tidak ada hak mutasi konfigurasi
+baru untuk peneliti/guru, endpoint admin baru, atau migrasi skema baru.
+
+Konfigurasi non-fixture mensyaratkan deklarasi naskah bahasa Indonesia dan review
+kesesuaian makna terhadap sumber, reviewer/bukti ahli, versi naskah/rubrik,
+model/digest, unit unik dan fallback yang diizinkan. questionId harus ada di prompt
+paket dan sesuai konsep/target/tahap/indeks mesin. Kutipan harus persis di chunk
+indeks terikat yang PUBLISHED MATERIAL dengan provenance/tahap/subkonsep sesuai.
+Readiness siswa memeriksa ulang kontrak tersebut. Konfigurasi lama tanpa deklarasi
+review bahasa gagal tertutup; payload immutable tidak diedit otomatis.
+
+Arsitektur pemilihan unit disetujui, tahap terlindungi, kelompok, kuota klarifikasi,
+cutoff, timeout, retry, validasi keluaran dan audit tetap dipertahankan. PDF Inggris
+dapat mendukung naskah Indonesia yang ditinjau manusia. Tidak ada penerjemahan,
+verifikasi entailment, pengesahan ahli atau penilaian siswa otomatis. Pratinjau
+naskah secara eksplisit dibedakan dari retrieval/model nyata.
+
+Verifikasi 15 Desember 2026: `pnpm test` **88 tes / 16 file**, `pnpm test:development`
+**18 tes**, `pnpm test:dialogue` **8 tes**, `pnpm typecheck`, `pnpm lint` dan whitespace
+lulus. Integrasi memakai container PostgreSQL/pgvector sementara tanpa volume
+aplikasi dan database kosong terpisah. Tambahan mencakup preview tanpa persist,
+katalog, sumber indeks terikat run lain, kutipan hilang, sumber privat/tidak terbit,
+review/model/fallback/scope invalid, replay impor serentak, penggunaan siswa 10B.4,
+provider gagal dua percobaan, tanpa sumber, dan keluaran stale. Percobaan pertama
+menemukan kode dokumen sintetis tidak sesuai format; harness diperbaiki dan suite
+diulang sampai lulus pada database kosong baru.
+
+PDF/naskah/bukti review, embedding dan model dalam harness semuanya sintetis;
+belum mengukur kualitas bahasa, retrieval atau model Ollama nyata. UI diuji melalui
+render markup, belum browser interaktif; build produksi tidak diulang pada 10B.5.
+Tidak ada konfigurasi/publikasi/migrasi terhadap database aplikasi. Bahan nyata
+dan review ahli tetap harus disediakan pengelola. Prosedur serta batas kualitas:
+[DIALOGUE.md](DIALOGUE.md#tahap-10b5--penyiapan-non-fixture-oleh-pengelola).
+
+## Tahap 10B.4 — alur siswa non-fixture terbatas
+
+Dukungan DEVELOPMENT sesuai kontrak 10B.1/konfigurasi 10B.3 telah diperketat.
+Siswa EXPERIMENTAL dengan PRE final yang cocok dapat membuka satu sesi,
+menyimpan/mengirim bukti awal, memuat ulang, dan menggunakan dialog bila indeks,
+naskah, rubrik serta sumber untuk pertanyaan aktual terpenuhi. Submit bukti
+non-fixture tetap `UNASSESSABLE` tanpa skor, mastery, perpindahan tahap, prediksi
+baru atau pemakaian kuota bantuan. Dialog memiliki counter klarifikasi tersendiri.
+
+Audit guard 10B.1 dan hasil implementasi:
+
+| Guard | Hasil 10B.4 |
+| --- | --- |
+| G05–G11, G15 | Pemeriksaan bersama `studentEnrollment` memvalidasi ulang akun STUDENT aktif, masa berlaku/session login bila tersedia, pemilik enrollment, kelas dalam run, guru aktif, DRAFT dan provenance seluruh relasi. Berlaku saat mulai/resume/akses assessment dan learning. FK kelas/run existing dipertahankan; query menegaskan relasi tersebut. |
+| G13–G16 | PRE harus final dan versi instrumennya sama konfigurasi run non-fixture. Resume/save/dialog memeriksa pin PRE, config dan rencana sesi terhadap PRE/paket. Kesiapan 10B.3 tetap diperiksa; prompt tambahan tidak memberi izin tahap di luar kontrak pencatatan awal. |
+| G17–G18 | Evaluator kata kunci dan mesin transisi sintetis tetap fixture-only. Mesin menolak paket false meskipun diberi verdict CORRECT. Semua aksi media false ditolak dengan alasan operasional; rentang/media demo tidak digunakan. |
+| G19–G24 | Binding indeks immutable, provenance dokumen/index/config, versi rubrik, kutipan dan cakupan tahap tetap diperiksa. Retrieval siswa menggunakan validasi konteks learning yang sama, termasuk kelompok dan cutoff. Protected stage hanya pesan proses; keluaran invalid/terlambat tidak dinilai atau meloloskan tahap. |
+| G25–G29 | Impor pembahasan/followup non-fixture tetap ditunda ke tahap berikutnya. Release kelas, scope staf, label provenance, DRAFT-only, DB DEVELOPMENT dan isolasi harness dipertahankan. |
+
+Pesan server membedakan PRE tidak sesuai, paket/tahap tidak sesuai, dan media
+belum disetujui tanpa membocorkan kunci atau diagnosis. Autosave, command hash,
+revision/konflik tab, satu sesi/enrollment, resume setelah cutoff sebagai read-only,
+deadline assessment dan snapshot perlakuan tetap berlaku. CONTROL hanya mengikuti
+tes yang dirilis, tanpa akses remediasi. POST tidak menunggu ketuntasan learning.
+
+Verifikasi pada database PostgreSQL/pgvector sementara terpisah, tanpa volume/data
+aplikasi: unit/UI **86**, integrasi non-fixture **18**, regresi learning **10**,
+dialog **8**, assessment **13**, POST **5**, materi **8** tes lulus. Non-fixture
+mencakup HTTP dengan sesi autentikasi, save/replay/conflict/resume, media ditolak,
+PRE versi salah, pin PRE siswa lain, identitas nonaktif/kedaluwarsa, lintas kelas/run,
+kelompok CONTROL, dialog invalid/stale, release, cutoff dan deadline. Model,
+embedding, instrumen dan PDF dalam harness bersifat sintetis; hasil ini bukan
+validasi ilmiah atau uji kualitas model nyata. Tidak ada migrasi baru maupun
+perubahan database aplikasi. Pembelajaran penuh/evaluator/media resmi tetap
+menunggu bahan dan keputusan pengelola (lihat serah terima 10B.6); RESEARCH belum diaktifkan.
+
+Typecheck, lint, whitespace dan build produksi `pnpm build --webpack` lulus.
+Tidak ada perubahan UI yang memerlukan verifikasi browser pada tahap ini.
 
 ## Tahap 10B.3 — konfigurasi non-fixture dan kesiapan run
 

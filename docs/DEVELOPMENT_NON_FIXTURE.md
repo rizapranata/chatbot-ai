@@ -178,6 +178,28 @@ existing menutup penulisan kegiatan; tidak diperpanjang otomatis. Pembahasan dan
 followup tetap mengikuti prasyarat konten existing, tidak dihasilkan dari AI;
 paket followup non-fixture belum diperluas pada 10B.
 
+## Batas akses siswa — 10B.4
+
+Server memeriksa ulang identitas/enrollment aktif dan konsistensi kelas/run pada
+mulai, resume, save/submit, dialog dan retrieval. Sesi belajar harus tetap terikat
+pada PRE final dengan versi instrumen konfigurasi run, paket dan rencana awalnya.
+Siswa CONTROL tetap dapat mengikuti PRE/POST sesuai jadwal dan release, tetapi
+remediasi tidak tersedia bagi kelompok tersebut.
+
+- `LEARNING_PRE_REQUIRED`: selesaikan PRE pada run yang benar; bila sudah final,
+  minta operator memeriksa versi instrumen dan hasilnya. Jangan menyalin hasil
+  dari run atau siswa lain.
+- `LEARNING_PACKAGE_REQUIRED`: minta pengelola memeriksa paket, pasangan instrumen,
+  urutan jadwal serta pin sesi. Konfigurasi immutable; tidak ada override tahap.
+- `LEARNING_MEDIA_UNAVAILABLE`: media non-fixture belum disetujui. Media demo atau
+  penambahan prompt tidak membuka tahap selanjutnya.
+
+Pencatatan awal tidak mensyaratkan model/evaluator tersedia. Dialog memiliki
+prasyarat indeks/naskah/sumber tersendiri dan tidak menggantikan evaluator.
+`UNASSESSABLE` berarti belum dapat dinilai, bukan salah, lulus, ataupun mastery.
+Setelah cutoff POST, sesi belajar yang sah tetap dapat dibaca; penulisan dan
+retrieval materi belajar ditutup. Membuka ulang assessment tidak mereset deadline.
+
 ## Verifikasi ulang
 
 `pnpm test:development` memerlukan `DATABASE_URL` ke PostgreSQL/pgvector **kosong**
@@ -247,3 +269,37 @@ versi/run baru, bukan mengubah sumber atau menghitung ulang hasil lama. Attempt
 existing tetap dapat diakses; konfigurasi lama yang tidak memenuhi pemeriksaan
 baru tidak mendapat izin memulai tindakan baru. Seluruh bahan dalam tes adalah
 sintetis pada database terisolasi, bukan konfigurasi penelitian.
+
+
+## Penyediaan dialog — 10B.5
+
+Di dashboard peneliti tersedia **Siapkan naskah dialog untuk operator**: baca JSON
+lokal, periksa pin dan pratinjau, lalu unduh. Operator memakai subcommand
+`dialogue:configure sources`, `validate`, lalu `import` melalui stdin privat.
+Lihat [prosedur, kontrak review bahasa dan batas kualitas](DIALOGUE.md#tahap-10b5--penyiapan-non-fixture-oleh-pengelola).
+Naskah Indonesia dan review kesesuaian terhadap sumber wajib dinyatakan; PDF Inggris
+boleh dipakai dengan kutipan asli. Pratinjau bukan retrieval/model nyata. Tidak ada
+penerjemahan otomatis, aktivasi evaluator atau perubahan hak pengelola.
+
+
+## Serah terima operasional — 10B.6
+
+Rangkaian konfigurasi sampai POST telah diverifikasi dalam lingkungan terisolasi.
+Gunakan [matriks dan prosedur 10B.6](STAGE_10B_HANDOFF.md) untuk memilih suite,
+menyiapkan browser sintetis, membedakan actual/stub, menjalankan worker serta
+menyimpan bukti. Jangan menjalankan harness pada database aplikasi atau melewati
+pemeriksaan database kosong. Build, cold-start model dan suite ber-timeout pendek
+sebaiknya dijalankan berurutan pada mesin terbatas; kegagalan tetap dicatat sebelum
+memilih pengulangan yang beralasan.
+
+Sesudah impor, periksa kesiapan, login siswa, tunggu ack sebelum reload dan periksa
+revision/counter. Retry memakai commandId yang sama; jangan membuat versi/run baru
+hanya karena respons belum diterima. Restart worker bukan restart jalur siswa.
+Impor/pin/release immutable tidak diperbaiki melalui UPDATE manual. Jika bahan
+atau model tidak tersedia, pertahankan pesan keterbatasan dan pencatatan
+UNASSESSABLE; jangan memasang provider sintetis untuk pemakaian penelitian.
+
+10B menyediakan jalur DEVELOPMENT terbatas. Evaluator/media/paket seluruh tahap
+masih menunggu bahan dan persetujuan, bukan otomatis dibuka oleh selesainya 10B.6.
+Masuk uji teknis Tahap 11 tidak mengubah DRAFT menjadi ACTIVE dan tidak menggantikan
+validasi ahli, keputusan penelitian, benchmark ataupun backup/restore.

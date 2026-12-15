@@ -1,4 +1,5 @@
 "use client";
+import { DialoguePreparation } from "./dialogue-preparation";
 import { PackagePreparation } from "./package-preparation";
 import { useState } from "react";
 import Link from "next/link";
@@ -335,8 +336,8 @@ export function ReadinessPanel({ data }: { data: RunReadiness }) {
               Operator mengimpor melalui{" "}
               <code>pnpm development:configure learning</code> dengan runId{" "}
               <code>{run.id}</code>, opensAt, closesAt dan package. Evaluator
-              harus UNAVAILABLE. Paket seluruh tahap dan media masih bergantung
-              pada 10B.6.
+              harus UNAVAILABLE. Paket seluruh tahap dan media masih menunggu bahan serta persetujuan
+              pengelola.
             </p>
             {data.role === "RESEARCHER" && (
               <PackagePreparation
@@ -348,6 +349,7 @@ export function ReadinessPanel({ data }: { data: RunReadiness }) {
           </section>
           <section className="dash-panel">
             <h2>Materi dan referensi dialog/rubrik</h2>
+            {data.role === "RESEARCHER" && <DialoguePreparation key={run.id} runId={run.id} indexId={run.index?.id} rubricVersion={run.learning?.version} locked={!!run.dialogue} />}
             <p>
               Indeks terikat:{" "}
               {run.index

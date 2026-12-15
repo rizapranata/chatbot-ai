@@ -1,3 +1,4 @@
+import { validateConfiguration } from "../dialogue/configuration";
 import type { PoolClient } from "pg";
 import { configSchema, protectedStage } from "../dialogue/policy";
 import type { Stage } from "../../features/learning/contracts";
@@ -10,7 +11,9 @@ export async function dialogueSetup(c: PoolClient, runId: string, version: strin
   const compatible = !!row?.index_id && row.fixture === false && parsed.success && !parsed.data.fixture &&
     parsed.data.runId === runId && parsed.data.indexId === row.index_id && parsed.data.rubricVersion === version;
   if (!compatible || !parsed.success) return { ready:false, reason:"Indeks, versi naskah, rubrik dan bukti validasi dialog belum kompatibel.", config:null, missing:[] as string[] };
-  const cfg = parsed.data;
+  let cfg;
+  try { cfg = await validateConfiguration(c, parsed.data); }
+  catch { return {ready:false, reason:"Konfigurasi naskah, review bahasa, cakupan pertanyaan atau dukungan sumber tidak sah; operator perlu memvalidasi ulang.", config:null, missing:[] as string[]}; }
   const chunks = (await c.query(`SELECT c.id,c.content,c.concept,c.stages FROM material_chunks c JOIN material_documents d ON d.id=c.document_id
     WHERE c.index_id=$1 AND NOT d.fixture AND d.status='PUBLISHED' AND d.purpose='MATERIAL'`, [row.index_id])).rows;
   const required = questionId ? (stage && protectedStage(stage) ? [] : [questionId]) :

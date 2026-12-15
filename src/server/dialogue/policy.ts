@@ -11,10 +11,10 @@ const support = z
   
 export const unitSchema = z
   .object({
-    id: z.string().min(1).max(80),
-    questionId: z.string().min(1).max(200),
+    id: z.string().trim().min(1).max(80),
+    questionId: z.string().trim().min(1).max(200),
     stage: z.enum(stages),
-    text: z.string().min(1).max(1500),
+    text: z.string().trim().min(1).max(1500),
     support: z.array(support).min(1).max(3),
     fallback: z.boolean(),
   })
@@ -24,22 +24,30 @@ export const configSchema = z
   .object({
     runId: z.uuid(),
     indexId: z.uuid(),
-    version: z.string().min(1).max(80),
+    version: z.string().trim().min(1).max(80),
     fixture: z.boolean(),
-    model: z.string().min(1).max(120),
+    model: z.string().trim().min(1).max(120),
     digest: z.string().regex(/^[a-f0-9]{64}$/),
     fallbackText: z
       .literal(
         "Sumber belum dapat diproses. Catat bukti yang sudah kamu miliki; jawaban belum dapat dinilai.",
       )
       .optional(),
-    rubricVersion: z.string().min(1).max(100),
-    reviewedBy: z.string().min(1),
-    expertEvidence: z.array(z.string().min(1)).min(1),
+    rubricVersion: z.string().trim().min(1).max(100),
+    reviewedBy: z.string().trim().min(1),
+    expertEvidence: z.array(z.string().trim().min(1)).min(1),
+    responseLanguage: z.literal("id").optional(),
+    sourceAlignmentReviewed: z.literal(true).optional(),
     claimsAndQuestionsApproved: z.literal(true),
     units: z.array(unitSchema).min(1).max(200),
   })
-  .strict();
+  .strict()
+  .superRefine((v, ctx) => {
+    if (!v.fixture && (v.responseLanguage !== "id" || !v.sourceAlignmentReviewed))
+      ctx.addIssue({code: "custom", path: ["sourceAlignmentReviewed"], message: "Naskah bahasa Indonesia dan review kesesuaian makna dengan sumber wajib dinyatakan."});
+    if (new Set(v.units.map(u => u.id)).size !== v.units.length)
+      ctx.addIssue({code: "custom", path: ["units"], message: "ID unit harus unik."});
+  });
 export type DialogueConfig = z.infer<typeof configSchema>;
 export const outputSchema = z
   .object({

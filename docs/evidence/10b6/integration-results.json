@@ -1,0 +1,83 @@
+{
+  "date": "2026-12-15",
+  "timezone": "Asia/Jakarta",
+  "synthetic": true,
+  "modelProvider": "stub",
+  "runs": [
+    {
+      "suite": "development",
+      "exit": 0,
+      "seconds": 51.2,
+      "expectedTests": 18
+    },
+    {
+      "suite": "material-management",
+      "exit": 0,
+      "seconds": 57.3,
+      "expectedTests": 11
+    },
+    {
+      "suite": "learning",
+      "exit": 0,
+      "seconds": 36.3,
+      "expectedTests": 10
+    },
+    {
+      "suite": "dialogue",
+      "exit": 1,
+      "seconds": 52.6,
+      "expectedTests": 8
+    },
+    {
+      "suite": "dialogue",
+      "retry": true,
+      "exit": 0,
+      "seconds": 55.7,
+      "expectedTests": 8
+    },
+    {
+      "suite": "assessment",
+      "retry": false,
+      "exit": 1,
+      "seconds": 67.2,
+      "expectedTests": 13
+    },
+    {
+      "suite": "assessment",
+      "retry": true,
+      "exit": 0,
+      "seconds": 56.5,
+      "expectedTests": 13
+    },
+    {
+      "suite": "posttest",
+      "retry": false,
+      "exit": 0,
+      "seconds": 21.1,
+      "expectedTests": 5
+    },
+    {
+      "suite": "materials",
+      "retry": false,
+      "exit": 0,
+      "seconds": 13.0,
+      "expectedTests": 8
+    },
+    {
+      "suite": "monitoring",
+      "retry": false,
+      "exit": 0,
+      "seconds": 9.0,
+      "expectedTests": 5
+    },
+    {
+      "suite": "auth",
+      "retry": false,
+      "exit": 0,
+      "seconds": 14.6,
+      "expectedTests": 15
+    }
+  ],
+  "finalPassedIntegrationTests": 93,
+  "note": "Durations are harness wall times, not model latency or a load benchmark."
+}
