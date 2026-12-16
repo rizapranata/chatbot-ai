@@ -1,6 +1,54 @@
 # Status implementasi FluBot
 
-Tanggal pembaruan: 15 Desember 2026 (Asia/Jakarta).
+Tanggal pembaruan: 16 Desember 2026 (Asia/Jakarta).
+
+## Tindak lanjut protokol yang telah disahkan
+
+`JAWABAN_KONFIRMASI.MD` telah disahkan pemilik menggantikan aturan PRD/DECISIONS
+yang bertentangan. Persetujuan menuju RESEARCH sudah diberikan. Status implementasi,
+keputusan K01–K07/M04, bukti baru dan hambatan ada di
+[RESEARCH_PROTOCOL_STATUS.md](RESEARCH_PROTOCOL_STATUS.md). RESEARCH belum aktif:
+evaluator/transisi non-fixture dan jalur aktivasi belum selesai; lokasi bukti validasi
+bahan yang dijanjikan pengguna belum diterima. Bagian Tahap 11 di bawah adalah
+riwayat pengujian sebelum pengesahan/perubahan protokol, bukan penolakan izin terbaru.
+
+## Tahap 11 — verifikasi terpadu, belum siap penelitian
+
+**Belum layak aktivasi penelitian.** Hasil aktual, matriks AC01–AC21, metrik dan
+checklist keputusan tersedia di [STAGE_11_READINESS.md](STAGE_11_READINESS.md).
+Tidak ada deploy, aktivasi RESEARCH, perubahan database aplikasi pengguna, atau
+pengesahan keputusan/bahan ilmiah. Seluruh run pengujian tetap DRAFT.
+
+Typecheck dan build produksi Docker lulus; build native gagal dua kali karena
+sandbox menolak port proses CSS Turbopack. Domain/UI 88/88 lulus. Integrasi putaran
+awal 97/98 lulus (termasuk 5 fondasi); assessment 12/13 dan pengulangan pada DB baru
+juga 12/13, dengan kegagalan berbeda (worker CLI timeout, lalu query readiness
+statement timeout). **Assessment belum lulus penuh**, timeout tidak dilonggarkan.
+
+Browser Chromium: PRE 15 butir, learning save/submit UNASSESSABLE/chat stub/reload,
+release guru dan POST mobile 15 butir/submit/reload terverifikasi. Percobaan klik
+radio cepat gagal, kemudian harness ack-per-tier lulus; risiko interaksi cepat tetap
+tercatat. Ini belum delapan tahap atau video aktual non-fixture.
+
+Uji web/DB ulang 35 akun selesai dalam 117,411 s, 1.925 request; 0 error tak terduga
+atau timeout, 35 penolakan media 409 sesuai guard. p95 login 494 ms, autosave lengkap
+327 ms, submit 192 ms. Chat memakai stub: queue peak 2, RUNNING peak 1; bukan
+throughput Ollama atau soak 90 menit. Percobaan sebelumnya melewati cutoff POST
+(28 learning ditolak) disimpan terpisah, tidak dihitung kelulusan kapasitas.
+
+SIGKILL/start app tes: health pulih 5,03 s; 35 sesi/evidence/hasil tetap utuh.
+Backup/restore ke DB baru dan storage terpisah: hash 33 tabel dan 1 PDF cocok,
+35 sesi HTTP kembali lulus. Belum disaster recovery lintas host/offsite atau
+kebijakan backup harian/RPO/RTO penelitian. Hasil probe Ollama terpisah ada dalam
+laporan/bukti Tahap 11: embedding cold 24,27 s; chat cold timeout, dua berikutnya
+berhasil. Baseline hangat qwen3 35/35 berurutan, p50/p95 1,913/4,585 s, throughput
+0,440 respons/s; bukan kapasitas 35 inferensi serentak atau validasi RAG/ahli.
+
+Checklist membedakan bahan yang sudah diterima tetapi belum tervalidasi dari
+keputusan belum disahkan. `JAWABAN_KONFIRMASI.MD` menawarkan 45 menit/tes, tiga
+pertemuan, video setelah POST, retensi 5 tahun dan target 40; isinya berkonflik
+dengan register aktif dan sebagian dengan dirinya sendiri. Belum diperlakukan
+sebagai izin mengubah protokol. K01–K07/M04 dan persetujuan ahli tetap gerbang.
 
 ## Tahap 10B.6 — verifikasi dan serah terima menuju Tahap 11
 

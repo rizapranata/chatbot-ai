@@ -1,7 +1,8 @@
 import { instrumentSchema, type Instrument } from "../assessment/instrument";
 import { packageSchema } from "../learning/plan";
+import { validMeetings, type Meeting } from "../research/protocol";
 
-export type Window = { opens_at: Date; closes_at: Date };
+export type Window = { opens_at: Date; closes_at: Date; meeting_windows?: Meeting[] | null };
 export type AssessmentConfig = Window & {
   id: string; instrument_id: string; phase: "PRE" | "POST";
   duration_seconds: number; allow_owner_draft: boolean; payload: unknown;
@@ -41,6 +42,9 @@ export function learningReady(payload: unknown, pre: unknown) {
       ["ORIENTATION", "REFLECTION"].every(stage => !!pack.prompts?.[`${concept}:shared:${stage}:0`]));
 }
 export function learningWindowReady(w: Window) {
+  if (w.meeting_windows) return validMeetings(w.meeting_windows) &&
+    Date.parse(w.meeting_windows[0].opensAt) === +w.opens_at &&
+    Date.parse(w.meeting_windows.at(-1)!.closesAt) === +w.closes_at;
   const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(d);
   return validWindow(w) && day(w.opens_at) === day(w.closes_at);
 }

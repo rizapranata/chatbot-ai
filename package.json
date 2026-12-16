@@ -20,6 +20,7 @@
     "assessment:configure": "tsx scripts/assessment.ts configure",
     "assessment:worker": "tsx scripts/assessment-worker.ts",
     "test:assessment": "vitest run --config vitest.assessment.config.mts",
+    "test:research-protocol": "vitest run --config vitest.research-protocol.config.mts",
     "development:configure": "tsx scripts/development-configure.ts",
     "learning:fixture": "tsx scripts/learning-fixture.ts",
     "test:development": "vitest run --config vitest.development.config.mts",

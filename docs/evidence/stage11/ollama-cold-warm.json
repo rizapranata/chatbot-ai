@@ -1,0 +1,161 @@
+{
+  "version": {
+    "version": "0.40.21"
+  },
+  "models": [
+    {
+      "name": "qwen3:0.6b",
+      "model": "qwen3:0.6b",
+      "modified_at": "2026-12-07T11:17:58.1035835Z",
+      "size": 522653767,
+      "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+      "details": {
+        "parent_model": "",
+        "format": "gguf",
+        "family": "qwen3",
+        "families": [
+          "qwen3"
+        ],
+        "parameter_size": "751.63M",
+        "quantization_level": "Q4_K_M",
+        "context_length": 40960,
+        "embedding_length": 1024,
+        "runner": "ggml"
+      },
+      "capabilities": [
+        "completion",
+        "tools",
+        "thinking"
+      ]
+    },
+    {
+      "name": "embeddinggemma:latest",
+      "model": "embeddinggemma:latest",
+      "modified_at": "2026-12-07T04:28:40.055693369Z",
+      "size": 621875917,
+      "digest": "85462619ee721b466c5927d109d4cb765861907d5417b9109caebc4e614679f1",
+      "details": {
+        "parent_model": "embeddinggemma:300m-bf16",
+        "format": "gguf",
+        "family": "gemma3",
+        "families": [
+          "gemma3"
+        ],
+        "parameter_size": "307.58M",
+        "quantization_level": "BF16",
+        "context_length": 2048,
+        "embedding_length": 768,
+        "runner": "ggml"
+      },
+      "capabilities": [
+        "embedding"
+      ]
+    }
+  ],
+  "concurrency": 1,
+  "queue": "No client queue; sequential probe, not 35-user inference test",
+  "timeoutMs": 30000,
+  "summary": {
+    "embed": {
+      "n": 3,
+      "successful": 3,
+      "errors": 0,
+      "timeouts": 0,
+      "successP50Ms": 182.5860070000017,
+      "successP95Ms": 24270.549566,
+      "attemptP50Ms": 182.5860070000017,
+      "attemptP95Ms": 24270.549566
+    },
+    "chat": {
+      "n": 3,
+      "successful": 2,
+      "errors": 0,
+      "timeouts": 1,
+      "successP50Ms": 1086.087996999995,
+      "successP95Ms": 10812.251977,
+      "attemptP50Ms": 10812.251977,
+      "attemptP95Ms": 33831.759507
+    }
+  },
+  "results": [
+    {
+      "kind": "embed",
+      "model": "embeddinggemma:latest",
+      "run": 0,
+      "ms": 24270.549566,
+      "status": 200,
+      "timeout": false,
+      "evalCount": null,
+      "evalDurationNs": null,
+      "tokensPerSecond": null,
+      "loadDurationNs": 24109254619,
+      "dimensions": 768,
+      "error": null
+    },
+    {
+      "kind": "embed",
+      "model": "embeddinggemma:latest",
+      "run": 1,
+      "ms": 101.26976600000125,
+      "status": 200,
+      "timeout": false,
+      "evalCount": null,
+      "evalDurationNs": null,
+      "tokensPerSecond": null,
+      "loadDurationNs": 4970855,
+      "dimensions": 768,
+      "error": null
+    },
+    {
+      "kind": "embed",
+      "model": "embeddinggemma:latest",
+      "run": 2,
+      "ms": 182.5860070000017,
+      "status": 200,
+      "timeout": false,
+      "evalCount": null,
+      "evalDurationNs": null,
+      "tokensPerSecond": null,
+      "loadDurationNs": 886761,
+      "dimensions": 768,
+      "error": null
+    },
+    {
+      "kind": "chat",
+      "model": "qwen3:0.6b",
+      "run": 0,
+      "ms": 33831.759507,
+      "status": 0,
+      "timeout": true,
+      "error": "TimeoutError"
+    },
+    {
+      "kind": "chat",
+      "model": "qwen3:0.6b",
+      "run": 1,
+      "ms": 10812.251977,
+      "status": 200,
+      "timeout": false,
+      "evalCount": 64,
+      "evalDurationNs": 2161351000,
+      "tokensPerSecond": 29.61110897767184,
+      "loadDurationNs": 7320702865,
+      "dimensions": null,
+      "error": null
+    },
+    {
+      "kind": "chat",
+      "model": "qwen3:0.6b",
+      "run": 2,
+      "ms": 1086.087996999995,
+      "status": 200,
+      "timeout": false,
+      "evalCount": 32,
+      "evalDurationNs": 1020922000,
+      "tokensPerSecond": 31.344216306436728,
+      "loadDurationNs": 1292823,
+      "dimensions": null,
+      "error": null
+    }
+  ]
+}

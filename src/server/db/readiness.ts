@@ -37,8 +37,10 @@ export async function verifyDatabase(
       to_regclass('public.material_chunks') IS NOT NULL AND
       to_regclass('public.run_material_indexes') IS NOT NULL AND
       to_regclass('public.material_search_audits') IS NOT NULL AND
-      EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='assessment_attempts' AND column_name='scoring_version') AND
-      EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='assessment_configs' AND column_name='allow_owner_draft')
+      (SELECT count(*) = 4 FROM pg_attribute WHERE attrelid=to_regclass('public.assessment_attempts') AND NOT attisdropped AND attname IN ('scoring_version','protocol_version','shuffle_seed','option_order')) AND
+      EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('public.assessment_configs') AND NOT attisdropped AND attname='allow_owner_draft') AND
+      EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('public.research_runs') AND NOT attisdropped AND attname='protocol_version') AND
+      EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('public.learning_configs') AND NOT attisdropped AND attname='meeting_windows')
     ) AS ready FROM database_environment WHERE id = 1
   `);
   if (

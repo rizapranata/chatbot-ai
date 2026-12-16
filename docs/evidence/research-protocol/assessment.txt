@@ -1,0 +1,10 @@
+$ vitest run --config vitest.assessment.config.mts
+
+ RUN  v5.1.2 <workspace>
+
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+   Start at  19:30:37
+   Duration  13.41s (tests 90%, import 7%, transform 3%)
+

@@ -5,6 +5,7 @@ import { requireDevelopmentDatabase, type Environment } from "../../config/env";
 import { verifyDatabase } from "../db/readiness";
 import { checksum, instrumentSchema, isOwnerDraft } from "./instrument";
 import { phaseSchema } from "../../features/assessment/contracts";
+import { approvedProtocol, researchProtocol } from "../research/protocol";
 
 export async function importInstrument(
   db: Database,
@@ -61,10 +62,12 @@ export async function configureAssessment(
   return transaction(db, async (client) => {
     // Explicit DEVELOPMENT configuration; no research activation or relabeling.
     const allowed = await client.query(
-      "SELECT i.payload,r.is_fixture FROM research_runs r,instrument_versions i WHERE r.id=$1 AND i.id=$2 AND r.status='DRAFT' FOR UPDATE OF r",
+      "SELECT i.payload,r.is_fixture,r.protocol_version FROM research_runs r,instrument_versions i WHERE r.id=$1 AND i.id=$2 AND r.status='DRAFT' FOR UPDATE OF r",
       [c.runId, c.instrumentId],
     );
     const pack = allowed.rows[0]?.payload;
+    if (approvedProtocol(allowed.rows[0]?.protocol_version) && c.durationSeconds !== researchProtocol.assessmentSeconds)
+      throw new Error("Approved protocol requires 2700 seconds per test");
     if (
       !pack ||
       !developmentInstrumentAllowed(

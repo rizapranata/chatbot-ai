@@ -8,6 +8,7 @@ import type { Database } from "../db/connection";
 import { verifyDatabase } from "../db/readiness";
 import { accounts, classes, enrollments, researchRuns, provisioningAudits } from "../db/schema";
 import { createAuth } from "./factory";
+import { approvedProtocol } from "../research/protocol";
 
 export const provisioningInput = z
   .object({
@@ -75,6 +76,8 @@ export async function provisionAccount(
         .where(eq(researchRuns.id, classroom.researchRunId));
       if (!run || run.isFixture !== data.fixture || run.status !== "DRAFT")
         throw new Error("Compatible draft run required.");
+      if (approvedProtocol(run.protocolVersion) && data.group !== "EXPERIMENTAL")
+        throw new Error("Approved protocol only enrolls the experimental group.");
       const [enrollment] = await tx
         .select()
         .from(enrollments)

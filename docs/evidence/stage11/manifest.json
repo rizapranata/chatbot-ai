@@ -1,0 +1,95 @@
+{
+  "date": "2026-12-15",
+  "timezone": "Asia/Jakarta",
+  "commit": "d014f02fb7b96df75bcc37ff132efc613f372df8",
+  "image": "sha256:31e4151b7eeae16ffe724461b8fda2b0b72356f7895796f0aa91f043c95bc012",
+  "host": {
+    "cpu": "Intel Core i5-7360U 2.30 GHz",
+    "ramBytes": 8589934592,
+    "architecture": "x86_64"
+  },
+  "docker": {
+    "cpus": 4,
+    "ramBytes": 4105351168,
+    "architecture": "x86_64"
+  },
+  "domain": {
+    "passed": 88,
+    "files": 16
+  },
+  "foundation": {
+    "passed": 5
+  },
+  "build": {
+    "native": "failed twice (port binding denied)",
+    "docker": "passed"
+  },
+  "researchActivated": false,
+  "deployed": false,
+  "applicationSourceChanged": false,
+  "artifacts": {
+    "backup-before-hashes.json": {
+      "bytes": 4373,
+      "sha256": "77b0c4d30331c1d4fe18074f392cf28b3d5853415c6cd39b7fe566f312196b8f"
+    },
+    "browser-e2e.json": {
+      "bytes": 829,
+      "sha256": "9e1a23acb7c6df9f1f44501aa84150ab5e74114ff990a42135319141d8e373c3"
+    },
+    "integration-summary.json": {
+      "bytes": 1728,
+      "sha256": "80ce0b7e2bfff77574943a722f4ed5e93737d3858a1ba300af0be54821e56701"
+    },
+    "learning-resume.png": {
+      "bytes": 89669,
+      "sha256": "8db7dc40237ae405d3e5d8f8dda69da493716f6dee66a1ea2313e6657dd644e8"
+    },
+    "load-cutoff.json": {
+      "bytes": 294308,
+      "sha256": "52526ff477a5fac007bcf19b6196d8d1a91a262d1ddc054cb86570e0b04ca392"
+    },
+    "load-web-db.json": {
+      "bytes": 317400,
+      "sha256": "02c703bc6b6ca94c28a6b7bf5b6662a04690228df5086f027de3c47666e43172"
+    },
+    "ollama-cold-warm.json": {
+      "bytes": 3877,
+      "sha256": "3e79a808fd8a16abf765a5eb5cba55c3c203cd06cb484d2e888da2ebfcf8b25b"
+    },
+    "ollama-warm35.json": {
+      "bytes": 12537,
+      "sha256": "fb6d525797ffcaab1e125b6734e80ed46b3188e8cd41e8d8dd787aae85c33397"
+    },
+    "posttest-mobile.png": {
+      "bytes": 44674,
+      "sha256": "86d0019d52cbe6277a4b7d5db371eda550a2ba3f3d4da6033dd5bd645d7d6e67"
+    },
+    "recovery.json": {
+      "bytes": 629,
+      "sha256": "cec50099aaefe87649549899850573888dc3399d18abd6f2834aa06ee359b58e"
+    },
+    "restart-http.json": {
+      "bytes": 107,
+      "sha256": "9e9a82f5bf97c97ae7667a1326eb082a1e83165d4eb7620b8add9e20d783aadf"
+    },
+    "restore-after-hashes.json": {
+      "bytes": 4373,
+      "sha256": "77b0c4d30331c1d4fe18074f392cf28b3d5853415c6cd39b7fe566f312196b8f"
+    },
+    "restore-http.json": {
+      "bytes": 107,
+      "sha256": "db0d60d596ecd47de02e015f2786ce50f4c74f6efef7948ceae436cfbd6d25a1"
+    }
+  },
+  "finalChecks": {
+    "typecheck": "passed",
+    "harnessEslint": "passed",
+    "diffCheck": "passed",
+    "restoredPdfReadable": true,
+    "restoredRunState": {
+      "DRAFT": 3
+    },
+    "databaseMode": "DEVELOPMENT",
+    "postgresql": "16.10"
+  }
+}

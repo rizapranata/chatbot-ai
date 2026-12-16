@@ -27,6 +27,7 @@ export const learningConfigs = pgTable(
     payload: jsonb("payload").$type<LearningPackage>().notNull(),
     opensAt: timestamp("opens_at", { withTimezone: true }).notNull(),
     closesAt: timestamp("closes_at", { withTimezone: true }).notNull(),
+    meetingWindows: jsonb("meeting_windows").$type<import("../research/protocol").Meeting[]>(),
   },
   (t) => [
     check("learning_window", sql`${t.closesAt}>${t.opensAt}`),

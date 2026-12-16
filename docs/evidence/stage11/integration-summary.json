@@ -1,0 +1,96 @@
+[
+  {
+    "suite": "auth",
+    "passed": 15,
+    "failed": 0,
+    "total": 15,
+    "success": true,
+    "failures": []
+  },
+  {
+    "suite": "assessment",
+    "passed": 12,
+    "failed": 1,
+    "total": 13,
+    "success": false,
+    "failures": [
+      {
+        "name": "assessment transactions and privacy scheduled CLI closes a due attempt with no HTTP requests",
+        "messages": [
+          "worker process ETIMEDOUT"
+        ]
+      }
+    ]
+  },
+  {
+    "suite": "development",
+    "passed": 18,
+    "failed": 0,
+    "total": 18,
+    "success": true,
+    "failures": []
+  },
+  {
+    "suite": "learning",
+    "passed": 10,
+    "failed": 0,
+    "total": 10,
+    "success": true,
+    "failures": []
+  },
+  {
+    "suite": "materials",
+    "passed": 8,
+    "failed": 0,
+    "total": 8,
+    "success": true,
+    "failures": []
+  },
+  {
+    "suite": "dialogue",
+    "passed": 8,
+    "failed": 0,
+    "total": 8,
+    "success": true,
+    "failures": []
+  },
+  {
+    "suite": "posttest",
+    "passed": 5,
+    "failed": 0,
+    "total": 5,
+    "success": true,
+    "failures": []
+  },
+  {
+    "suite": "monitoring",
+    "passed": 5,
+    "failed": 0,
+    "total": 5,
+    "success": true,
+    "failures": []
+  },
+  {
+    "suite": "material-management",
+    "passed": 11,
+    "failed": 0,
+    "total": 11,
+    "success": true,
+    "failures": []
+  },
+  {
+    "suite": "assessment-retry",
+    "passed": 12,
+    "failed": 1,
+    "total": 13,
+    "success": false,
+    "failures": [
+      {
+        "name": "assessment transactions and privacy access timeout competes with manual submit without losing unanswered items",
+        "messages": [
+          "PostgreSQL statement timeout during readiness query"
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,12 @@
+{
+  "synthetic": true,
+  "login": true,
+  "fastEditsDuringDelayedSave": true,
+  "delayMs": 900,
+  "reloadPreservesAnswer": true,
+  "preItemsSubmitted": 15,
+  "finalStatus": "SUBMITTED",
+  "finalResultsRestricted": true,
+  "finalItems": 0,
+  "finalPlan": 0
+}

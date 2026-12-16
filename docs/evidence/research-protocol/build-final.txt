@@ -1,0 +1,181 @@
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 821B 0.0s done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1
+#2 DONE 1.5s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 CACHED
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 821B 0.0s done
+#1 DONE 0.0s
+
+#4 [internal] load build definition from Dockerfile
+#4 DONE 0.0s
+
+#5 [internal] load metadata for docker.io/library/node:22-bookworm-slim
+#5 DONE 1.7s
+
+#6 [internal] load .dockerignore
+#6 transferring context: 603B 0.0s done
+#6 DONE 0.0s
+
+#7 [stage-0 1/9] FROM docker.io/library/node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
+#7 DONE 0.0s
+
+#8 [internal] load build context
+#8 transferring context: 183.34kB 0.3s done
+#8 DONE 0.3s
+
+#9 [stage-0 3/9] RUN npm install --global pnpm@11.5.0
+#9 CACHED
+
+#10 [stage-0 4/9] COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+#10 CACHED
+
+#11 [stage-0 5/9] RUN --mount=type=cache,id=flubot-pnpm,target=/pnpm/store     pnpm install --frozen-lockfile --store-dir=/pnpm/store --fetch-timeout=300000
+#11 CACHED
+
+#12 [stage-0 6/9] COPY scripts/docker/ensure-swc.mjs ./scripts/docker/ensure-swc.mjs
+#12 CACHED
+
+#13 [stage-0 2/9] WORKDIR /app
+#13 CACHED
+
+#14 [stage-0 7/9] RUN --mount=type=cache,id=flubot-npm,target=/root/.npm     node scripts/docker/ensure-swc.mjs
+#14 CACHED
+
+#15 [stage-0 8/9] COPY . .
+#15 DONE 0.7s
+
+#16 [stage-0 9/9] RUN pnpm build && mkdir -p /app/private-materials && chown -R node:node /app/.next /app/private-materials
+#16 3.290 $ next build
+#16 6.752 ▲ Next.js 16.4.6 (Turbopack)
+#16 8.457 ✓ Running next.config.ts took 1698ms
+#16 8.553 - Cache Components enabled
+#16 8.553 - Partial Prefetching enabled
+#16 8.553 - Experiments (use with caution):
+#16 8.553   ✓ agentFeedback
+#16 8.553 
+#16 8.724   Creating an optimized production build ...
+#16 81.55 ✓ Compiled successfully in 73s
+#16 81.61   Running TypeScript ...
+#16 100.1 ✓ Finished writing to filesystem cache in 18.5s
+#16 128.2   Finished TypeScript in 47s ...
+#16 128.2   Collecting page data using 3 workers ...
+#16 135.2   Generating static pages using 3 workers (0/26) ...
+#16 135.3   Generating static pages using 3 workers (6/26) 
+#16 135.5   Generating static pages using 3 workers (12/26) 
+#16 135.9   Generating static pages using 3 workers (19/26) 
+#16 136.9 ✓ Generating static pages using 3 workers (26/26) in 1728ms
+#16 137.0 Turbopack build encountered 2 warnings:
+#16 137.0 ./src/server/materials/storage.ts:10:26
+#16 137.0 Warning: Dynamic filesystem access causes tracing of the whole project
+#16 137.0   [90m 8 |[0m   );
+#16 137.0   [90m 9 |[0m   [36mawait[0m mkdir(root, { recursive: [36mtrue[0m, mode: [35m0o700[0m });
+#16 137.0 [33m[1m>[0m [90m10 |[0m   [36mconst[0m resolved = [36mawait[0m realpath(root),
+#16 137.0   [90m   |[0m                          [33m[1m^^^^^^^^^^^^^^[0m
+#16 137.0   [90m11 |[0m     pub = path.resolve([32m"public"[0m);
+#16 137.0   [90m12 |[0m   [36mlet[0m actualPub = pub;
+#16 137.0   [90m13 |[0m   [36mtry[0m {
+#16 137.0 
+#16 137.0 Static analysis determined that this filesystem access causes the whole project to be traced and included in the output.
+#16 137.0 This is usually unintentional and leads to all source files (including the public folder) to be deployed as part of the server code.
+#16 137.0 This can slow down deployments or lead to failures when size limits are exceeded.
+#16 137.0 To resolve this, you can
+#16 137.0 - make sure the path is statically scoped to some subfolder, for example path.join(process.cwd(), 'data', bar), or
+#16 137.0 - only use them in development, or
+#16 137.0 - opt out by adding an ignore comment to the highlighted call: fs.realpath(/*turbopackIgnore: true*/ ...), or
+#16 137.0 - remove them.
+#16 137.0 
+#16 137.0 Import trace:
+#16 137.0   App Route:
+#16 137.0     ./src/server/materials/storage.ts
+#16 137.0     ./src/server/materials/management-http.ts
+#16 137.0     ./src/app/api/research/materials/route.ts
+#16 137.0 
+#16 137.0 
+#16 137.0 ./src/server/materials/storage.ts:6:16
+#16 137.0 Warning: Dynamic filesystem access causes tracing of the whole project
+#16 137.0   [90m 4 |[0m
+#16 137.0   [90m 5 |[0m [36mexport[0m [36masync[0m [36mfunction[0m storageRoot() {
+#16 137.0 [33m[1m>[0m [90m 6 |[0m   [36mconst[0m root = path.resolve(
+#16 137.0   [90m   |[0m                [33m[1m^^^^^^^^^^^^[0m
+#16 137.0 [33m[1m>[0m [90m 7 |[0m     process.env.[33mMATERIAL_STORAGE_DIR[0m ?? [32m"private-materials"[0m,
+#16 137.0   [90m   |[0m [33m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+#16 137.0 [33m[1m>[0m [90m 8 |[0m   );
+#16 137.0   [90m   |[0m [33m[1m^^^[0m
+#16 137.0   [90m 9 |[0m   [36mawait[0m mkdir(root, { recursive: [36mtrue[0m, mode: [35m0o700[0m });
+#16 137.0   [90m10 |[0m   [36mconst[0m resolved = [36mawait[0m realpath(root),
+#16 137.0   [90m11 |[0m     pub = path.resolve([32m"public"[0m);
+#16 137.0 
+#16 137.0 Static analysis determined that this filesystem access causes the whole project to be traced and included in the output.
+#16 137.0 This is usually unintentional and leads to all source files (including the public folder) to be deployed as part of the server code.
+#16 137.0 This can slow down deployments or lead to failures when size limits are exceeded.
+#16 137.0 To resolve this, you can
+#16 137.0 - make sure the path is statically scoped to some subfolder, for example path.join(process.cwd(), 'data', bar), or
+#16 137.0 - only use them in development, or
+#16 137.0 - opt out by adding an ignore comment to the highlighted call: path.resolve(/*turbopackIgnore: true*/ ...), or
+#16 137.0 - remove them.
+#16 137.0 
+#16 137.0 Import trace:
+#16 137.0   App Route:
+#16 137.0     ./src/server/materials/storage.ts
+#16 137.0     ./src/server/materials/management-http.ts
+#16 137.0     ./src/app/api/research/materials/route.ts
+#16 137.0 
+#16 137.0 
+#16 137.0   Finalizing page optimization ...
+#16 137.2 
+#16 137.2 Route (app)
+#16 137.2 ┌ ○ /
+#16 137.2 ├ ○ /_not-found
+#16 137.2 ├ ƒ /api/[...path]
+#16 137.2 ├ ƒ /api/accounts/[id]
+#16 137.2 ├ ƒ /api/assessments
+#16 137.2 ├ ƒ /api/auth/[...authPath]
+#16 137.2 ├ ƒ /api/classes/[id]
+#16 137.2 ├ ƒ /api/dashboard
+#16 137.2 ├ ƒ /api/dialogue
+#16 137.2 ├ ƒ /api/enrichment
+#16 137.2 ├ ƒ /api/followups
+#16 137.2 ├ ƒ /api/health
+#16 137.2 ├ ƒ /api/learning
+#16 137.2 ├ ƒ /api/materials/search
+#16 137.2 ├ ƒ /api/monitoring
+#16 137.2 ├ ƒ /api/posttest-results
+#16 137.2 ├ ƒ /api/posttest-schedules
+#16 137.2 ├ ƒ /api/research/materials
+#16 137.2 ├ ◐ /guru
+#16 137.2 ├ ◐ /guru/konfigurasi
+#16 137.2 ├ ◐ /login
+#16 137.2 ├ ◐ /peneliti
+#16 137.2 ├ ◐ /peneliti/konfigurasi
+#16 137.2 ├ ◐ /peneliti/materi
+#16 137.2 ├ ◐ /siswa
+#16 137.2 ├ ◐ /siswa/belajar
+#16 137.2 ├ ◐ /siswa/tes
+#16 137.2 └ ◐ /siswa/tindak-lanjut
+#16 137.2 
+#16 137.2 
+#16 137.2 ƒ Proxy (Middleware)
+#16 137.2 
+#16 137.2 ○  (Static)             prerendered as static content
+#16 137.2 ◐  (Partial Prerender)  prerendered as static HTML with dynamic server-streamed content
+#16 137.2 ƒ  (Dynamic)            server-rendered on demand
+#16 137.2 
+#16 DONE 139.0s
+
+#17 exporting to image
+#17 exporting layers
+#17 exporting layers 1.1s done
+#17 writing image sha256:53d2721ac386a4bdf7c77b5f760fe43ed88464b5f83643e9b3890466009bfae4 done
+#17 naming to docker.io/library/flubot-protocol-verification:latest 0.0s done
+#17 DONE 1.5s
+
+What's Next?
+  View a summary of image vulnerabilities and recommendations → docker scout quickview

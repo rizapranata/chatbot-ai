@@ -3,7 +3,7 @@ import { instrumentReady, pairReady, learningReady, learningWindowReady, ordered
 import { AppError } from "../http/errors";
 
 export async function configurationState(c: PoolClient, runId: string) {
-  const run = (await c.query("SELECT id,code,status,is_fixture FROM research_runs WHERE id=$1", [runId])).rows[0];
+  const run = (await c.query("SELECT id,code,status,is_fixture,protocol_version FROM research_runs WHERE id=$1", [runId])).rows[0];
   const assessments = (await c.query<AssessmentConfig>("SELECT cfg.*,i.payload FROM assessment_configs cfg JOIN instrument_versions i ON i.id=cfg.instrument_id WHERE cfg.run_id=$1", [runId])).rows;
   const pre = assessments.find(a => a.phase === "PRE"), post = assessments.find(a => a.phase === "POST");
   const learning = (await c.query<Window & { id: string; fixture: boolean; payload: unknown }>("SELECT * FROM learning_configs WHERE run_id=$1", [runId])).rows[0];

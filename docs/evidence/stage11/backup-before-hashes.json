@@ -1,0 +1,134 @@
+{
+  "drizzle.__drizzle_migrations": {
+    "rows": 12,
+    "sha256": "f5f9a098a4c33bc727303eaed777600979244a7d6aa351c49bacff63003b90a7"
+  },
+  "public.accounts": {
+    "rows": 41,
+    "sha256": "b99498282466b0a20cba368c7a67ff8168927dfb998b578378a00b6b85b17683"
+  },
+  "public.assessment_attempts": {
+    "rows": 37,
+    "sha256": "47622d3878b63b635d82c2d1287cac85c3f2429735389225939fdf2bf9766b9d"
+  },
+  "public.assessment_configs": {
+    "rows": 4,
+    "sha256": "5caaae2bef0bc8a072d45850346d1869555ec97c1337f4721295f84d80218b1a"
+  },
+  "public.auth_credential": {
+    "rows": 41,
+    "sha256": "7e7b03ccee576023164ce023c2e7573f18d26e09892f651632fbd5cf091a8483"
+  },
+  "public.auth_session": {
+    "rows": 35,
+    "sha256": "38fba44a00fcd86f71d0ffacfca494840cdc7ec64a3248b9fabf089f44e9827e"
+  },
+  "public.auth_user": {
+    "rows": 41,
+    "sha256": "36d89bb0ab5422c7adf8643ef61baafe79d20dda9798bfff7050900951cfc6c4"
+  },
+  "public.auth_verification": {
+    "rows": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "public.classes": {
+    "rows": 3,
+    "sha256": "e1baeff90f2cc87e1fe3fd458287a458005c5996e9b5a500335b6f405815f8e9"
+  },
+  "public.database_environment": {
+    "rows": 1,
+    "sha256": "7e85b0f7af9557c835fc36e2bda7149b10aebf1371655c63a3c0a5cdd2cbdd82"
+  },
+  "public.dialogue_configs": {
+    "rows": 1,
+    "sha256": "422c631cdb94b85b3f0c581c5cf1a992287012aa03832b7582723fd3b093bb84"
+  },
+  "public.dialogue_turns": {
+    "rows": 35,
+    "sha256": "e9aaf960058fe369a7fbd98552c4da04af43f25221c23c1df779ca73e4b5a0c1"
+  },
+  "public.enrollments": {
+    "rows": 39,
+    "sha256": "aa98ed82d2fed0f18118449c7c785266ed63295afca30fd57375f3fc7c15ef5d"
+  },
+  "public.followup_attempts": {
+    "rows": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "public.instrument_versions": {
+    "rows": 2,
+    "sha256": "0c8d1f9763bd7104e8f7c202aa798cce2797442c4378d8b40a71dadc53aca100"
+  },
+  "public.learning_configs": {
+    "rows": 2,
+    "sha256": "3d4fadd33061fe97101883e32ebb04f1d177ba2e1d3ccb9a280a61827b0cff4b"
+  },
+  "public.learning_events": {
+    "rows": 70,
+    "sha256": "1ed01b89080a0aec2b8251bd42412aa7aa347d16e47a161e45aafdec98fb4286"
+  },
+  "public.learning_sessions": {
+    "rows": 35,
+    "sha256": "4e8c6aa4fe1cabcdd9d70b81882ef9ea0ecfde2dd8191b99e6457439a2359d06"
+  },
+  "public.login_throttle": {
+    "rows": 36,
+    "sha256": "69576a620d52aacbcf9e926a0096cc9ba4adbacdc38b9d1b889dcc6c1fcd9cfc"
+  },
+  "public.material_chunks": {
+    "rows": 1,
+    "sha256": "29960daff5f234a0f0425e42c61fa838111095899b06e36f2a1b3e173f87e65e"
+  },
+  "public.material_documents": {
+    "rows": 1,
+    "sha256": "109562c7d450998906f40fc6bc1a496cc729341ebe47aa1296fdd8df3281b985"
+  },
+  "public.material_drafts": {
+    "rows": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "public.material_indexes": {
+    "rows": 1,
+    "sha256": "558cb4d932c0f6efe0ba7c327c2c125e91dfb04c01d44ce39b2b2c89a6ed78de"
+  },
+  "public.material_jobs": {
+    "rows": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "public.material_search_audits": {
+    "rows": 35,
+    "sha256": "b0c9c2048639f6a0e32d0d2f5678e5ec412be9e0636a2acf4b3c15a994f861db"
+  },
+  "public.monitoring_notes": {
+    "rows": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "public.participant_identities": {
+    "rows": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "public.participation_sessions": {
+    "rows": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "public.posttest_packages": {
+    "rows": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "public.posttest_releases": {
+    "rows": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "public.provisioning_audits": {
+    "rows": 47,
+    "sha256": "0fb320b18724ab555503280202868391a01107f7cd7a8ec9dd85adfa2bd0a640"
+  },
+  "public.research_runs": {
+    "rows": 3,
+    "sha256": "a63aeda99361afa924db6ea938a585d44f70b1edd05e2e5b8575d9b17ca1d4ac"
+  },
+  "public.run_material_indexes": {
+    "rows": 1,
+    "sha256": "47ca475eae42fb06a5925265a8e6bb3195c3237c1cc10630263ca3959c437e8b"
+  }
+}

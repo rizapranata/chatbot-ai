@@ -25,6 +25,7 @@ import {
   type Row,
 } from "./service";
 import { sourcesAvailable, type PosttestContent } from "./posttest-content";
+import { approvedProtocol } from "../research/protocol";
 
 async function ownedPost(c: PoolClient, id: string, actor: Identity) {
   const row = (
@@ -34,6 +35,7 @@ async function ownedPost(c: PoolClient, id: string, actor: Identity) {
     )
   ).rows[0];
   if (!row) throw new AppError("NOT_FOUND", 404);
+  if (approvedProtocol(row.protocol_version)) throw new AppError("FORBIDDEN", 403);
   if (row.status === "OPEN") throw new AppError("ASSESSMENT_BLOCKED", 409);
   return row as Row & { research_run_id: string };
 }

@@ -2,7 +2,8 @@ import { studentEnrollment } from "../auth/student-access";
 import { assertConfiguration, configurationState } from "../run-readiness/core";
 import { developmentInstrumentAllowed } from "./admin";
 import { treatmentSnapshot, type TreatmentSnapshot } from "./posttest-policy";
-import { randomInt } from "node:crypto";
+import { randomInt, randomBytes } from "node:crypto";
+import { approvedProtocol, seededOrder, type OptionOrder } from "../research/protocol";
 import type { PoolClient } from "pg";
 import type { Database } from "../db/connection";
 import type { Environment } from "../../config/env";
@@ -25,6 +26,9 @@ import {
 } from "./scoring";
 
 export type Row = {
+  protocol_version?: string | null;
+  shuffle_seed?: string | null;
+  option_order?: OptionOrder;
   treatment_snapshot?: TreatmentSnapshot | null;
   scoring_version: ScoringVersion;
   id: string;
@@ -149,6 +153,7 @@ export function view(row: Row, time: Date): AttemptView {
     currentIndex: row.current_index,
     fixture: row.payload.fixture,
     instrumentStatus: row.payload.status,
+    resultsRestricted: approvedProtocol(row.protocol_version),
     // Never serialize key, correct flags, categories, subtypes, private results or validation metadata.
     items: open
       ? row.item_order.map((id) => {
@@ -168,13 +173,17 @@ export function view(row: Row, time: Date): AttemptView {
                   },
                 }
               : {}),
-            answers: i.answers.map((o) => ({ id: o.id, text: o.text })),
-            reasons: i.reasons.map((o) => ({ id: o.id, text: o.text })),
+            answers: (row.option_order?.[id]?.answers ?? i.answers.map(o => o.id)).map(id => {
+              const o = i.answers.find(o => o.id === id)!; return { id: o.id, text: o.text };
+            }),
+            reasons: (row.option_order?.[id]?.reasons ?? i.reasons.map(o => o.id)).map(id => {
+              const o = i.reasons.find(o => o.id === id)!; return { id: o.id, text: o.text };
+            }),
           };
         })
       : [],
     responses: open ? row.responses : {},
-    plan: row.results ? learningPlan(row.results) : [],
+    plan: row.results && !approvedProtocol(row.protocol_version) ? learningPlan(row.results) : [],
   };
 }
 
@@ -281,7 +290,7 @@ export async function startAttempt(
     await mode(c, env);
     const membership = (
       await c.query(
-        `SELECT e.*,r.is_fixture AS run_fixture,ac.is_fixture AS account_fixture,cl.is_fixture AS class_fixture FROM enrollments e JOIN accounts ac ON ac.id=e.account_id AND ac.enabled AND ac.role='STUDENT' JOIN classes cl ON cl.id=e.class_id JOIN research_runs r ON r.id=e.research_run_id WHERE e.id=$1 AND e.account_id=$2 FOR UPDATE OF e`,
+        `SELECT e.*,r.protocol_version,r.is_fixture AS run_fixture,ac.is_fixture AS account_fixture,cl.is_fixture AS class_fixture FROM enrollments e JOIN accounts ac ON ac.id=e.account_id AND ac.enabled AND ac.role='STUDENT' JOIN classes cl ON cl.id=e.class_id JOIN research_runs r ON r.id=e.research_run_id WHERE e.id=$1 AND e.account_id=$2 FOR UPDATE OF e`,
         [enrollmentId, actor.id],
       )
     ).rows[0];
@@ -382,11 +391,26 @@ export async function startAttempt(
       )
         throw new AppError("ASSESSMENT_BLOCKED", 409);
     }
-    const order = shuffled(
+    const seed = approvedProtocol(membership.protocol_version) ? randomBytes(32).toString("hex") : null;
+    let order = shuffled(
       (config.payload as Instrument).items.map((i) => i.id),
       previous,
       config.payload.form?.consecutiveGroups,
     );
+    const options: OptionOrder = {};
+    if (seed) {
+      const pack = config.payload as Instrument, groups = pack.form?.consecutiveGroups ?? [];
+      const grouped = new Set(groups.flat());
+      const blocks = [...groups, ...pack.items.filter(i => !grouped.has(i.id)).map(i => [i.id])];
+      let keys = seededOrder(blocks.map((_,i) => String(i)), seed, `${phase}:items`);
+      if (previous && keys.flatMap(k => blocks[Number(k)]).every((id,i) => previous![i] === id))
+        keys = [...keys.slice(1), keys[0]];
+      order = keys.flatMap(k => blocks[Number(k)]);
+      for (const item of pack.items) options[item.id] = {
+        answers: seededOrder(item.answers.map(o => o.id), seed, `${phase}:${item.id}:answers`),
+        reasons: seededOrder(item.reasons.map(o => o.id), seed, `${phase}:${item.id}:reasons`),
+      };
+    }
     const deadline = new Date(
       Math.min(
         time.getTime() + config.duration_seconds * 1000,
@@ -411,7 +435,7 @@ export async function startAttempt(
           )
         : null;
     const inserted = await c.query(
-      `INSERT INTO assessment_attempts(enrollment_id,phase,instrument_id,item_order,started_at,deadline,treatment_snapshot) VALUES($1,$2,$3,$4::jsonb,$5,$6,$7::jsonb) RETURNING *`,
+      `INSERT INTO assessment_attempts(enrollment_id,phase,instrument_id,item_order,started_at,deadline,treatment_snapshot,protocol_version,shuffle_seed,option_order) VALUES($1,$2,$3,$4::jsonb,$5,$6,$7::jsonb,$8,$9,$10::jsonb) RETURNING *`,
       [
         enrollmentId,
         phase,
@@ -420,6 +444,9 @@ export async function startAttempt(
         time,
         deadline,
         JSON.stringify(snapshot),
+        membership.protocol_version ?? null,
+        seed,
+        JSON.stringify(options),
       ],
     );
     return view({ ...inserted.rows[0], payload: config.payload }, time);
@@ -441,7 +468,7 @@ export async function listAssessments(
   return transaction(db, async (c) => {
     await mode(c, env);
     const rows = await c.query(
-      `SELECT e.research_run_id,r.is_fixture AS run_fixture,e.id AS enrollment_id,c.code AS class_code,r.code AS run_code,p.phase,a.id AS attempt_id,a.status,
+      `SELECT e.research_run_id,r.protocol_version,r.is_fixture AS run_fixture,e.id AS enrollment_id,c.code AS class_code,r.code AS run_code,p.phase,a.id AS attempt_id,a.status,
    (c.research_run_id=e.research_run_id AND ac.role='STUDENT' AND e.is_fixture=r.is_fixture AND c.is_fixture=r.is_fixture AND ac.is_fixture=r.is_fixture AND ac.enabled AND ((i.fixture AND r.is_fixture) OR (NOT i.fixture AND NOT r.is_fixture AND i.status='VALIDATED') OR (NOT i.fixture AND cfg.allow_owner_draft AND i.status='DRAFT' AND i.payload->'form'->>'phase'=p.phase)) AND clock_timestamp()>=cfg.opens_at AND clock_timestamp()<cfg.closes_at AND
      (p.phase='PRE' OR (EXISTS(SELECT 1 FROM posttest_releases rel WHERE rel.class_id=e.class_id AND rel.config_id=cfg.id AND clock_timestamp()>=rel.opens_at AND clock_timestamp()<rel.closes_at) AND EXISTS(SELECT 1 FROM assessment_attempts pre WHERE pre.enrollment_id=e.id AND pre.phase='PRE' AND pre.status<>'OPEN')))) AS ready
    FROM enrollments e JOIN accounts ac ON ac.id=e.account_id JOIN classes c ON c.id=e.class_id JOIN research_runs r ON r.id=e.research_run_id
@@ -470,6 +497,7 @@ export async function listAssessments(
       enrollmentId: r.enrollment_id,
       classCode: r.class_code,
       runCode: r.run_code,
+      resultsRestricted: approvedProtocol(r.protocol_version),
       phase: r.phase,
       attemptId: r.attempt_id,
       status: r.status,

@@ -1,5 +1,6 @@
 "use client";
 import { PosttestResult } from "./posttest-result";
+import { EnrichmentVideos } from "./enrichment";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { complete, type AssessmentEntry, type AttemptView, type Command, type Phase, type TierResponse } from "../contracts";
@@ -18,10 +19,12 @@ export function AssessmentWorkspace({followup=false}:{followup?:boolean}){
  const [draft,setDraft]=useState<TierResponse>(empty),[busy,setBusy]=useState(false),[error,setError]=useState(""),[paused,setPaused]=useState(false);
  const [tick,setTick]=useState(0),[confirm,setConfirm]=useState(false),[ack,setAck]=useState("");
  const [clockOffset,setClockOffset]=useState(0);
- const lock=useRef(false),focusRef=useRef<HTMLHeadingElement>(null);
+ const [pendingAction,setPendingAction]=useState<Command["action"]|null>(null);
+ const lock=useRef(false),editVersion=useRef(0),focusRef=useRef<HTMLHeadingElement>(null);
+ function editDraft(patch:Partial<TierResponse>){editVersion.current++;setDraft(previous=>({...previous,...patch}));}
  const current=attempt?.items[attempt.currentIndex];
  const dirty=!!current&&JSON.stringify(draft)!==JSON.stringify(attempt?.responses[current.id]??empty);
- const adopt=useCallback((value:AttemptView)=>{setClockOffset(Date.parse(value.serverNow)-Date.now());setTick(Date.now());setAttempt(value);setDraft(value.items[value.currentIndex]?value.responses[value.items[value.currentIndex].id]??empty:empty);},[]);
+ const adopt=useCallback((value:AttemptView,preserveDraft=false)=>{setClockOffset(Date.parse(value.serverNow)-Date.now());setTick(Date.now());setAttempt(value);if(!preserveDraft)setDraft(value.items[value.currentIndex]?value.responses[value.items[value.currentIndex].id]??empty:empty);},[]);
  const load=useCallback(async()=>{
   setError("");setPaused(false);setBusy(true);lock.current=true;
   try{const id=new URLSearchParams(window.location.search).get("attempt");if(id)adopt(await api<AttemptView>(endpoint+"?id="+encodeURIComponent(id)));else if(followup) throw new Error("Pilih tindak lanjut dari hasil posttest.");else setEntries(await api<AssessmentEntry[]>("/api/assessments"));}
@@ -50,8 +53,10 @@ export function AssessmentWorkspace({followup=false}:{followup?:boolean}){
  }
  const mutate=useCallback(async(command:Command)=>{
   if(!attempt||lock.current)return;lock.current=true;setBusy(true);setError("");setAck("");
-  try{const value=await api<AttemptView>(`${endpoint}?id=${attempt.id}`,command,"PATCH");adopt(value);setAck(value.status==="OPEN"?`Tersimpan · revisi ${value.revision}`:"Pengumpulan tercatat di server.");setConfirm(false);if(command.action==="navigate")setTimeout(()=>focusRef.current?.focus(),0);}
-  catch(e){setPaused(true);setError(e instanceof Error?e.message:"Belum tersimpan. Periksa koneksi.");}finally{lock.current=false;setBusy(false);}
+  setPendingAction(command.action);
+  const sentEditVersion=editVersion.current;
+  try{const value=await api<AttemptView>(`${endpoint}?id=${attempt.id}`,command,"PATCH");adopt(value,command.action==="save"&&value.status==="OPEN"&&editVersion.current!==sentEditVersion);setAck(value.status==="OPEN"?`Tersimpan · revisi ${value.revision}`:"Pengumpulan tercatat di server.");setConfirm(false);if(command.action==="navigate")setTimeout(()=>focusRef.current?.focus(),0);}
+  catch(e){setPaused(true);setError(e instanceof Error?e.message:"Belum tersimpan. Periksa koneksi.");}finally{lock.current=false;setBusy(false);setPendingAction(null);}
  },[attempt,adopt,endpoint]);
  useEffect(()=>{
   if(!attempt||attempt.status!=="OPEN"||!current||!dirty||busy||paused)return;
@@ -63,9 +68,9 @@ export function AssessmentWorkspace({followup=false}:{followup?:boolean}){
   {error&&<StatusPanel title="Belum dapat melanjutkan" error><p>{error}</p><button className="dash-button" onClick={()=>void load()}>Coba muat lagi</button></StatusPanel>}
   {!entries&&!error&&<p role="status">Memuat jadwal…</p>}
   {entries?.length===0&&<StatusPanel title="Belum ada kelas"><p>Hubungi pengelola untuk penempatan kelas.</p></StatusPanel>}
-  <div className="dash-grid">{entries?.map(e=><section className="dash-panel" key={e.enrollmentId+e.phase}><p className="eyebrow">{e.phase==="PRE"?"Diagnosis awal":"Posttest"}</p><h2>{e.classCode}</h2><p>{e.runCode}</p><p>{e.attemptId?(e.status==="OPEN"?"Tes sudah dimulai; waktu tetap berjalan.":"Tes sudah dikumpulkan."):e.reason}</p><button className="dash-button primary" disabled={busy||(!e.ready&&!e.attemptId)} onClick={()=>void start(e.enrollmentId,e.phase)}>{e.attemptId?(e.status==="OPEN"?"Lanjutkan tes":e.phase==="POST"?"Lihat hasil & tindak lanjut":"Lihat rencana kegiatan"):"Mulai tes sekarang"}</button></section>)}</div>
+  <div className="dash-grid">{entries?.map(e=><section className="dash-panel" key={e.enrollmentId+e.phase}><p className="eyebrow">{e.phase==="PRE"?"Diagnosis awal":"Posttest"}</p><h2>{e.classCode}</h2><p>{e.runCode}</p><p>{e.attemptId?(e.status==="OPEN"?"Tes sudah dimulai; waktu tetap berjalan.":"Tes sudah dikumpulkan."):e.reason}</p><button className="dash-button primary" disabled={busy||(!e.ready&&!e.attemptId)} onClick={()=>void start(e.enrollmentId,e.phase)}>{e.attemptId?(e.status==="OPEN"?"Lanjutkan tes":e.resultsRestricted?"Lihat status pengumpulan":e.phase==="POST"?"Lihat hasil & tindak lanjut":"Lihat rencana kegiatan"):"Mulai tes sekarang"}</button></section>)}</div>
  </>;
- if(attempt.status!=="OPEN")return <><h1>Pengumpulan tercatat</h1><p>{attempt.status==="TIMED_OUT"?"Waktu tes telah berakhir. Bagian yang belum dijawab tetap dicatat sebagai belum terjawab.":"Jawaban Anda telah dikumpulkan dan tidak dapat diubah."}</p>{followup?<p>Evaluasi tindak lanjut selesai. Hasil utama tidak berubah. Buka kembali hasil posttest melalui daftar tes untuk melihat arahan berikutnya.</p>:attempt.phase==="POST"?<PosttestResult id={attempt.id}/>:<LearningPlan entries={attempt.plan}/>}<Link className="dash-button" href="/siswa">Kembali ke beranda</Link></>;
+ if(attempt.status!=="OPEN")return <><h1>Pengumpulan tercatat</h1><p>{attempt.status==="TIMED_OUT"?"Waktu tes telah berakhir. Bagian yang belum dijawab tetap dicatat sebagai belum terjawab.":"Jawaban Anda telah dikumpulkan dan tidak dapat diubah."}</p>{attempt.resultsRestricted?<><p>Tes terkirim. Hasil dan pembahasan dikelola guru dan peneliti.</p>{attempt.phase==="POST"&&<EnrichmentVideos attemptId={attempt.id}/>}</>:followup?<p>Evaluasi tindak lanjut selesai. Hasil utama tidak berubah. Buka kembali hasil posttest melalui daftar tes untuk melihat arahan berikutnya.</p>:attempt.phase==="POST"?<PosttestResult id={attempt.id}/>:<LearningPlan entries={attempt.plan}/>}<Link className="dash-button" href="/siswa">Kembali ke beranda</Link></>;
  if(!current)return <p role="alert">Butir tidak tersedia.</p>;
  const answered=attempt.items.filter(i=>complete(attempt.responses[i.id])).length;
  return <>
@@ -74,9 +79,9 @@ export function AssessmentWorkspace({followup=false}:{followup?:boolean}){
   {error&&<StatusPanel title="Perlu perhatian" error><p>{error}</p><p>Pilihan lokal: jawaban {draft.answer??"belum dipilih"}, alasan {draft.reason??"belum dipilih"}, keyakinan {draft.confident===null?"belum dipilih":draft.confident?"yakin":"tidak yakin"}.</p><button className="dash-button" disabled={busy} onClick={()=>void load()}>Muat versi server (buang perubahan lokal)</button></StatusPanel>}
   <p role="status" aria-live="polite">{busy?"Menyimpan ke server…":dirty?"Perubahan belum tersimpan.":ack||"Menampilkan jawaban yang tercatat di server."}</p>
   <div className="test-layout"><section className="dash-panel"><h2 ref={focusRef} tabIndex={-1}>Butir {attempt.currentIndex+1} dari {attempt.items.length}</h2>{current.sourceNumber&&<p>Nomor sumber: {current.sourceNumber}. Nomor rujukan dalam soal mengikuti nomor sumber, bukan posisi navigator.</p>}{current.reference&&<aside className="status-detail" aria-label="Konteks soal rujukan"><p>Soal sumber nomor {current.reference.sourceNumber}</p><p>{current.reference.prompt}</p></aside>}<p className="question-text">{current.prompt}</p>
-    <fieldset disabled={busy||paused}><legend>1. Pilih jawaban</legend>{current.answers.map(o=><label className="test-option" key={o.id}><input type="radio" name="answer" checked={draft.answer===o.id} onChange={()=>setDraft({...draft,answer:o.id})}/><span>{o.text}</span></label>)}</fieldset>
-    <fieldset disabled={busy||paused}><legend>2. Pilih alasan</legend>{current.reasons.map(o=><label className="test-option" key={o.id}><input type="radio" name="reason" checked={draft.reason===o.id} onChange={()=>setDraft({...draft,reason:o.id})}/><span>{o.text}</span></label>)}</fieldset>
-    <fieldset disabled={busy||paused}><legend>3. Keyakinan terhadap jawaban dan alasan</legend>{[true,false].map(v=><label className="test-option" key={String(v)}><input type="radio" name="confidence" checked={draft.confident===v} onChange={()=>setDraft({...draft,confident:v})}/><span>{v?"Yakin":"Tidak yakin"}</span></label>)}</fieldset>
+    <fieldset disabled={paused||(busy&&pendingAction!=="save")}><legend>1. Pilih jawaban</legend>{current.answers.map(o=><label className="test-option" key={o.id}><input type="radio" name="answer" checked={draft.answer===o.id} onChange={()=>editDraft({answer:o.id})}/><span>{o.text}</span></label>)}</fieldset>
+    <fieldset disabled={paused||(busy&&pendingAction!=="save")}><legend>2. Pilih alasan</legend>{current.reasons.map(o=><label className="test-option" key={o.id}><input type="radio" name="reason" checked={draft.reason===o.id} onChange={()=>editDraft({reason:o.id})}/><span>{o.text}</span></label>)}</fieldset>
+    <fieldset disabled={paused||(busy&&pendingAction!=="save")}><legend>3. Keyakinan terhadap jawaban dan alasan</legend>{[true,false].map(v=><label className="test-option" key={String(v)}><input type="radio" name="confidence" checked={draft.confident===v} onChange={()=>editDraft({confident:v})}/><span>{v?"Yakin":"Tidak yakin"}</span></label>)}</fieldset>
     <p>Ketiga tier wajib lengkap dan tersimpan sebelum berpindah. Jawaban dapat diedit selama waktu berjalan.</p>
     <div className="test-actions">{attempt.currentIndex>0&&<button className="dash-button" disabled={busy||dirty||paused||!complete(draft)} onClick={()=>void mutate({action:"navigate",revision:attempt.revision,index:attempt.currentIndex-1})}>Sebelumnya</button>}{attempt.currentIndex<attempt.items.length-1&&<button className="dash-button primary" disabled={busy||dirty||paused||!complete(draft)} onClick={()=>void mutate({action:"navigate",revision:attempt.revision,index:attempt.currentIndex+1})}>Berikutnya</button>}</div>
   </section><aside className="dash-panel"><h2>Navigator butir</h2><p>{answered}/{attempt.items.length} lengkap dan tersimpan</p><nav className="question-nav" aria-label="Navigasi butir">{attempt.items.map((i,index)=><button key={i.id} className="dash-button" aria-label={`Butir ${index+1}, ${complete(attempt.responses[i.id])?"lengkap":"belum lengkap"}`} aria-current={index===attempt.currentIndex?"step":undefined} disabled={busy||dirty||paused||!complete(draft)} onClick={()=>void mutate({action:"navigate",revision:attempt.revision,index})}>{index+1}{complete(attempt.responses[i.id])?" ✓":""}</button>)}</nav><button className="dash-button primary" disabled={answered!==attempt.items.length||dirty||busy||paused} onClick={()=>setConfirm(true)}>Kumpulkan jawaban</button>{confirm&&<div className="status-detail"><p>Setelah dikumpulkan, jawaban tidak dapat diubah. Lanjutkan?</p><button className="dash-button" disabled={busy} onClick={()=>void mutate({action:"submit",revision:attempt.revision})}>Ya, kumpulkan</button><button className="dash-button" disabled={busy} onClick={()=>setConfirm(false)}>Kembali meninjau</button></div>}</aside></div>

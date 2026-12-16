@@ -1,0 +1,503 @@
+{
+  "model": "qwen3:0.6b",
+  "metadata": {
+    "models": [
+      {
+        "name": "qwen3:0.6b",
+        "model": "qwen3:0.6b",
+        "modified_at": "2026-12-07T11:17:58.1035835Z",
+        "size": 522653767,
+        "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+        "details": {
+          "parent_model": "",
+          "format": "gguf",
+          "family": "qwen3",
+          "families": [
+            "qwen3"
+          ],
+          "parameter_size": "751.63M",
+          "quantization_level": "Q4_K_M",
+          "context_length": 40960,
+          "embedding_length": 1024,
+          "runner": "ggml"
+        },
+        "capabilities": [
+          "completion",
+          "tools",
+          "thinking"
+        ]
+      },
+      {
+        "name": "embeddinggemma:latest",
+        "model": "embeddinggemma:latest",
+        "modified_at": "2026-12-07T04:28:40.055693369Z",
+        "size": 621875917,
+        "digest": "85462619ee721b466c5927d109d4cb765861907d5417b9109caebc4e614679f1",
+        "details": {
+          "parent_model": "embeddinggemma:300m-bf16",
+          "format": "gguf",
+          "family": "gemma3",
+          "families": [
+            "gemma3"
+          ],
+          "parameter_size": "307.58M",
+          "quantization_level": "BF16",
+          "context_length": 2048,
+          "embedding_length": 768,
+          "runner": "ggml"
+        },
+        "capabilities": [
+          "embedding"
+        ]
+      }
+    ]
+  },
+  "residentModelsBefore": {
+    "models": [
+      {
+        "name": "qwen3:0.6b",
+        "model": "qwen3:0.6b",
+        "size": 1020641933,
+        "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+        "details": {
+          "parent_model": "",
+          "format": "gguf",
+          "family": "qwen3",
+          "families": [
+            "qwen3"
+          ],
+          "parameter_size": "751.63M",
+          "quantization_level": "Q4_K_M"
+        },
+        "expires_at": "2026-12-15T14:07:49.334553361Z",
+        "size_vram": 0,
+        "context_length": 4096,
+        "runner": "llamacpp"
+      },
+      {
+        "name": "embeddinggemma:latest",
+        "model": "embeddinggemma:latest",
+        "size": 693507194,
+        "digest": "85462619ee721b466c5927d109d4cb765861907d5417b9109caebc4e614679f1",
+        "details": {
+          "parent_model": "",
+          "format": "gguf",
+          "family": "gemma3",
+          "families": [
+            "gemma3"
+          ],
+          "parameter_size": "307.58M",
+          "quantization_level": "BF16"
+        },
+        "expires_at": "2026-12-15T14:07:03.212137626Z",
+        "size_vram": 0,
+        "context_length": 2048,
+        "runner": "llamacpp"
+      }
+    ]
+  },
+  "synthetic": true,
+  "applicationPipeline": false,
+  "warmBaseline": true,
+  "concurrency": 1,
+  "clientQueue": 0,
+  "offered": 35,
+  "completedRequests": 35,
+  "successful": 35,
+  "errors": 0,
+  "timeouts": 0,
+  "seconds": 79.545839979,
+  "successP50Ms": 1913.4738600000055,
+  "successP95Ms": 4585.107104999999,
+  "successesPerSecond": 0.43999786801220475,
+  "generatedTokensPerWallSecond": 15.73935230717944,
+  "evalTokensPerSecondP50": 29.949422912057265,
+  "lengthCapped": 0,
+  "samples": [
+    {
+      "run": 0,
+      "ms": 1929.061569,
+      "status": 200,
+      "timeout": false,
+      "tokens": 32,
+      "doneReason": "stop",
+      "evalDurationNs": 1011609000,
+      "loadDurationNs": 3920938,
+      "tokensPerSecond": 31.632775113704998
+    },
+    {
+      "run": 1,
+      "ms": 1869.9937029999996,
+      "status": 200,
+      "timeout": false,
+      "tokens": 32,
+      "doneReason": "stop",
+      "evalDurationNs": 1246687000,
+      "loadDurationNs": 1846246,
+      "tokensPerSecond": 25.668030548164854
+    },
+    {
+      "run": 2,
+      "ms": 1561.7468309999995,
+      "status": 200,
+      "timeout": false,
+      "tokens": 32,
+      "doneReason": "stop",
+      "evalDurationNs": 1068468000,
+      "loadDurationNs": 3209023,
+      "tokensPerSecond": 29.949422912057265
+    },
+    {
+      "run": 3,
+      "ms": 1284.2911510000004,
+      "status": 200,
+      "timeout": false,
+      "tokens": 28,
+      "doneReason": "stop",
+      "evalDurationNs": 825539000,
+      "loadDurationNs": 1005404,
+      "tokensPerSecond": 33.91723467940339
+    },
+    {
+      "run": 4,
+      "ms": 1776.8765940000003,
+      "status": 200,
+      "timeout": false,
+      "tokens": 26,
+      "doneReason": "stop",
+      "evalDurationNs": 828450000,
+      "loadDurationNs": 2438564,
+      "tokensPerSecond": 31.383909710905908
+    },
+    {
+      "run": 5,
+      "ms": 1648.0740580000002,
+      "status": 200,
+      "timeout": false,
+      "tokens": 34,
+      "doneReason": "stop",
+      "evalDurationNs": 1211863000,
+      "loadDurationNs": 1727796,
+      "tokensPerSecond": 28.05597662442042
+    },
+    {
+      "run": 6,
+      "ms": 1509.291459,
+      "status": 200,
+      "timeout": false,
+      "tokens": 36,
+      "doneReason": "stop",
+      "evalDurationNs": 1036964000,
+      "loadDurationNs": 1007892,
+      "tokensPerSecond": 34.7167307640381
+    },
+    {
+      "run": 7,
+      "ms": 2199.7325090000013,
+      "status": 200,
+      "timeout": false,
+      "tokens": 38,
+      "doneReason": "stop",
+      "evalDurationNs": 1267608000,
+      "loadDurationNs": 4956864,
+      "tokensPerSecond": 29.977721819363712
+    },
+    {
+      "run": 8,
+      "ms": 1170.311812,
+      "status": 200,
+      "timeout": false,
+      "tokens": 26,
+      "doneReason": "stop",
+      "evalDurationNs": 714132000,
+      "loadDurationNs": 956327,
+      "tokensPerSecond": 36.4078349660847
+    },
+    {
+      "run": 9,
+      "ms": 1563.8622990000003,
+      "status": 200,
+      "timeout": false,
+      "tokens": 36,
+      "doneReason": "stop",
+      "evalDurationNs": 1062488000,
+      "loadDurationNs": 1093537,
+      "tokensPerSecond": 33.882735616778724
+    },
+    {
+      "run": 10,
+      "ms": 1635.936139999998,
+      "status": 200,
+      "timeout": false,
+      "tokens": 39,
+      "doneReason": "stop",
+      "evalDurationNs": 1208421000,
+      "loadDurationNs": 2145811,
+      "tokensPerSecond": 32.273520569404205
+    },
+    {
+      "run": 11,
+      "ms": 1790.6715369999984,
+      "status": 200,
+      "timeout": false,
+      "tokens": 43,
+      "doneReason": "stop",
+      "evalDurationNs": 1365463000,
+      "loadDurationNs": 5132988,
+      "tokensPerSecond": 31.491149888352886
+    },
+    {
+      "run": 12,
+      "ms": 1328.747152,
+      "status": 200,
+      "timeout": false,
+      "tokens": 31,
+      "doneReason": "stop",
+      "evalDurationNs": 905475000,
+      "loadDurationNs": 1710914,
+      "tokensPerSecond": 34.23617438361081
+    },
+    {
+      "run": 13,
+      "ms": 2316.2870459999976,
+      "status": 200,
+      "timeout": false,
+      "tokens": 37,
+      "doneReason": "stop",
+      "evalDurationNs": 1804666000,
+      "loadDurationNs": 6502221,
+      "tokensPerSecond": 20.50240875596925
+    },
+    {
+      "run": 14,
+      "ms": 4585.107104999999,
+      "status": 200,
+      "timeout": false,
+      "tokens": 43,
+      "doneReason": "stop",
+      "evalDurationNs": 3585276000,
+      "loadDurationNs": 2528944,
+      "tokensPerSecond": 11.993497850653618
+    },
+    {
+      "run": 15,
+      "ms": 1978.6791570000023,
+      "status": 200,
+      "timeout": false,
+      "tokens": 46,
+      "doneReason": "stop",
+      "evalDurationNs": 1514962000,
+      "loadDurationNs": 1783556,
+      "tokensPerSecond": 30.363797903841814
+    },
+    {
+      "run": 16,
+      "ms": 2070.619367000003,
+      "status": 200,
+      "timeout": false,
+      "tokens": 40,
+      "doneReason": "stop",
+      "evalDurationNs": 1446486000,
+      "loadDurationNs": 808673,
+      "tokensPerSecond": 27.653223052279802
+    },
+    {
+      "run": 17,
+      "ms": 2502.491253,
+      "status": 200,
+      "timeout": false,
+      "tokens": 43,
+      "doneReason": "stop",
+      "evalDurationNs": 1385987000,
+      "loadDurationNs": 7079393,
+      "tokensPerSecond": 31.024822022140178
+    },
+    {
+      "run": 18,
+      "ms": 2682.4474770000015,
+      "status": 200,
+      "timeout": false,
+      "tokens": 33,
+      "doneReason": "stop",
+      "evalDurationNs": 2238333000,
+      "loadDurationNs": 992919,
+      "tokensPerSecond": 14.743114630396818
+    },
+    {
+      "run": 19,
+      "ms": 1650.0320030000003,
+      "status": 200,
+      "timeout": false,
+      "tokens": 32,
+      "doneReason": "stop",
+      "evalDurationNs": 1048400000,
+      "loadDurationNs": 1436878,
+      "tokensPerSecond": 30.522701259061428
+    },
+    {
+      "run": 20,
+      "ms": 1834.0352850000054,
+      "status": 200,
+      "timeout": false,
+      "tokens": 31,
+      "doneReason": "stop",
+      "evalDurationNs": 1340940000,
+      "loadDurationNs": 1596626,
+      "tokensPerSecond": 23.11811117574239
+    },
+    {
+      "run": 21,
+      "ms": 2055.5035910000006,
+      "status": 200,
+      "timeout": false,
+      "tokens": 36,
+      "doneReason": "stop",
+      "evalDurationNs": 1482556000,
+      "loadDurationNs": 877507,
+      "tokensPerSecond": 24.282387983995207
+    },
+    {
+      "run": 22,
+      "ms": 1865.6639299999952,
+      "status": 200,
+      "timeout": false,
+      "tokens": 39,
+      "doneReason": "stop",
+      "evalDurationNs": 1404235000,
+      "loadDurationNs": 3544851,
+      "tokensPerSecond": 27.773129141489854
+    },
+    {
+      "run": 23,
+      "ms": 1892.9741869999998,
+      "status": 200,
+      "timeout": false,
+      "tokens": 43,
+      "doneReason": "stop",
+      "evalDurationNs": 1407450000,
+      "loadDurationNs": 1073997,
+      "tokensPerSecond": 30.55170698781484
+    },
+    {
+      "run": 24,
+      "ms": 1611.8882799999992,
+      "status": 200,
+      "timeout": false,
+      "tokens": 36,
+      "doneReason": "stop",
+      "evalDurationNs": 1158387000,
+      "loadDurationNs": 788554,
+      "tokensPerSecond": 31.07769683188779
+    },
+    {
+      "run": 25,
+      "ms": 2165.8582380000007,
+      "status": 200,
+      "timeout": false,
+      "tokens": 42,
+      "doneReason": "stop",
+      "evalDurationNs": 1657974000,
+      "loadDurationNs": 4066732,
+      "tokensPerSecond": 25.33212221663307
+    },
+    {
+      "run": 26,
+      "ms": 3398.3395690000034,
+      "status": 200,
+      "timeout": false,
+      "tokens": 41,
+      "doneReason": "stop",
+      "evalDurationNs": 1839281000,
+      "loadDurationNs": 1999384,
+      "tokensPerSecond": 22.291319270954247
+    },
+    {
+      "run": 27,
+      "ms": 1958.4180759999945,
+      "status": 200,
+      "timeout": false,
+      "tokens": 32,
+      "doneReason": "stop",
+      "evalDurationNs": 1051453000,
+      "loadDurationNs": 7797023,
+      "tokensPerSecond": 30.434075512647738
+    },
+    {
+      "run": 28,
+      "ms": 1913.4738600000055,
+      "status": 200,
+      "timeout": false,
+      "tokens": 36,
+      "doneReason": "stop",
+      "evalDurationNs": 1103563000,
+      "loadDurationNs": 1372060,
+      "tokensPerSecond": 32.621608372154554
+    },
+    {
+      "run": 29,
+      "ms": 2188.5328509999963,
+      "status": 200,
+      "timeout": false,
+      "tokens": 36,
+      "doneReason": "stop",
+      "evalDurationNs": 1228489000,
+      "loadDurationNs": 1866992,
+      "tokensPerSecond": 29.30429169491953
+    },
+    {
+      "run": 30,
+      "ms": 8637.686344000002,
+      "status": 200,
+      "timeout": false,
+      "tokens": 33,
+      "doneReason": "stop",
+      "evalDurationNs": 7735298000,
+      "loadDurationNs": 1700840,
+      "tokensPerSecond": 4.266157554628148
+    },
+    {
+      "run": 31,
+      "ms": 3214.0069539999968,
+      "status": 200,
+      "timeout": false,
+      "tokens": 42,
+      "doneReason": "stop",
+      "evalDurationNs": 2430336000,
+      "loadDurationNs": 4510344,
+      "tokensPerSecond": 17.281561068099226
+    },
+    {
+      "run": 32,
+      "ms": 3089.2426260000066,
+      "status": 200,
+      "timeout": false,
+      "tokens": 31,
+      "doneReason": "stop",
+      "evalDurationNs": 1047526000,
+      "loadDurationNs": 3465319,
+      "tokensPerSecond": 29.593537535106528
+    },
+    {
+      "run": 33,
+      "ms": 2217.7997570000007,
+      "status": 200,
+      "timeout": false,
+      "tokens": 35,
+      "doneReason": "stop",
+      "evalDurationNs": 1337270000,
+      "loadDurationNs": 1584530,
+      "tokensPerSecond": 26.172725029350843
+    },
+    {
+      "run": 34,
+      "ms": 1856.7282790000027,
+      "status": 200,
+      "timeout": false,
+      "tokens": 32,
+      "doneReason": "stop",
+      "evalDurationNs": 1329804000,
+      "loadDurationNs": 1472611,
+      "tokensPerSecond": 24.063696604913204
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "synthetic": true,
+  "provider": "stub",
+  "pre": {
+    "items": 15,
+    "submit": true,
+    "reload": true
+  },
+  "learning": {
+    "saved": true,
+    "submittedAs": "UNASSESSABLE",
+    "chat": true,
+    "reload": true,
+    "stage": "REFLECTION",
+    "clarifications": 1
+  },
+  "post": {
+    "teacherRelease": true,
+    "items": 15,
+    "submit": true,
+    "reload": true,
+    "viewport": [
+      360,
+      732
+    ],
+    "horizontalOverflow": false
+  },
+  "initialFailures": [
+    "Rapid radio check did not persist during autosave at item 5; per-tier ack harness passed",
+    "Exact getByLabel after reload timed out; role textbox confirmed persisted evidence"
+  ],
+  "limitations": [
+    "No complete non-fixture eight-stage workflow",
+    "No actual video playback",
+    "No cross-browser or physical device test"
+  ]
+}

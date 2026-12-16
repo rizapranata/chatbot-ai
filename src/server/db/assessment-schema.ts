@@ -72,6 +72,9 @@ export const assessmentAttempts = pgTable(
       .notNull()
       .references(() => instrumentVersions.id),
     itemOrder: jsonb("item_order").$type<string[]>().notNull(),
+    protocolVersion: text("protocol_version"),
+    shuffleSeed: text("shuffle_seed"),
+    optionOrder: jsonb("option_order").$type<import("../research/protocol").OptionOrder>().notNull().default({}),
     responses: jsonb("responses")
       .$type<Record<string, TierResponse>>()
       .notNull()

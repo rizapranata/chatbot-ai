@@ -1,0 +1,28 @@
+$ vitest run
+
+ RUN  v5.1.2 <workspace>
+
+ ❯ tests/materials.test.ts (6 tests | 1 failed) 6039ms
+   ❯ PDF and embedding contract (6)
+     × extracts actual PDF page boundaries and requires visual review 5666ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/materials.test.ts > PDF and embedding contract > extracts actual PDF page boundaries and requires visual review
+TestTimeoutError: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/materials.test.ts:9:2
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 16 passed (17)
+      Tests  1 failed | 90 passed (91)
+   Start at  19:34:04
+   Duration  14.60s (import 61%, tests 29%, transform 8%, worker 2%)
+
+    Isolate  17 workers spawned · ~720ms startup each (spawn + environment, per file)
+             at least ~3.36s faster with isolate: false — reuses workers across files instead of one per file
+
+[ELIFECYCLE] Test failed. See above for more details.

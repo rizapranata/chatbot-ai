@@ -1,4 +1,5 @@
 import { studentEnrollment } from "../auth/student-access";
+import { insideMeeting } from "../research/protocol";
 import { isDeepStrictEqual } from "node:util";
 import { configurationState } from "../run-readiness/core";
 import { dialogueSetup } from "../run-readiness/dialogue";
@@ -64,7 +65,7 @@ async function context(
 ) {
   await studentEnrollment(c, enrollmentId, identity);
   const q = await c.query(
-    `SELECT e.*,r.is_fixture AS run_fixture,a.is_fixture AS account_fixture, cl.is_fixture AS class_fixture, cfg.fixture AS config_fixture,cfg.id AS config_id,cfg.payload,cfg.opens_at,cfg.closes_at,
+    `SELECT e.*,r.is_fixture AS run_fixture,a.is_fixture AS account_fixture, cl.is_fixture AS class_fixture, cfg.fixture AS config_fixture,cfg.id AS config_id,cfg.payload,cfg.opens_at,cfg.closes_at,cfg.meeting_windows,
  (SELECT opens_at FROM assessment_configs WHERE run_id=e.research_run_id AND phase='POST') AS post_opens,
  (SELECT mode FROM database_environment WHERE id=1) AS mode,
  clock_timestamp() AS now FROM enrollments e JOIN accounts a ON a.id=e.account_id AND a.enabled AND a.role='STUDENT' JOIN classes cl ON cl.id=e.class_id JOIN research_runs r ON r.id=e.research_run_id
@@ -96,6 +97,7 @@ async function context(
     setupReady &&
     row.now >= row.opens_at &&
     row.now < row.closes_at &&
+    insideMeeting(row.now, row.meeting_windows) &&
     (!row.post_opens || row.now < row.post_opens);
   return { ...row, pack, writable } as {
     config_id: string;

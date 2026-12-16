@@ -3,6 +3,7 @@ import type { Database } from "../db/connection";
 import { requireDevelopmentDatabase, type Environment } from "../../config/env";
 import { verifyDatabase } from "../db/readiness";
 import { transaction } from "../assessment/service";
+import { RESEARCH_PROTOCOL } from "../research/protocol";
 
 const code = z.string().trim().min(1).max(100);
 export const developmentClassSchema = z
@@ -11,6 +12,7 @@ export const developmentClassSchema = z
     classCode: code,
     teacherAccountId: z.uuid(),
     fixture: z.literal(false),
+    protocolVersion: z.literal(RESEARCH_PROTOCOL).optional(),
   })
   .strict();
 
@@ -34,13 +36,13 @@ export async function provisionDevelopmentClass(
     ).rows[0];
     if (!teacher) throw new Error("Active provisioned non-fixture teacher required");
     const newRun = await c.query(
-      "INSERT INTO research_runs(code,is_fixture) VALUES($1,false) ON CONFLICT(code) DO NOTHING RETURNING id",
-      [v.runCode],
+      "INSERT INTO research_runs(code,is_fixture,protocol_version) VALUES($1,false,$2) ON CONFLICT(code) DO NOTHING RETURNING id",
+      [v.runCode, v.protocolVersion ?? null],
     );
     const run = (
       await c.query("SELECT * FROM research_runs WHERE code=$1", [v.runCode])
     ).rows[0];
-    if (run.is_fixture || run.status !== "DRAFT")
+    if (run.is_fixture || run.status !== "DRAFT" || run.protocol_version !== (v.protocolVersion ?? null))
       throw new Error("Compatible draft run required");
     const newClass = await c.query(
       "INSERT INTO classes(research_run_id,code,teacher_account_id,is_fixture) VALUES($1,$2,$3,false) ON CONFLICT(research_run_id,code) DO NOTHING RETURNING id",

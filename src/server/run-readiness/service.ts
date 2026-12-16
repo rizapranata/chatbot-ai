@@ -8,6 +8,7 @@ import { configurationState } from "./core";
 import { dialogueSetup } from "./dialogue";
 import { instrumentSchema } from "../assessment/instrument";
 import { packageSchema } from "../learning/plan";
+import { approvedProtocol } from "../research/protocol";
 
 export async function readRunReadiness(db: Database, env: Environment, identity: Identity | null) {
   const actor = requireIdentity(identity);
@@ -40,11 +41,12 @@ export async function readRunReadiness(db: Database, env: Environment, identity:
         {code:"POST",ready:s.postReady,reason:"POST membutuhkan versi asli sesuai fase, bukti validasi atau opt-in DRAFT, durasi dan jendela eksplisit.",action:"Peneliti menyiapkan pilihan; operator menjalankan assessment:configure."},
         {code:"PAIR",ready:s.pair,reason:"PRE/POST harus berbeda, pairId sama, slot/subkonsep/nomor sumber cocok, nomor 8→9 berurutan dan teks soal berbeda. Metadata bukan bukti paralel empiris.",action:"Sediakan pasangan instrumen melalui assessment:import; editor instrumen tidak tersedia."},
         {code:"ORDER",ready:!!s.pre && !!s.post && s.ordered,reason:"Pembukaan PRE ≤ pembelajaran < POST; PRE < POST. Cutoff kegiatan tetap pembukaan konfigurasi POST.",action:"Operator mengisi jadwal eksplisit. Konfigurasi tersimpan tidak dapat diubah; gunakan run baru."},
-        {code:"LEARNING",ready:s.learningReady,reason:"Paket membutuhkan mapping lengkap, enam prompt awal, versi/referensi review, jumlah penerapan, rentang dan jadwal satu hari Jakarta.",action:"Operator mengimpor paket milik pengelola melalui development:configure learning."},
+        {code:"LEARNING",ready:s.learningReady,reason:"Paket membutuhkan mapping lengkap, enam prompt awal, versi/referensi review, jumlah penerapan, rentang dan jendela pertemuan eksplisit.",action:"Operator mengimpor paket milik pengelola melalui development:configure learning."},
         {code:"MATERIAL_INDEX",ready:!!index && !index.fixture,reason:"Indeks materi non-fixture harus sudah dikaitkan; binding bersifat immutable.",action:"Peneliti melengkapi review, publikasi, indeks dan binding melalui Kelola Materi."},
         {code:"DIALOGUE",ready:dialog.ready,reason:dialog.reason+(dialog.missing.length ? ` Belum tersedia: ${dialog.missing.join(", ")}.` : ""),action:"Operator mengimpor naskah bersumber dan bukti ahli melalui dialogue:configure."},
-        {code:"FULL_LEARNING",ready:false,reason:"Evaluator semantik, paket seluruh tahap dan media tervalidasi belum tersedia. UNASSESSABLE tidak meloloskan tahap.",action:"Menunggu paket, evaluator dan media yang disetujui pengelola; tidak memakai media/evaluator fixture."},
-        {code:"RESEARCH_APPROVAL",ready:false,reason:"Kesiapan teknis bukan persetujuan penelitian; Tahap 11, keputusan terbuka dan persetujuan terpisah masih diperlukan.",action:"Run tetap DRAFT dalam DEVELOPMENT."},
+        {code:"FULL_LEARNING",ready:false,reason:"Evaluator dan transisi seluruh tahap non-fixture belum diimplementasikan. UNASSESSABLE tidak meloloskan tahap.",action:"Implementasikan paket remediasi yang disahkan dan verifikasi bukti validasinya."},
+        {code:"PROTOCOL",ready:approvedProtocol(s.run.protocol_version),reason:"JAWABAN_KONFIRMASI telah disahkan pemilik. Run baru harus menyimpan versi protokol tersebut.",action:"Gunakan protocolVersion confirmation-2026-12-15 saat provisioning; run lama tetap memakai versi asal."},
+        {code:"RESEARCH_APPROVAL",ready:false,reason:"Arah aktivasi telah disetujui pemilik; implementasi runtime RESEARCH dan pemeriksaan bukti validasi bahan belum selesai.",action:"Selesaikan jalur penelitian dan bukti validasi sebelum aktivasi operasional."},
       ];
       const assessment = (a: typeof s.pre) => a ? {id:a.id,instrumentId:a.instrument_id,durationSeconds:a.duration_seconds,opensAt:a.opens_at.toISOString(),closesAt:a.closes_at.toISOString(),allowOwnerDraft:a.allow_owner_draft} : null;
       reports.push({id:id as string,code:s.run.code as string, requirements,

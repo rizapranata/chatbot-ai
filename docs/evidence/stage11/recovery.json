@@ -1,0 +1,20 @@
+{
+  "synthetic": true,
+  "restartSignal": "SIGKILL",
+  "restartToHealthSeconds": 5.030006687999999,
+  "backupSeconds": 0.4536008529999993,
+  "restoreSeconds": 0.7854175189999992,
+  "backupBytes": 147036,
+  "tablesMatched": 33,
+  "storageFilesMatched": 1,
+  "sessionsChecked": 35,
+  "sameAuthSecretRequired": true,
+  "separateDatabase": true,
+  "separateMaterialStorage": true,
+  "sourceDatabaseUntouched": true,
+  "limitations": [
+    "Same PostgreSQL server/image, not cross-host disaster recovery",
+    "Private secret kept separately, not backed up to repository",
+    "No scheduled backup or retention policy activated"
+  ]
+}

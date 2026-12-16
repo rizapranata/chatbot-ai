@@ -66,6 +66,7 @@ export const researchRuns = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     code: text("code").notNull().unique(),
     status: text("status").notNull().default("DRAFT"),
+    protocolVersion: text("protocol_version"),
     isFixture: boolean("is_fixture").notNull().default(false),
     createdAt: createdAt(),
   },
