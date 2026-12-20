@@ -1,0 +1,24 @@
+{
+  "getFormStateMocked": true,
+  "desktop": true,
+  "mobileWidth": 390,
+  "noHorizontalOverflow": true,
+  "invalidEndRejected": true,
+  "confirmationFocus": true,
+  "cancelPreservesInputs": true,
+  "failedSaveRetry": true,
+  "mockedPostCount": 2,
+  "actualSchedulesChanged": false,
+  "verifiedDate": "2026-12-19",
+  "productionImage": "flubot-posttest-ui:20261218",
+  "typecheck": "passed",
+  "componentEslint": "passed",
+  "productionBuild": "passed",
+  "scope": "Teacher posttest scheduling UI; form GET and both save POST responses mocked. Saved-state screenshot uses real GET. No research activation or main app deployment.",
+  "screenshots": [
+    "desktop.png",
+    "mobile.png",
+    "confirmation.png",
+    "saved-real.png"
+  ]
+}

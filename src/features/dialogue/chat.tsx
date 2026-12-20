@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { LearningView } from "../learning/contracts";
 import type { ChatTurn } from "./contracts";
+import { turnMessage, turnModeLabel } from "./presentation";
 const pending = (t: ChatTurn) => ["QUEUED", "RUNNING"].includes(t.status);
 class ChatError extends Error {
   constructor(
@@ -55,6 +56,12 @@ export function DialogueChat({
     seen = useRef(new Set<string>()),
     initialized = useRef(false);
   const busy = sending || turns.some(pending);
+  const logRef = useRef<HTMLDivElement>(null);
+  const followLatest = useRef(true);
+  useEffect(() => {
+    const log = logRef.current;
+    if (log && followLatest.current) log.scrollTop = log.scrollHeight;
+  }, [turns]);
 
   useEffect(() => {
     onBusy(busy);
@@ -102,6 +109,7 @@ export function DialogueChat({
 
   async function send() {
     if (busy || disabled || !text.trim()) return;
+    followLatest.current = true;
     setSending(true);
     setRetryLocked(true);
     setError("");
@@ -126,7 +134,7 @@ export function DialogueChat({
       setError(
         e instanceof Error
           ? e.message
-          : "Belum mendapat ack. Coba kirim kembali dengan ID yang sama.",
+          : "Pengiriman belum terkonfirmasi. Coba kirim kembali; pesan yang sama tidak akan digandakan.",
       );
     } finally {
       setSending(false);
@@ -156,60 +164,41 @@ export function DialogueChat({
   const blockedReason = busy
     ? "Pesan sedang diproses; tunggu hasil atau batalkan."
     : !session.writable
-      ? "Dialog dinonaktifkan karena kegiatan tidak dapat ditulis pada jadwal/status ini."
+      ? "Percakapan ditutup untuk sesi ini. Tanyakan jadwal kegiatan kepada guru."
       : session.dialogueReady === false
-        ? (session.dialogueReason ?? "Prasyarat dialog belum tersedia.")
+        ? "FluBot belum tersedia untuk kegiatan ini. Mintalah bantuan guru."
         : session.clarifications >= 2
-          ? "Kuota dua klarifikasi untuk pertanyaan ini sudah digunakan."
+          ? "Dua kesempatan bantuan sudah digunakan. Tuliskan jawaban kegiatanmu atau mintalah bantuan guru."
           : disabled
-            ? "Selesaikan penyimpanan isian atau muat status server sebelum mengirim pesan."
+            ? "Tunggu jawabanmu tersimpan sebelum bertanya. Jika penyimpanan gagal, muat ulang jawaban tersimpan."
             : "";
   return (
-    <section className="dash-panel" aria-label="Dialog Sokratik">
-      <h2>Dialog bersama FluBot</h2>
-      <p>
-        {session.fixture ? "FIXTURE DEVELOPMENT" : "NON-FIXTURE DEVELOPMENT"} —
-        dialog tidak menilai jawaban atau memindahkan tahap. Maksimal dua
-        klarifikasi per pertanyaan, berbagi kuota dengan kegiatan.
-      </p>
-      <div role="log" aria-live="polite">
-        {!turns.length && (
-          <p>
-            Belum ada percakapan. Sumber atau naskah yang belum tersedia akan
-            ditampilkan sebagai keterbatasan.
-          </p>
-        )}
+    <section id="tanya-flubot" className="dash-panel flubot-chat" aria-label="Dialog Sokratik">
+      <header className="learning-card-header"><span className="flubot-avatar" aria-hidden="true">F</span><div><h2>Tanya FluBot</h2><p>Teman berpikir saat kamu membutuhkan arahan</p></div></header>
+      <p className="flubot-chat-intro">Tanyakan bagian yang belum kamu pahami. Pesan di sini tidak menggantikan jawaban kegiatanmu.</p>
+      <div ref={logRef} onScroll={() => { const log = logRef.current; if (log) followLatest.current = log.scrollHeight - log.scrollTop - log.clientHeight < 48; }} className="flubot-messages" role="log" aria-live="polite" aria-label="Percakapan dengan FluBot">
+        {!turns.length && <div className="flubot-bubble"><strong>FluBot</strong><p>Bagian mana dari pertanyaan kegiatan yang masih membingungkan? Ceritakan dengan bahasamu sendiri.</p></div>}
         {turns.map((t) => (
           <article key={t.id}>
-            <p>
+            <p className="flubot-bubble flubot-user">
               <strong>Kamu:</strong> {t.message}
             </p>
-            <p>
+            <p className="flubot-bubble">
               <strong>FluBot:</strong>{" "}
-              {pending(t)
-                ? "Memproses dan memvalidasi respons…"
-                : (t.reply ??
-                  (t.status === "CANCELLED"
-                    ? "Permintaan dibatalkan."
-                    : "Respons tidak diterapkan. Muat status kegiatan dan coba kembali."))}
+              {turnMessage(t)}
             </p>
-            {t.mode && (
-              <small>
-                {t.mode === "FIXED_VALIDATED" || t.mode === "FIXED_PROCESS"
-                  ? "Mode naskah tetap"
-                  : t.mode === "OLLAMA_VALIDATED"
-                    ? "Dialog tervalidasi server"
-                    : "Respons terbatas"}{" "}
-                · Jawaban belum dinilai
-              </small>
-            )}
+            {turnModeLabel(t) && <small>{turnModeLabel(t)} · Jawaban belum dinilai</small>}
           </article>
         ))}
       </div>
+      <div className="flubot-composer">
+      <p className="learning-help"><a href="#jawaban-kegiatan">Kembali ke jawaban kegiatan ↑</a> · Bantuan tersisa: {Math.max(0, 2 - session.clarifications)} dari 2</p>
       {error && <p role="alert">{error}</p>}
       <label className="learning-field">
-        Pesan
+        Apa yang ingin kamu tanyakan?
         <textarea
+          placeholder="Contoh: Apa yang perlu saya jelaskan pada bagian alasan?"
+          aria-describedby="flubot-send-status"
           rows={3}
           maxLength={1500}
           value={text}
@@ -217,11 +206,11 @@ export function DialogueChat({
           onChange={(e) => setText(e.target.value)}
         />
       </label>
-      <p role="status">
+      <p id="flubot-send-status" role="status">
         {blockedReason ||
           (!text.trim()
             ? "Tuliskan pesan sebelum mengirim."
-            : "Pesan siap dikirim; jawaban tidak meloloskan tahap.")}
+            : "Setelah mendapat arahan, lanjutkan jawaban kegiatanmu di atas.")}
       </p>
       <div className="test-actions">
         <button
@@ -229,7 +218,7 @@ export function DialogueChat({
           disabled={Boolean(blockedReason) || !text.trim()}
           onClick={() => void send()}
         >
-          Kirim pesan
+          {retryLocked && !busy ? "Coba kirim kembali" : "Kirim pertanyaan"}
         </button>
         {busy && (
           <button
@@ -240,6 +229,7 @@ export function DialogueChat({
             Batalkan
           </button>
         )}
+      </div>
       </div>
     </section>
   );

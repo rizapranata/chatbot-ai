@@ -1,0 +1,11 @@
+{
+  "purpose": "GUIDED_CHAT_TRIAL_NOT_RESEARCH",
+  "runCode": "TRIAL-CHAT-12201342",
+  "classCode": "COBA-CHAT-12201342",
+  "opensAt": "2026-12-20T06:44:00Z",
+  "closesAt": "2026-12-20T08:14:00Z",
+  "model": "qwen3:0.6b",
+  "loginStatus": 200,
+  "redirectTo": "/siswa",
+  "researchActivated": false
+}

@@ -1,0 +1,72 @@
+{
+  "verifiedDate": "2026-12-19",
+  "recordedDate": "2026-12-20",
+  "scope": "Separate QA account in DEVELOPMENT; real local Ollama. Not a research session or a capacity test.",
+  "image": "sha256:21b3286f56c66154a6ceb0499576503703f13c6c20eec8c45a3f636288bc8ff7",
+  "hardware": {
+    "cpu": "Intel Core i5-7360U 2.30GHz",
+    "hostRamBytes": 8589934592,
+    "dockerRamBytes": 4105351168,
+    "dockerLogicalCPUs": 4
+  },
+  "models": {
+    "dialogue": "qwen3:0.6b",
+    "embedding": "embeddinggemma:latest",
+    "embeddingDimensions": 768
+  },
+  "checks": {
+    "typecheck": "passed",
+    "targetedLint": "passed",
+    "productionBuild": "passed",
+    "domainTests": 12,
+    "integrationTests": 8,
+    "integrationDatabase": "isolated flubot_test_chat_20261219_2218"
+  },
+  "browser": {
+    "sentFromBrowser": true,
+    "mode": "Dialog tervalidasi server · Jawaban belum dinilai",
+    "approvedReply": true,
+    "survivedReload": true,
+    "turnCount": 3
+  },
+  "turns": [
+    {
+      "mode": "OLLAMA_VALIDATED",
+      "model": "qwen3:0.6b",
+      "status": "DONE",
+      "failure": null,
+      "attempts": 2,
+      "latencyMs": 77802,
+      "promptVersion": "socratic-selection-v2-id-only"
+    },
+    {
+      "mode": "LIMITED",
+      "model": "qwen3:0.6b",
+      "status": "DONE",
+      "failure": null,
+      "attempts": 0,
+      "latencyMs": 4441,
+      "promptVersion": "socratic-selection-v2-id-only"
+    },
+    {
+      "mode": "OLLAMA_VALIDATED",
+      "model": "qwen3:0.6b",
+      "status": "DONE",
+      "failure": null,
+      "attempts": 1,
+      "latencyMs": 34351,
+      "promptVersion": "socratic-selection-v2-id-only"
+    }
+  ],
+  "studentAccountUntouched": {
+    "attempts": 0,
+    "learningSessions": 0
+  },
+  "limitations": [
+    "Two successful model responses took 77.802s (2 attempts) and 34.351s (1 attempt) of server processing. These are individual samples, not p50/p95 or a load test.",
+    "One question produced LIMITED/NO_MATCH in 4.441s without invoking the dialogue model.",
+    "Initial v1 attempt in the earlier trial failed provider/validation after 62.396s; v2 avoids copying source quotations in model output.",
+    "At most two accepted clarifications per task; non-fixture evaluator and stage progression remain unavailable.",
+    "The browser reload check initially read the log before its fetch finished; explicit waiting confirmed persistence."
+  ]
+}

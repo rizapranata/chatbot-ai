@@ -1,151 +1,112 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 type Entry = {
-  configurationReady: boolean;
-  configurationReason: string;
-  classId: string;
-  classCode: string;
-  runCode: string;
-  opensAt: string | null;
-  closesAt: string | null;
-  durationSeconds: number | null;
-  releasedOpens: string | null;
-  releasedCloses: string | null;
+  configurationReady: boolean; configurationReason: string; classId: string;
+  classCode: string; runCode: string; opensAt: string | null; closesAt: string | null;
+  durationSeconds: number | null; releasedOpens: string | null; releasedCloses: string | null;
 };
+type Selection = { opensAt: string; closesAt: string };
+const local = (iso: string) => {
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
+const format = (iso: string) => new Intl.DateTimeFormat("id-ID", {
+  day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+}).format(new Date(iso));
+const minutes = (seconds: number) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(seconds / 60);
+
+function ClassSchedule({ entry: e, now, onSaved }: { entry: Entry; now: number; onSaved: () => void }) {
+  const id = useId();
+  const min = e.opensAt ? local(new Date(Math.ceil(Date.parse(e.opensAt) / 60000) * 60000).toISOString()) : "";
+  const max = e.closesAt ? local(e.closesAt) : "";
+  const [start, setStart] = useState(min), [end, setEnd] = useState(max);
+  const [confirmation, setConfirmation] = useState<Selection | null>(null);
+  const confirmationRef = useRef<HTMLElement>(null);
+  useEffect(() => { if (confirmation) confirmationRef.current?.focus(); }, [confirmation]);
+  const [saved, setSaved] = useState<Selection | null>(null);
+  const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const released = saved ?? (e.releasedOpens && e.releasedCloses ? { opensAt: e.releasedOpens, closesAt: e.releasedCloses } : null);
+  const expired = !!e.closesAt && Date.parse(e.closesAt) <= now;
+  const available = e.configurationReady && !!e.opensAt && !!e.closesAt && !expired;
+  const status = released
+    ? now >= Date.parse(released.closesAt) ? "Akses berakhir" : now >= Date.parse(released.opensAt) ? "Akses dibuka" : "Sudah dijadwalkan"
+    : expired ? "Rentang jadwal berakhir" : available ? "Belum dibuka" : "Menunggu pengelola";
+  const zone = new Intl.DateTimeFormat("id-ID", { timeZoneName: "long" }).formatToParts(new Date(now)).find(p => p.type === "timeZoneName")?.value;
+  function review() {
+    setError("");
+    const a = new Date(start).getTime(), b = new Date(end).getTime();
+    if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) { setError("Waktu tutup harus setelah waktu buka."); return; }
+    if (a < Date.parse(e.opensAt!) || b > Date.parse(e.closesAt!)) { setError("Pilih waktu di dalam rentang yang disediakan pengelola."); return; }
+    if (b <= Date.now()) { setError("Waktu tutup sudah lewat. Pilih waktu yang akan datang."); return; }
+    setConfirmation({ opensAt: new Date(a).toISOString(), closesAt: new Date(b).toISOString() });
+  }
+  async function release() {
+    if (!confirmation || busy) return;
+    setBusy(true); setError("");
+    try {
+      const r = await fetch("/api/posttest-schedules", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ classId: e.classId, ...confirmation }) });
+      if (r.status === 401) { window.location.replace("/login?reason=expired"); return; }
+      const b = await r.json();
+      if (!r.ok) throw new Error(b.error?.message ?? "Jadwal belum tersimpan. Coba lagi.");
+      setSaved(confirmation); setConfirmation(null); onSaved();
+    } catch (err) { setError(err instanceof Error ? err.message : "Koneksi terputus. Coba simpan lagi dengan jadwal yang sama."); }
+    finally { setBusy(false); }
+  }
+  return <article className="posttest-class" aria-labelledby={`${id}-title`}>
+    <div className="posttest-class-heading">
+      <div><span className="posttest-overline">KELAS</span><h3 id={`${id}-title`}>{e.classCode}</h3><p className="posttest-run">Pelaksanaan: {e.runCode}</p></div>
+      <span className={`posttest-status ${released ? "is-saved" : ""}`}>{status}</span>
+    </div>
+    <div className="posttest-duration"><strong>{e.durationSeconds ? `${minutes(e.durationSeconds)} menit` : "Durasi belum diatur"}</strong><span>per siswa, sejak menekan Mulai tes. Waktu pengerjaan tetap dibatasi waktu tutup kelas.</span></div>
+    {released ? <div className="posttest-saved" role="status">
+      <p className="posttest-saved-title">✓ Jadwal kelas sudah tersimpan</p>
+      <dl className="posttest-date-summary"><div><dt>Akses dibuka</dt><dd>{format(released.opensAt)}</dd></div><div><dt>Akses ditutup</dt><dd>{format(released.closesAt)}</dd></div></dl>
+      <p>Zona waktu: {zone}. {now >= Date.parse(released.closesAt) ? "Waktu akses kelas ini sudah berakhir." : "Siswa yang pretestnya sudah selesai (dikumpulkan atau waktu habis) dapat memulai posttest selama akses dibuka."}</p>
+      <p className="posttest-note">Tidak perlu menekan tombol lagi. Jadwal yang tersimpan tidak dapat diubah.</p>
+    </div> : !available ? <div className="posttest-unavailable"><strong>{expired ? "Jadwal perlu disiapkan kembali" : "Kelas belum dapat dibuka"}</strong><p>{expired ? "Rentang waktu kelas ini sudah lewat. Hubungi pengelola untuk menyiapkan pelaksanaan baru." : "Pengelola perlu melengkapi instrumen dan jadwal kelas. Setelah siap, Anda dapat menetapkan waktu akses di sini."}</p><details><summary>Lihat rincian kesiapan</summary><p>{e.configurationReason}</p></details></div> : <>
+      <div className="posttest-window"><span>Waktu yang tersedia dari pengelola</span><strong>{format(e.opensAt!)} — {format(e.closesAt!)}</strong></div>
+      <form onSubmit={event => { event.preventDefault(); review(); }} aria-label={`Jadwal ${e.classCode}`}>
+        <fieldset className="posttest-fields" disabled={busy || !!confirmation}>
+          <legend>Tentukan kapan siswa boleh mengakses posttest</legend>
+          <div className="posttest-date-fields"><label htmlFor={`${id}-start`}>Buka akses<input id={`${id}-start`} type="datetime-local" required name="opensAt" value={start} min={min} max={max} onChange={event => { setStart(event.target.value); setError(""); }} aria-describedby={`${id}-timezone`} /></label>
+          <label htmlFor={`${id}-end`}>Tutup akses<input id={`${id}-end`} type="datetime-local" required name="closesAt" value={end} min={min} max={max} onChange={event => { setEnd(event.target.value); setError(""); }} aria-describedby={`${id}-timezone`} /></label></div>
+          <p id={`${id}-timezone`} className="posttest-note">Mengikuti zona waktu perangkat: <strong>{zone}</strong>. Jam menggunakan format 24 jam.</p>
+        </fieldset>
+        {!confirmation && <div className="posttest-actions"><button className="dash-button primary" type="submit">Tinjau jadwal →</button><p>Anda akan memeriksa ringkasan sebelum jadwal disimpan.</p></div>}
+      </form>
+      {confirmation && <section className="posttest-confirm" aria-label="Konfirmasi jadwal" role="region" tabIndex={-1} ref={confirmationRef}>
+        <h4>Jadwal ini sudah sesuai?</h4><p>Anda akan membuka posttest untuk <strong>{e.classCode}</strong>.</p>
+        <dl className="posttest-date-summary"><div><dt>Buka akses</dt><dd>{format(confirmation.opensAt)}</dd></div><div><dt>Tutup akses</dt><dd>{format(confirmation.closesAt)}</dd></div></dl>
+        {Date.parse(confirmation.opensAt) <= now && <p>Waktu buka sudah lewat. Akses akan dibuka setelah Anda menyimpan jadwal ini.</p>}
+        {e.durationSeconds && Date.parse(confirmation.closesAt) - Math.max(now, Date.parse(confirmation.opensAt)) < e.durationSeconds * 1000 ? <p><strong>Waktu akses yang tersisa kurang dari {minutes(e.durationSeconds)} menit.</strong> Siswa tidak akan mendapat durasi penuh.</p> : null}
+        <p><strong>Setelah disimpan, jadwal tidak dapat diubah.</strong> Siswa yang mulai mendekati waktu tutup memiliki waktu pengerjaan lebih singkat.</p>
+        <div className="posttest-confirm-actions"><button className="dash-button primary" type="button" disabled={busy} onClick={() => void release()}>{busy ? "Menyimpan jadwal…" : "Ya, simpan jadwal"}</button><button className="dash-button" type="button" disabled={busy} onClick={() => { setConfirmation(null); setError(""); }}>Kembali mengatur</button></div>
+      </section>}
+    </>}
+    {error && <p className="posttest-error" role="alert">{error}</p>}
+  </article>;
+}
 
 export function PosttestSchedule() {
-  const [rows, setRows] = useState<Entry[] | null>(null),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false),
-    [revision, setRevision] = useState(0);
-
+  const [rows, setRows] = useState<Entry[] | null>(null), [error, setError] = useState(""), [revision, setRevision] = useState(0);
+  const [now, setNow] = useState(0);
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(timer); }, []);
   useEffect(() => {
     let active = true;
-    fetch("/api/posttest-schedules", { cache: "no-store" })
-      .then(async (r) => {
-        if (r.status === 401) window.location.replace("/login?reason=expired");
-        const b = await r.json();
-        if (!r.ok)
-          throw new Error(b.error?.message ?? "Jadwal belum dapat dimuat.");
-        if (active) setRows(b.data);
-      })
-      .catch((e) => {
-        if (active) setError(e.message);
-      });
-    return () => {
-      active = false;
-    };
+    fetch("/api/posttest-schedules", { cache: "no-store" }).then(async r => {
+      if (r.status === 401) { window.location.replace("/login?reason=expired"); return; }
+      const b = await r.json(); if (!r.ok) throw new Error(b.error?.message ?? "Jadwal belum dapat dimuat.");
+      if (active) { setRows(b.data); setError(""); setNow(Date.now()); }
+    }).catch(err => { if (active) setError(err instanceof Error ? err.message : "Jadwal belum dapat dimuat."); });
+    return () => { active = false; };
   }, [revision]);
-  
-  async function release(e: Entry, form: HTMLFormElement) {
-    setError("");
-    setBusy(true);
-    try {
-      const fields = new FormData(form),
-        opensAt = new Date(String(fields.get("opensAt"))).toISOString(),
-        closesAt = new Date(String(fields.get("closesAt"))).toISOString();
-      const r = await fetch("/api/posttest-schedules", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ classId: e.classId, opensAt, closesAt }),
-      });
-      const b = await r.json();
-      if (!r.ok)
-        throw new Error(b.error?.message ?? "Jadwal belum dapat dibuka.");
-      setRevision((v) => v + 1);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Periksa jadwal.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  const local = (iso: string) => {
-    const d = new Date(iso);
-    return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
-      .toISOString()
-      .slice(0, 16);
-  };
-  return (
-    <section className="dash-panel">
-      <h2>Pembukaan posttest</h2>
-      <p>
-        Peserta yang belum menyelesaikan kegiatan atau video tetap boleh
-        mengikuti posttest. Jadwal yang dibuka tidak dapat diubah; durasi
-        mengikuti konfigurasi pengelola. Waktu isian mengikuti zona waktu
-        perangkat.
-      </p>
-      {error && (
-        <p role="alert">
-          {error}{" "}
-          <button
-            className="dash-button"
-            onClick={() => {
-              setError("");
-              setRevision((v) => v + 1);
-            }}
-          >
-            Muat ulang
-          </button>
-        </p>
-      )}
-      {!rows && !error && <p role="status">Memuat jadwal…</p>}
-      {rows?.length === 0 && <p>Belum ada kelas dalam cakupan Anda.</p>}
-      {rows?.map((e) => (
-        <article key={e.classId}>
-          <h3>
-            {e.classCode} · {e.runCode}
-          </h3>
-          {e.releasedOpens ? (
-            <p>
-              Terjadwal: {new Date(e.releasedOpens).toLocaleString()} —{" "}
-              {new Date(e.releasedCloses!).toLocaleString()}
-            </p>
-          ) : !e.configurationReady ? (<p>{e.configurationReason}</p>) : !e.opensAt || !e.closesAt ? (
-            <p>
-              Menunggu konfigurasi instrumen, durasi, dan rentang jadwal dari
-              pengelola.
-            </p>
-          ) : (
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                void release(e, event.currentTarget);
-              }}
-            >
-              <p>
-                Rentang: {new Date(e.opensAt).toLocaleString()} —{" "}
-                {new Date(e.closesAt).toLocaleString()}. Durasi maksimum{" "}
-                {e.durationSeconds} detik, dibatasi akhir jadwal.
-              </p>
-              <label>
-                Mulai{" "}
-                <input
-                  required
-                  type="datetime-local"
-                  name="opensAt"
-                  defaultValue={local(
-                    new Date(
-                      Math.ceil(Date.parse(e.opensAt) / 60000) * 60000,
-                    ).toISOString(),
-                  )}
-                />
-              </label>{" "}
-              <label>
-                Selesai{" "}
-                <input
-                  required
-                  type="datetime-local"
-                  name="closesAt"
-                  defaultValue={local(e.closesAt)}
-                />
-              </label>{" "}
-              <button className="dash-button primary" disabled={busy}>
-                Tetapkan pembukaan kelas ini
-              </button>
-            </form>
-          )}
-        </article>
-      ))}
-    </section>
-  );
+  return <section className="dash-panel posttest-schedules">
+    <header className="posttest-intro"><span className="posttest-overline">PENGATURAN AKSES SISWA</span><h2>Pembukaan posttest</h2><p>Pilih waktu akses untuk setiap kelas. Siswa terdaftar di kelas dapat mulai setelah pretest selesai, baik dikumpulkan maupun waktu habis.</p></header>
+    <ol className="posttest-steps" aria-label="Langkah membuka posttest"><li><span>1</span>Pilih kelas</li><li><span>2</span>Atur waktu akses</li><li><span>3</span>Periksa & simpan</li></ol>
+    <p className="posttest-help">Akses dibuka untuk satu kelas, bukan dipilih per siswa. Pembelajaran atau video yang belum selesai tidak menghalangi siswa mengikuti posttest.</p>
+    {error && <div className="posttest-error" role="alert"><p>{error}</p><button className="dash-button" onClick={() => setRevision(v => v + 1)}>Coba muat ulang</button></div>}
+    {!rows && !error && <p role="status">Memuat daftar kelas…</p>}
+    {rows?.length === 0 && <p className="posttest-unavailable">Belum ada kelas untuk Anda. Hubungi pengelola untuk menambahkan kelas.</p>}
+    <div className="posttest-class-list">{rows?.map(e => <ClassSchedule key={e.classId} entry={e} now={now} onSaved={() => setRevision(v => v + 1)} />)}</div>
+  </section>;
 }

@@ -136,6 +136,13 @@ Setelah developer menyediakan perubahan kode, hentikan aplikasi lalu build ulang
 docker compose --env-file .env.docker stop
 docker compose --env-file .env.docker up -d --build --wait
 ```
+atau pakai step satu-satu:
+```sh
+docker compose --env-file .env.docker build app
+docker compose --env-file .env.docker up -d --wait app
+```
+
+Perintah `up ... app` juga menyalakan Ollama, worker dialog, dan worker penilaian melalui dependensi Compose. Jangan gunakan `--no-deps` untuk startup normal: halaman web dapat sehat sementara pesan tidak diproses. Jika chat mengantre terus, periksa `docker compose --env-file .env.docker ps -a`; Ollama dan kedua worker harus hidup.
 
 Database tetap memakai volume yang sama; migrasi berledger tidak mengulang SQL yang
 sudah diterapkan. Jangan mengganti nama project Compose atau folder konfigurasi secara
@@ -272,3 +279,25 @@ verifikasi perangkat lunak. Tidak ada rekomendasi kapasitas atau klaim mutu mode
 Jangan menjalankan build dan cold-start model bersamaan pada mesin terbatas;
 benchmark web/DB dan Ollama harus dipisah dalam Tahap 11. Tetap gunakan timeout
 aplikasi dan catat kegagalan, bukan melabelinya lulus.
+
+
+### Jika chat lambat setelah Docker dinyalakan
+
+Status Ollama `healthy` hanya membuktikan API hidup, bukan model sudah dimuat.
+Pada komputer lokal 8 GB, pemuatan pertama embedding dapat melampaui timeout
+permintaan siswa (30 detik). Sebelum kelas dimulai, jalankan:
+
+```sh
+docker compose --env-file .env.docker up -d --wait app
+docker compose --env-file .env.docker exec -T app node scripts/warm-dialogue-models.mjs
+```
+
+Perintah persiapan ini memuat `embeddinggemma:latest` dan `qwen3:0.6b` yang sudah
+terpasang; tidak mengunduh model, mengirim pesan siswa, atau mengubah hasil tes.
+Ia melaporkan waktu tiap model dan gagal jika persiapan tidak selesai dalam 180
+detik per model. Model diminta tetap dimuat selama 30 menit; tekanan memori atau
+restart dapat menyebabkan model harus dimuat ulang. Jika pemuatan gagal, jangan
+menganggap chat siap hanya karena web sudah dapat dibuka.
+
+Pesan `EXPIRED` tidak diputar ulang otomatis dan tidak mengurangi kuota bantuan.
+Setelah layanan pulih, siswa dapat mengirim ulang jika jadwal belajar masih aktif.

@@ -32,8 +32,6 @@ const server = createServer(async (req, res) => {
           message: {
             content: JSON.stringify({
               unitId: u.id,
-              sourceIds: [...new Set(u.support.map((s) => s.sourceId))],
-              claims: u.support,
             }),
           },
         }),

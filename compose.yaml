@@ -32,6 +32,7 @@ services:
       retries: 12
 
   database:
+    restart: unless-stopped
     image: pgvector/pgvector:0.8.0-pg16@sha256:a132765ec351c65111b5b675928a3a0515a466a40f97277329db8b8209ad8bc9
     environment:
       POSTGRES_USER: flubot_development
@@ -58,11 +59,18 @@ services:
   app:
     <<: *app
     init: true
+    restart: unless-stopped
     depends_on:
       database:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+      ollama:
+        condition: service_healthy
+      dialogue-worker:
+        condition: service_started
+      assessment-worker:
+        condition: service_started
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
@@ -91,6 +99,8 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+      ollama:
+        condition: service_healthy
 
   materials-worker:
     <<: *app

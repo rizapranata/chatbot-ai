@@ -1,0 +1,26 @@
+{
+  "date": "2026-12-18",
+  "domainPassed": 111,
+  "typecheck": "passed",
+  "lint": "0 errors, 1 existing warning",
+  "researchActivated": false,
+  "preparedPrivateInstruments": [
+    {
+      "code": "OWNER-QNA-PRE",
+      "version": 3,
+      "phase": "PRE",
+      "basis": "ORAL_SUPERVISOR",
+      "approvedContentChecksum": "db7b18226c5a3e02afc043d4d9458cb855b2546e34eecad5fff656a587890b72",
+      "fileChecksum": "361f43ab96329e9635c63a520b7d1159ed328818148a62f76af7b720185145d4"
+    },
+    {
+      "code": "OWNER-QNA-POST",
+      "version": 3,
+      "phase": "POST",
+      "basis": "ORAL_SUPERVISOR",
+      "approvedContentChecksum": "e575980e57e09618006c8e86c10db6f3a701f2ed176f39fc9136f7ae3c7808f1",
+      "fileChecksum": "bb8bc4c510674ca8138b046d323b3ef0d72fc17ef387b1fd5e62e399cf1c8ccb"
+    }
+  ],
+  "initialFailure": "Order-dependent content checksum; corrected using canonical key ordering; full suite rerun passed"
+}

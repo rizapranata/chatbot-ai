@@ -185,8 +185,12 @@ export async function RolePage({ role }: { role: Role }) {
         </>
       ) : (
         <>
-          <PosttestSchedule />
-          <MonitoringPanel classrooms={data.classrooms} researcher={data.role === "RESEARCHER"} />
+          {data.role === "TEACHER" ? <section className="dash-panel">
+            <h2>Kelola kegiatan kelas</h2>
+            <p>Periksa kesiapan kegiatan dan atur jadwal posttest. Untuk melihat hasil setiap siswa, buka Hasil &amp; Peserta lalu pilih kelas.</p>
+            <Link className="dash-button" href="/guru/konfigurasi">Kegiatan &amp; Kesiapan</Link>{" "}
+            <Link className="dash-button primary" href="/guru/hasil">Hasil &amp; Peserta</Link>
+          </section> : <><PosttestSchedule /><MonitoringPanel classrooms={data.classrooms} researcher /></>}
           <dl className="dash-stats">
             <div>
               <dt>Kelas dalam cakupan</dt>

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { stages, type Stage } from "../../features/learning/contracts";
-export const PROMPT_VERSION = "socratic-selection-v1";
+export const PROMPT_VERSION = "socratic-selection-v2-id-only";
 export const LIMITED =
   "Materi atau naskah tervalidasi untuk pertanyaan ini belum tersedia. Jawaban belum dapat dinilai; lanjutkan pencatatan bukti sesuai kegiatan yang tersedia.";
 export const PROCESS =

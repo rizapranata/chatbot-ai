@@ -10,9 +10,10 @@ export function DashboardShell({ identity, development, children, classLabel }: 
   identity: Identity; development: boolean; children: React.ReactNode; classLabel?: string;
 }) {
   const pathname = usePathname();
-  const section = pathname?.endsWith("/konfigurasi") ? "configuration" : pathname === "/peneliti/materi" ? "materials" : pathname === "/siswa/tes" ? "assessment" : pathname === "/siswa/belajar" ? "learning" : "home";
+  const section = pathname === "/guru/hasil" ? "results" : pathname?.endsWith("/konfigurasi") ? "configuration" : pathname === "/peneliti/materi" ? "materials" : pathname === "/siswa/tes" ? "assessment" : pathname === "/siswa/belajar" ? "learning" : "home";
   const student = identity.role === "STUDENT";
   const roleName = student ? "siswa" : identity.role === "TEACHER" ? "guru" : "peneliti";
+  const configurationLabel = identity.role === "TEACHER" ? "Kegiatan & Kesiapan" : "Konfigurasi & kesiapan";
   const initials = identity.username.slice(0, 2).toUpperCase();
   return <div className="dashboard">
     <a className="skip-link" href="#dashboard-main">Lewati navigasi ke konten</a>
@@ -24,8 +25,11 @@ export function DashboardShell({ identity, development, children, classLabel }: 
         {student ? <>
           <Link href="/siswa/tes" className={section === "assessment" ? "nav-current" : undefined} aria-current={section === "assessment" ? "page" : undefined}><span className="nav-icon" aria-hidden="true">◎</span>Diagnosis & tes</Link>
           <Link href="/siswa/belajar" className={section === "learning" ? "nav-current" : undefined} aria-current={section === "learning" ? "page" : undefined}><span className="nav-icon" aria-hidden="true">◈</span>Ruang belajar</Link>
-          <Unavailable variant="nav" icon="▤" label="Posttest" reason="Posttest belum tersedia. Pembukaannya mengikuti jadwal yang ditetapkan server." />
+          <Link href="/siswa/tes"><span className="nav-icon" aria-hidden="true">▤</span>Posttest</Link>
           <Unavailable variant="nav" icon="◷" label="Riwayat belajar" reason="Riwayat kegiatan belum tersedia. Status sesi partisipasi dapat dilihat pada bagian bawah beranda." />
+        </> : identity.role === "TEACHER" ? <>
+          <Link href="/guru/konfigurasi" className={section === "configuration" ? "nav-current" : undefined} aria-current={section === "configuration" ? "page" : undefined}>{configurationLabel}</Link>
+          <Link href="/guru/hasil" className={section === "results" ? "nav-current" : undefined} aria-current={section === "results" ? "page" : undefined}>Hasil &amp; Peserta</Link>
         </> : <>
           <Link href={`${roleHome[identity.role]}/konfigurasi`} className={section === "configuration" ? "nav-current" : undefined} aria-current={section === "configuration" ? "page" : undefined}>Konfigurasi & kesiapan</Link>
           <a href={`${roleHome[identity.role]}#monitoring`}><span className="nav-icon" aria-hidden="true">♙</span>Peserta & ekspor</a>
@@ -43,9 +47,9 @@ export function DashboardShell({ identity, development, children, classLabel }: 
       </div>
     </aside>
     <div className="dash-workspace">
-      <header className="dash-topbar"><span>{student ? "Perjalanan belajar" : "Pemantauan kelas"} / <strong>{section === "configuration" ? "Konfigurasi & kesiapan" : section === "materials" ? "Kelola Materi" : section === "assessment" ? "Diagnosis & tes" : section === "learning" ? "Ruang belajar" : student ? "Beranda" : "Ringkasan"}</strong></span><div className="topbar-account"><span className="dash-badge gray">{classLabel || `Ruang ${roleName}`}</span><span className="dash-avatar" aria-hidden="true">{initials}</span></div></header>
+      <header className="dash-topbar"><span>{student ? "Perjalanan belajar" : "Pemantauan kelas"} / <strong>{section === "results" ? "Hasil & Peserta" : section === "configuration" ? configurationLabel : section === "materials" ? "Kelola Materi" : section === "assessment" ? "Diagnosis & tes" : section === "learning" ? "Ruang belajar" : student ? "Beranda" : "Ringkasan"}</strong></span><div className="topbar-account"><span className="dash-badge gray">{classLabel || `Ruang ${roleName}`}</span><span className="dash-avatar" aria-hidden="true">{initials}</span></div></header>
       <main id="dashboard-main" tabIndex={-1} className="dash-content">{children}
-        {!student && section !== "materials" && section !== "configuration" && <section id="fitur" className="dash-panel"><h2>Perangkat pemantauan</h2><p>Kelola jadwal posttest melalui panel jadwal. Pilih kelas di monitoring untuk meninjau peserta, mencatat insiden, dan mengunduh ekspor pseudonim.</p><a className="dash-button" href="#monitoring">Buka monitoring</a></section>}
+        {identity.role === "RESEARCHER" && section !== "materials" && section !== "configuration" && <section id="fitur" className="dash-panel"><h2>Perangkat pemantauan</h2><p>Kelola jadwal posttest melalui panel jadwal. Pilih kelas di monitoring untuk meninjau peserta, mencatat insiden, dan mengunduh ekspor pseudonim.</p><a className="dash-button" href="#monitoring">Buka monitoring</a></section>}
       </main>
     </div>
   </div>;

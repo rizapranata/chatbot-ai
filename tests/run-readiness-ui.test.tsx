@@ -13,6 +13,11 @@ it("explains missing setup, operator handoff and research separation without def
 });
 it("teacher has scoped read-only configuration with existing release workflow",()=>{
  const html=renderToStaticMarkup(<ReadinessPanel data={{...data,role:"TEACHER"}}/>);
+ expect(html).toContain("Kegiatan &amp; Kesiapan");
+ expect(html).toContain("Kesesuaian pretest dan posttest");
+ expect(html).toContain("Tidak ada pemilihan siswa satu per satu");
+ expect(html).not.toContain("assessment:configure");
+ expect(html).not.toContain("non-fixture");
  expect(html).not.toContain("Pratinjau naskah lokal");
  expect(html).not.toContain("Siapkan pilihan instrumen");expect(html).not.toContain("Paket JSON milik pengelola");
  expect(html).not.toContain('href="/peneliti/materi"');expect(html).toContain("Pembukaan posttest");

@@ -1,0 +1,15 @@
+{
+  "sidebarReturn": true,
+  "explicitReturn": true,
+  "browserBackForward": true,
+  "detailReload": true,
+  "homeThenList": true,
+  "directDetailUrl": true,
+  "assessmentMutations": 0,
+  "date": "2026-12-19",
+  "image": "flubot-routing-check:20261219",
+  "typecheck": "passed",
+  "targetedLint": "passed",
+  "productionBuild": "passed",
+  "scope": "Real submitted student assessment, isolated preview; assessment mutations blocked; main app not deployed."
+}

@@ -1,3 +1,4 @@
+import { validationBasis } from "../research/validation";
 import { studentEnrollment } from "../auth/student-access";
 import { assertConfiguration, configurationState } from "../run-readiness/core";
 import { developmentInstrumentAllowed } from "./admin";
@@ -153,6 +154,7 @@ export function view(row: Row, time: Date): AttemptView {
     currentIndex: row.current_index,
     fixture: row.payload.fixture,
     instrumentStatus: row.payload.status,
+    validationBasis: validationBasis(row.payload.validation),
     resultsRestricted: approvedProtocol(row.protocol_version),
     // Never serialize key, correct flags, categories, subtypes, private results or validation metadata.
     items: open

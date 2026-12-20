@@ -1,0 +1,19 @@
+$ vitest run --config vitest.dialogue.config.mts
+
+ RUN  v5.1.2 /app
+
+stderr | tests/dialogue.integration.test.ts > persistent dialogue queue and policy > rejects unauthenticated, cross-owner, wrong origin, spoofed role/stage
+{"event":"request_failed","requestId":"fec8026d-7df9-4451-b3ad-312622e86a7f","code":"AUTHENTICATION_REQUIRED"}
+
+stderr | tests/dialogue.integration.test.ts > persistent dialogue queue and policy > rejects unauthenticated, cross-owner, wrong origin, spoofed role/stage
+{"event":"request_failed","requestId":"d02dd61b-7df2-43cb-b64a-30de6b3c3769","code":"FORBIDDEN"}
+
+ ✓ tests/dialogue.integration.test.ts (8 tests) 18073ms
+   ✓ persistent dialogue queue and policy (8)
+     ✓ bounds global queue and cancellation releases capacity 792ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  15:21:25
+   Duration  51.39s (transform 36%, tests 36%, import 28%)
+

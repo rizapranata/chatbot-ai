@@ -2,6 +2,7 @@
 import { PosttestResult } from "./posttest-result";
 import { EnrichmentVideos } from "./enrichment";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { complete, type AssessmentEntry, type AttemptView, type Command, type Phase, type TierResponse } from "../contracts";
 import { LearningPlan } from "./learning-plan";
@@ -14,6 +15,12 @@ async function api<T>(url:string,body?:unknown,method="POST"):Promise<T>{
  const result=await r.json();if(!r.ok)throw new RequestError(result.error?.message??"Permintaan gagal. Coba lagi.",r.status);return result.data;
 }
 export function AssessmentWorkspace({followup=false}:{followup?:boolean}){
+ const attemptId=useSearchParams().get("attempt") || null;
+ // Each URL owns its workspace state, including pending loads and answer drafts.
+ return <AssessmentSession key={`${followup ? "followup" : "assessment"}:${attemptId ?? "list"}`} followup={followup} attemptId={attemptId} />;
+}
+function AssessmentSession({followup,attemptId}:{followup:boolean;attemptId:string|null}){
+ const router=useRouter();
  const endpoint=followup?"/api/followups":"/api/assessments";
  const [entries,setEntries]=useState<AssessmentEntry[]|null>(null),[attempt,setAttempt]=useState<AttemptView|null>(null);
  const [draft,setDraft]=useState<TierResponse>(empty),[busy,setBusy]=useState(false),[error,setError]=useState(""),[paused,setPaused]=useState(false);
@@ -27,9 +34,9 @@ export function AssessmentWorkspace({followup=false}:{followup?:boolean}){
  const adopt=useCallback((value:AttemptView,preserveDraft=false)=>{setClockOffset(Date.parse(value.serverNow)-Date.now());setTick(Date.now());setAttempt(value);if(!preserveDraft)setDraft(value.items[value.currentIndex]?value.responses[value.items[value.currentIndex].id]??empty:empty);},[]);
  const load=useCallback(async()=>{
   setError("");setPaused(false);setBusy(true);lock.current=true;
-  try{const id=new URLSearchParams(window.location.search).get("attempt");if(id)adopt(await api<AttemptView>(endpoint+"?id="+encodeURIComponent(id)));else if(followup) throw new Error("Pilih tindak lanjut dari hasil posttest.");else setEntries(await api<AssessmentEntry[]>("/api/assessments"));}
+  try{if(attemptId)adopt(await api<AttemptView>(endpoint+"?id="+encodeURIComponent(attemptId)));else if(followup) throw new Error("Pilih tindak lanjut dari hasil posttest.");else setEntries(await api<AssessmentEntry[]>("/api/assessments"));}
   catch(e){setError(e instanceof Error?e.message:"Data belum dapat dimuat.");setPaused(true);}finally{setBusy(false);lock.current=false;}
- },[adopt,endpoint,followup]);
+ },[adopt,endpoint,followup,attemptId]);
  useEffect(()=>{const timer=setTimeout(()=>void load(),0);return()=>clearTimeout(timer);},[load]);
  useEffect(()=>{const timer=setInterval(()=>setTick(Date.now()),1000);return()=>clearInterval(timer);},[]);
  const seconds=attempt?Math.max(0,Math.ceil((Date.parse(attempt.deadline)-(tick+clockOffset))/1000)):0;
@@ -46,9 +53,10 @@ export function AssessmentWorkspace({followup=false}:{followup?:boolean}){
   const timer=setInterval(()=>void check(),5000);window.addEventListener("focus",check);
   return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",check);};
  },[attempt,dirty,adopt,endpoint]);
- async function start(enrollmentId:string,phase:Phase){
+ async function start(enrollmentId:string,phase:Phase,existingAttemptId:string|null){
+  if(existingAttemptId){router.push(`/siswa/tes?attempt=${encodeURIComponent(existingAttemptId)}`);return;}
   if(lock.current)return;lock.current=true;setBusy(true);setError("");
-  try{const value=await api<AttemptView>("/api/assessments",{enrollmentId,phase});adopt(value);window.history.replaceState(null,"",`?attempt=${value.id}`);}
+  try{const value=await api<AttemptView>("/api/assessments",{enrollmentId,phase});router.push(`/siswa/tes?attempt=${encodeURIComponent(value.id)}`);}
   catch(e){setError(e instanceof Error?e.message:"Tes belum dapat dimulai.");}finally{lock.current=false;setBusy(false);}
  }
  const mutate=useCallback(async(command:Command)=>{
@@ -68,14 +76,14 @@ export function AssessmentWorkspace({followup=false}:{followup?:boolean}){
   {error&&<StatusPanel title="Belum dapat melanjutkan" error><p>{error}</p><button className="dash-button" onClick={()=>void load()}>Coba muat lagi</button></StatusPanel>}
   {!entries&&!error&&<p role="status">Memuat jadwal…</p>}
   {entries?.length===0&&<StatusPanel title="Belum ada kelas"><p>Hubungi pengelola untuk penempatan kelas.</p></StatusPanel>}
-  <div className="dash-grid">{entries?.map(e=><section className="dash-panel" key={e.enrollmentId+e.phase}><p className="eyebrow">{e.phase==="PRE"?"Diagnosis awal":"Posttest"}</p><h2>{e.classCode}</h2><p>{e.runCode}</p><p>{e.attemptId?(e.status==="OPEN"?"Tes sudah dimulai; waktu tetap berjalan.":"Tes sudah dikumpulkan."):e.reason}</p><button className="dash-button primary" disabled={busy||(!e.ready&&!e.attemptId)} onClick={()=>void start(e.enrollmentId,e.phase)}>{e.attemptId?(e.status==="OPEN"?"Lanjutkan tes":e.resultsRestricted?"Lihat status pengumpulan":e.phase==="POST"?"Lihat hasil & tindak lanjut":"Lihat rencana kegiatan"):"Mulai tes sekarang"}</button></section>)}</div>
+  <div className="dash-grid">{entries?.map(e=><section className="dash-panel" key={e.enrollmentId+e.phase}><p className="eyebrow">{e.phase==="PRE"?"Diagnosis awal":"Posttest"}</p><h2>{e.classCode}</h2><p>{e.runCode}</p><p>{e.attemptId?(e.status==="OPEN"?"Tes sudah dimulai; waktu tetap berjalan.":"Tes sudah dikumpulkan."):e.reason}</p><button className="dash-button primary" disabled={busy||(!e.ready&&!e.attemptId)} onClick={()=>void start(e.enrollmentId,e.phase,e.attemptId)}>{e.attemptId?(e.status==="OPEN"?"Lanjutkan tes":e.resultsRestricted?"Lihat status pengumpulan":e.phase==="POST"?"Lihat hasil & tindak lanjut":"Lihat rencana kegiatan"):"Mulai tes sekarang"}</button></section>)}</div>
  </>;
- if(attempt.status!=="OPEN")return <><h1>Pengumpulan tercatat</h1><p>{attempt.status==="TIMED_OUT"?"Waktu tes telah berakhir. Bagian yang belum dijawab tetap dicatat sebagai belum terjawab.":"Jawaban Anda telah dikumpulkan dan tidak dapat diubah."}</p>{attempt.resultsRestricted?<><p>Tes terkirim. Hasil dan pembahasan dikelola guru dan peneliti.</p>{attempt.phase==="POST"&&<EnrichmentVideos attemptId={attempt.id}/>}</>:followup?<p>Evaluasi tindak lanjut selesai. Hasil utama tidak berubah. Buka kembali hasil posttest melalui daftar tes untuk melihat arahan berikutnya.</p>:attempt.phase==="POST"?<PosttestResult id={attempt.id}/>:<LearningPlan entries={attempt.plan}/>}<Link className="dash-button" href="/siswa">Kembali ke beranda</Link></>;
+ if(attempt.status!=="OPEN")return <><h1>Pengumpulan tercatat</h1><p>{attempt.status==="TIMED_OUT"?"Waktu tes telah berakhir. Bagian yang belum dijawab tetap dicatat sebagai belum terjawab.":"Jawaban Anda telah dikumpulkan dan tidak dapat diubah."}</p>{attempt.resultsRestricted?<><p>Tes terkirim. Hasil dan pembahasan dikelola guru dan peneliti.</p>{attempt.phase==="POST"&&<EnrichmentVideos attemptId={attempt.id}/>}</>:followup?<p>Evaluasi tindak lanjut selesai. Hasil utama tidak berubah. Buka kembali hasil posttest melalui daftar tes untuk melihat arahan berikutnya.</p>:attempt.phase==="POST"?<PosttestResult id={attempt.id}/>:<LearningPlan entries={attempt.plan}/>}<div className="test-actions"><Link className="dash-button primary" href="/siswa/tes">Kembali ke daftar tes</Link><Link className="dash-button" href="/siswa">Kembali ke beranda</Link></div></>;
  if(!current)return <p role="alert">Butir tidak tersedia.</p>;
  const answered=attempt.items.filter(i=>complete(attempt.responses[i.id])).length;
  return <>
   <div className="test-top"><div><p className="eyebrow">{attempt.phase==="PRE"?"Diagnosis awal":"Posttest"}</p><h1>{followup?"Evaluasi tindak lanjut · dua butir":"Tes three-tier"}</h1></div><div><p aria-label="Sisa waktu">Sisa waktu: {Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")}</p><small>Waktu mengikuti server.</small></div></div>
-  <p className="dash-badge">{attempt.fixture?"FIXTURE SINTETIS · BUKAN INSTRUMEN PENELITIAN":attempt.instrumentStatus==="DRAFT"?"UJI DEVELOPMENT · INSTRUMEN DRAF PEMILIK · BELUM TERVALIDASI":"Instrumen tervalidasi"}</p>
+  <p className="dash-badge">{attempt.fixture?"FIXTURE SINTETIS · BUKAN INSTRUMEN PENELITIAN":attempt.instrumentStatus==="DRAFT"?"UJI DEVELOPMENT · INSTRUMEN DRAF PEMILIK · BELUM TERVALIDASI":attempt.validationBasis==="ORAL_SUPERVISOR"?"Disahkan pembimbing secara lisan — tercatat oleh pengelola":"Instrumen tervalidasi"}</p>
   {error&&<StatusPanel title="Perlu perhatian" error><p>{error}</p><p>Pilihan lokal: jawaban {draft.answer??"belum dipilih"}, alasan {draft.reason??"belum dipilih"}, keyakinan {draft.confident===null?"belum dipilih":draft.confident?"yakin":"tidak yakin"}.</p><button className="dash-button" disabled={busy} onClick={()=>void load()}>Muat versi server (buang perubahan lokal)</button></StatusPanel>}
   <p role="status" aria-live="polite">{busy?"Menyimpan ke server…":dirty?"Perubahan belum tersimpan.":ack||"Menampilkan jawaban yang tercatat di server."}</p>
   <div className="test-layout"><section className="dash-panel"><h2 ref={focusRef} tabIndex={-1}>Butir {attempt.currentIndex+1} dari {attempt.items.length}</h2>{current.sourceNumber&&<p>Nomor sumber: {current.sourceNumber}. Nomor rujukan dalam soal mengikuti nomor sumber, bukan posisi navigator.</p>}{current.reference&&<aside className="status-detail" aria-label="Konteks soal rujukan"><p>Soal sumber nomor {current.reference.sourceNumber}</p><p>{current.reference.prompt}</p></aside>}<p className="question-text">{current.prompt}</p>

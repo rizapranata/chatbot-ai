@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-18",
+  "targetReported": {
+    "os": "Windows",
+    "cpuVendor": "AMD",
+    "gpuVendor": "NVIDIA",
+    "ramGB": 8,
+    "gpuModel": null,
+    "vramGB": null
+  },
+  "testedOn": "developer host, not researcher Windows",
+  "checks": {
+    "syntax": "passed",
+    "focusedTests": {
+      "passed": 2,
+      "failed": 0
+    },
+    "focusedLint": "passed",
+    "composeConfig": "passed",
+    "localImageIdMatch": "passed"
+  },
+  "imageId": "sha256:1d0020c361ca494c958845b316dd81df798f32430295ce5e38d6fd7a6e56f25b",
+  "platform": "linux/amd64",
+  "imageExported": false,
+  "servicesStarted": false,
+  "researchActivated": false,
+  "backupAutomationImplemented": false,
+  "lanHttpsConfigured": false
+}

@@ -1,4 +1,5 @@
 "use client";
+import { TeacherReadiness } from "./teacher-readiness";
 import { DialoguePreparation } from "./dialogue-preparation";
 import { PackagePreparation } from "./package-preparation";
 import { useState } from "react";
@@ -178,6 +179,7 @@ export function ReadinessPanel({ data }: { data: RunReadiness }) {
   const run = data.reports.find((r) => r.id === selected);
   const time = (iso: string) =>
     new Date(iso).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" });
+  if (data.role === "TEACHER") return <TeacherReadiness data={data} />;
   return (
     <>
       <section className="dash-panel">

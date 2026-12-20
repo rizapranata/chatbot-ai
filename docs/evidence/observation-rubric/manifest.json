@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-18",
+  "timezone": "Asia/Jakarta",
+  "rubricVersion": "observation-2026-12-18",
+  "checks": {
+    "rubricTestsPassed": 17,
+    "domainTestsPassed": 108,
+    "typecheck": "passed",
+    "lint": "0 errors; 1 existing evidence-script warning",
+    "cliValidPascal": "COMPLETE; exit 0"
+  },
+  "researchActivated": false,
+  "runtimeIntegrated": false,
+  "newBuildOrE2E": false,
+  "sha256": {
+    "docs/materi/RUBRIK_PENILAIAN.md": "cadbc0d28488f6fbf6facc29a5d947f9c43a0a330a874fd402db5adf7ad506c8",
+    "src/server/research/observation-rubric.ts": "480a48a2a7bc5c1d41cc8159f719660fa7e704191b15483a55c6126ab40b456b",
+    "scripts/check-observations.ts": "0ed0b8ffa6d9fcbf116c3caae74f8ef6427a43cfb7e4efbebdefef1bbe4e51f9",
+    "tests/observation-rubric.test.ts": "a9f6eb89eff2813d101659bab2ade391cdbfabb8900c6636e763ec4da99c9325"
+  }
+}

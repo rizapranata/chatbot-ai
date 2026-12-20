@@ -1,6 +1,12 @@
 # Protokol disahkan dan kesiapan aktivasi
 
-Pembaruan: 16 Desember 2026, Asia/Jakarta.
+Pembaruan: 18 Desember 2026, Asia/Jakarta.
+
+Rubrik data pengamatan telah diterima di `docs/materi/RUBRIK_PENILAIAN.md`.
+Analisis, pemeriksa numerik A1–C4, cara menjalankan CLI dan batas integrasinya
+tersedia di [OBSERVATION_RUBRIC.md](OBSERVATION_RUBRIC.md). Dokumen ini tidak lagi
+dianggap belum tersedia; persetujuan lisan pembimbing telah diterima sesuai laporan pemilik.
+Ketersediaan isi rubrik tetap dibedakan dari keberhasilan implementasi.
 
 ## Keputusan aktif
 
@@ -20,7 +26,7 @@ hasil kode sebelum perubahan protokol ini, bukan bukti kelulusan versi baru.
 | K02 keyakinan | Tidak diinferensikan AI; SC gagal tetap SC; pembanding kesalahan teknis pada prediksi MSC FP/FN | Evaluator dan uji kasus rubrik |
 | K03 kelompok | Eksperimen saja, mengikuti pernyataan eksplisit bagian 11; sebutan kontrol di bagian lain dianggap sisa redaksi | API dan trigger DB sudah menolak CONTROL untuk protokol baru |
 | K04 tes/pertemuan | PRE/POST 45 menit sejak mulai; 3 pertemuan 2×45 menit; kelanjutan P3 maks. 20 menit; POST sesuai jadwal meski learning belum selesai; acak butir/opsi tersimpan, 8→9 tetap berurutan | Backend teruji; PRE browser teruji, POST browser versi baru belum diuji ulang |
-| K05 bahan | Paket remediasi telah disediakan; prioritas hidro 1,2,3,4,5; Pascal 7,6,9,8,10; Archimedes 15,11,12,13,14 | Lokasi dan versi bukti validasi PRE/POST, PDF, rubrik belum diterima; pengguna menyatakan sudah divalidasi |
+| K05 bahan | Paket remediasi telah disediakan; prioritas hidro 1,2,3,4,5; Pascal 7,6,9,8,10; Archimedes 15,11,12,13,14 | Persetujuan lisan dosen pembimbing diterima berdasarkan laporan pemilik; pencatatan versi tetap diperlukan tanpa mengarang laporan empiris |
 | Video | 4 MP4 lokal, opsional sesudah POST; tidak menjadi syarat atau bukti penyelesaian | Endpoint autentikasi/range teruji dengan byte sintetis; pemutaran berkas aktual belum teruji |
 | M04/Pascal | A1 5–20 cm²; F1 10–100 N; A2 20–200 cm²; default A1=10, F1=50; ≥3 A2 berbeda; F1/A1 terkunci per batch; tekanan N/cm² | Integrasi simulator dan validasi hasil pengamatan pada jalur non-fixture |
 | K06 kapasitas | Target operasional 40, jaringan sekolah; Ollama lokal | Bukti lama 35 pengguna web + inferensi terpisah tersedia; 40 pengguna pada jaringan/hardware tujuan belum diuji |
@@ -89,6 +95,8 @@ Evaluator dan transisi penuh non-fixture masih UNAVAILABLE/UNASSESSABLE. Perlu
 menyelesaikan mesin pembelajaran sesuai paket, lifecycle aktivasi, kontrol guru,
 dan verifikasi end-to-end sebelum alur ini dapat dipakai untuk pengambilan data.
 
-Lokasi/versi bukti validasi yang dijanjikan pengguna masih diperlukan untuk
-mencocokkan berkas PRE/POST, PDF dan rubrik dengan versi yang benar-benar disahkan.
-Tidak ada bukti ahli sintetis yang dimasukkan sebagai validasi penelitian.
+Persetujuan lisan dosen pembimbing telah dilaporkan pemilik dan diterima sebagai
+dasar persetujuan bahan; dokumen tertulis tambahan tidak lagi menjadi hambatan.
+Catatan dan checksum: [ORAL_SUPERVISOR_APPROVAL.md](ORAL_SUPERVISOR_APPROVAL.md).
+Hambatan yang tersisa adalah implementasi dan verifikasi teknis, bukan permintaan
+pengesahan ulang atau pengunggahan bukti tertulis.

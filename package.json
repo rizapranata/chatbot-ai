@@ -34,7 +34,9 @@
     "posttest:content": "tsx scripts/assessment.ts posttest-content",
     "test:monitoring": "vitest run --config vitest.monitoring.config.mts",
     "materials:worker": "tsx scripts/materials-worker.ts",
-    "test:material-management": "vitest run --config vitest.material-management.config.mts"
+    "test:material-management": "vitest run --config vitest.material-management.config.mts",
+    "observations:check": "node --import tsx scripts/check-observations.ts",
+    "instrument:approve-oral": "node --import tsx scripts/approve-instrument-oral.ts"
   },
   "dependencies": {
     "@next/env": "16.4.6",

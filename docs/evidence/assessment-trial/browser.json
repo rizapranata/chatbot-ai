@@ -1,0 +1,28 @@
+{
+  "teacherReleaseQA": true,
+  "phases": [
+    {
+      "phase": "Diagnosis awal",
+      "items": 15,
+      "submitted": true,
+      "reloadPersisted": true
+    },
+    {
+      "phase": "Posttest",
+      "items": 15,
+      "submitted": true,
+      "reloadPersisted": true
+    }
+  ],
+  "userPreReady": true,
+  "userAttemptsUntouched": true,
+  "userPostNeedsTeacherRelease": true,
+  "date": "2026-12-18",
+  "purpose": "FUNCTIONAL_TRIAL_NOT_RESEARCH",
+  "initialAttempt": "UI PRE button timed out before end-to-end completion; later sessions expired and services stopped. Final pass used fresh sessions after services restarted.",
+  "databaseConfirmed": {
+    "userClassAttempts": 0,
+    "verificationPreSubmitted": 1,
+    "verificationPostSubmitted": 1
+  }
+}

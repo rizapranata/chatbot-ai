@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { validationSchema } from "../research/validation";
 import { concepts } from "../../features/assessment/contracts";
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const option = z
@@ -36,17 +37,7 @@ export const instrumentSchema = z
       })
       .strict()
       .optional(),
-    validation: z
-      .object({
-        expertReviews: z.array(z.string().trim().min(1)).length(3),
-        aikenVReport: z.string().trim().min(1),
-        itemAnalysisReport: z.string().trim().min(1),
-        kr20Report: z.string().trim().min(1),
-        empiricalSampleSize: z.number().int().min(30),
-        supervisorApproval: z.string().trim().min(1),
-      })
-      .strict()
-      .optional(),
+    validation: validationSchema.optional(),
     items: z.array(item).length(15),
   })
   .strict()
@@ -56,6 +47,8 @@ export const instrumentSchema = z
       fail(
         "Validated version requires real validation evidence and cannot be a fixture.",
       );
+    if (p.validation && "kind" in p.validation && (!p.form || p.validation.contentChecksum !== approvalContentChecksum(p)))
+      fail("Oral approval must reference this exact instrument content checksum.");
     if (new Set(p.items.map((i) => i.id)).size !== 15)
       fail("Duplicate item IDs.");
     for (const c of concepts)
@@ -109,4 +102,14 @@ export function isOwnerDraft(pack: Instrument, phase: string) {
     !!pack.form &&
     pack.form.phase === phase
   );
+}
+
+// Bind oral approval to the actual questions/options/keys and source metadata.
+export function approvalContentChecksum(pack: {form?: unknown; items: unknown}) {
+  const canonical = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(canonical);
+    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).filter(([,v])=>v!==undefined).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,canonical(v)]));
+    return value;
+  };
+  return createHash("sha256").update(JSON.stringify(canonical({form:pack.form,items:pack.items}))).digest("hex");
 }

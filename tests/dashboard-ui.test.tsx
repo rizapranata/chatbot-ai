@@ -15,6 +15,8 @@ describe("dashboard accessible structure", () => {
     expect(html).toContain('DEVELOPMENT');
     expect(html).not.toContain('href="/guru"');
     expect(html).not.toContain('href="/peneliti"');
+    expect(html).toMatch(/<a href="\/siswa\/tes"><span[^>]*>▤<\/span>Posttest<\/a>/);
+    expect(html).not.toContain("Posttest belum tersedia");
   });
   it("keeps unavailable actions focusable and associates their explanation", () => {
     const html=renderToStaticMarkup(<Unavailable label="Diagnosis" reason="Instrumen belum tersedia." />);

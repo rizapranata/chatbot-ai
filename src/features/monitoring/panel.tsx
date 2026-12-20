@@ -1,4 +1,6 @@
 "use client";
+import { downloadMonitoring, type ExportKind } from "./download";
+import { TestSummary, posttestPrerequisite } from "./test-summary";
 import { useRef, useState } from "react";
 import type { Monitoring } from "@/server/monitoring/service";
 type Classroom = { id: string; code: string; runCode: string };
@@ -80,8 +82,13 @@ export function MonitoringPanel({
   const participant = data?.participants.find((p) => p.code === code);
   return (
     <section id="monitoring" className="dash-panel monitoring-panel">
-      <p className="eyebrow">Monitoring & ekspor</p>
-      <h2>Peserta dan bukti kegiatan</h2>
+      <p className="eyebrow">Pemantauan kelas</p>
+      <h2>Hasil tes dan peserta kelas</h2>
+      <p>Pilih kelas, lalu tekan Muat data terbaru. Hasil pretest dan posttest ditampilkan untuk setiap kode peserta. Klik kode untuk melihat rincian dan mencatat bantuan.</p>
+      <p>Hasil menggunakan kategori pemahaman, bukan nilai rapor 0–100. Paham konsep berarti jawaban dan alasan benar serta siswa yakin. Jumlah soal yang dipahami ditampilkan bersama hasil tiap konsep.</p>
+      <p>Prasyarat pretest terpenuhi jika tes sudah dikumpulkan atau waktunya habis. Akses posttest tetap mengikuti jadwal kelas dan kesiapan tes; belajar atau video yang belum selesai tidak menghalanginya. Daftar anggota kelas dikelola oleh pengelola.</p>
+      {!researcher && <p>Identitas ditampilkan sebagai kode peserta. Gunakan kode yang dibagikan pengelola untuk mengenali siswa; penghubung nama dan kode hanya dapat diakses peneliti.</p>}
+      {!classrooms.length && <p>Belum ada kelas untuk Anda. Hubungi pengelola untuk menambahkan kelas.</p>}
       <p>
         Gunakan kode peserta pada catatan. Guru mencatat bantuan teknis dan
         insiden; catatan tidak mengubah tahap maupun hasil tes.
@@ -129,25 +136,36 @@ export function MonitoringPanel({
             {data.mode} · {data.version} · Semua peserta tetap diekspor.
             Kelengkapan tes terpisah dari ketuntasan perlakuan.
           </p>
-          <nav aria-label="Unduh data kelas">
-            {[
-              ["tests", "CSV tes"],
-              ["summary", "CSV rekap"],
-              ["audit", "JSON percakapan & audit"],
-            ].map(([k, title]) => (
-              <a
+          <h3>Unduh data kelas</h3>
+          <p>Berkas CSV dapat dibuka di Excel atau aplikasi spreadsheet. Data menggunakan kode peserta.</p>
+          <ul>
+            <li><strong>Rincian jawaban tes:</strong> jawaban, alasan, keyakinan, dan kategori hasil setiap soal pretest/posttest.</li>
+            <li><strong>Rekap siswa:</strong> satu baris per peserta, berisi status tes, hasil, perkembangan belajar, dan catatan bantuan. Beberapa kolom berisi rincian data.</li>
+            <li><strong>Arsip percakapan dan kegiatan:</strong> berkas JSON untuk peneliti/pengelola, berisi percakapan siswa–FluBot, riwayat kegiatan, hasil tes, serta catatan proses sistem.</li>
+          </ul>
+          <div role="group" aria-label="Unduh data kelas">
+            {([
+              ["tests", "Unduh rincian jawaban (CSV)"],
+              ["summary", "Unduh rekap siswa (CSV)"],
+              ["audit", "Unduh arsip percakapan & kegiatan (JSON)"],
+            ] satisfies [ExportKind, string][]).map(([k, title]) => (
+              <button
+                type="button"
                 className="dash-button"
                 key={k}
-                href={`/api/monitoring?classId=${encodeURIComponent(classId)}&kind=${k}`}
+                disabled={busy}
+                onClick={() => void run(async () => {
+                  await downloadMonitoring(classId, k);
+                  setNotice("Berkas sudah disiapkan untuk diunduh. Periksa daftar unduhan browser Anda.");
+                })}
               >
                 {title}
-              </a>
+              </button>
             ))}
-          </nav>
-          <h3>Bahan & jadwal</h3>
+          </div>
+          <details><summary>Bahan dan rincian jadwal</summary>
           <p>
-            Read-only. PDF belum terikat atau video belum dikonfigurasi
-            ditampilkan sebagai belum tersedia.
+            Bagian ini menampilkan bahan dan jadwal yang disiapkan pengelola.
           </p>
           <Evidence
             title={`PDF terikat: ${data.resources.pdf.length}`}
@@ -165,14 +183,15 @@ export function MonitoringPanel({
               contentVersion: data.resources.contentVersion,
             }}
           />
+          </details>
           <div style={{ overflowX: "auto" }}>
             <table>
-              <caption>Progres dan kategori peserta</caption>
+              <caption>Hasil pretest, posttest, dan prasyarat peserta</caption>
               <thead>
                 <tr>
                   <th>Kode</th>
                   <th>Kelompok</th>
-                  <th>Tes / kategori</th>
+                  <th>Pretest</th><th>Posttest</th><th>Prasyarat posttest</th>
                   <th>Belajar</th>
                   <th>Kelengkapan</th>
                 </tr>
@@ -195,22 +214,9 @@ export function MonitoringPanel({
                       {p.fixture && <small> Fixture</small>}
                     </td>
                     <td>{p.group}</td>
-                    <td>
-                      {["PRE", "POST"].map((phase) => {
-                        const t = p.tests.find((t) => t.phase === phase);
-                        return (
-                          <p key={phase}>
-                            {phase}: {t?.status ?? "Belum mulai"}
-                            {t?.results?.concepts.map((c) => (
-                              <small key={c.concept}>
-                                {" "}
-                                · {c.concept}: {c.category}
-                              </small>
-                            ))}
-                          </p>
-                        );
-                      })}
-                    </td>
+                    <td><TestSummary test={p.tests.find(t => t.phase === "PRE")} /></td>
+                    <td><TestSummary test={p.tests.find(t => t.phase === "POST")} /></td>
+                    <td>{posttestPrerequisite(p.tests)}</td>
                     <td>
                       {p.learning
                         ? `${p.learning.state.status} · ${p.learning.state.stage}`

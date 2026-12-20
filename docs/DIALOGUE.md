@@ -38,6 +38,17 @@ docker compose --env-file .env.docker exec -T app node -e 'fetch(process.env.OLL
 Metadata model dialog tidak menggunakan dimensions; dimensions hanya untuk indeks
 embedding. Jangan mengganti model/digest dalam config yang sudah digunakan.
 
+## Pemilihan naskah hemat sumber daya (19 Desember 2026)
+
+Adapter Ollama `socratic-selection-v2-id-only` hanya meminta `{unitId}` dari katalog
+naskah yang sudah lolos retrieval. Model tidak diminta menyalin kutipan atau ID sumber.
+Server mengambil bukti dari konfigurasi yang dipin lalu tetap menjalankan
+`validateDialogue` untuk memeriksa tahap, pertanyaan, sumber dan kutipan persis.
+ID tidak dikenal maupun field respons tambahan ditolak. Batas output 96 token;
+batas waktu 30 detik, retry sekali, kuota dan aturan fallback tetap berlaku.
+Ini mengurangi beban inferensi, bukan bukti kapasitas multi-pengguna atau evaluasi
+kebenaran jawaban siswa.
+
 ## Naskah yang diterima server
 
 Implementasi memakai perumusan terkendali: model memilih satu pertanyaan dari katalog

@@ -19,6 +19,7 @@ export function complete(r: TierResponse | undefined): r is TierResponse {
 export type PlanEntry = {concept:Concept;title:string;activity:string;available:false};
 export type AttemptView = {
   resultsRestricted?:boolean;
+  validationBasis?:"UNRECORDED"|"ORAL_SUPERVISOR"|"DOCUMENTED_EMPIRICAL";
   treatmentComplete?:boolean;
   id:string;phase:Phase;status:"OPEN"|"SUBMITTED"|"TIMED_OUT";revision:number;
   deadline:string;serverNow:string;currentIndex:number;fixture:boolean;instrumentStatus:"DRAFT"|"VALIDATED";

@@ -1,6 +1,6 @@
 # Status implementasi FluBot
 
-Tanggal pembaruan: 16 Desember 2026 (Asia/Jakarta).
+Tanggal pembaruan: 18 Desember 2026 (Asia/Jakarta).
 
 ## Tindak lanjut protokol yang telah disahkan
 
@@ -8,8 +8,9 @@ Tanggal pembaruan: 16 Desember 2026 (Asia/Jakarta).
 yang bertentangan. Persetujuan menuju RESEARCH sudah diberikan. Status implementasi,
 keputusan K01–K07/M04, bukti baru dan hambatan ada di
 [RESEARCH_PROTOCOL_STATUS.md](RESEARCH_PROTOCOL_STATUS.md). RESEARCH belum aktif:
-evaluator/transisi non-fixture dan jalur aktivasi belum selesai; lokasi bukti validasi
-bahan yang dijanjikan pengguna belum diterima. Bagian Tahap 11 di bawah adalah
+evaluator/transisi non-fixture dan jalur aktivasi belum selesai. Persetujuan lisan
+pembimbing telah dilaporkan pemilik dan diterima; dokumen tertulis tambahan tidak
+lagi diminta. Lihat [catatan persetujuan](ORAL_SUPERVISOR_APPROVAL.md). Bagian Tahap 11 di bawah adalah
 riwayat pengujian sebelum pengesahan/perubahan protokol, bukan penolakan izin terbaru.
 
 ## Tahap 11 — verifikasi terpadu, belum siap penelitian

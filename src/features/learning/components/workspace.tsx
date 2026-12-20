@@ -6,6 +6,7 @@ import { InvestigationWorkspace } from "../../investigation/components/workspace
 import type { MediaAction } from "../../investigation/contracts";
 import {
   stageLabels,
+  stages,
   type Evidence,
   type LearningView,
   type LearningEntry,
@@ -198,26 +199,20 @@ export function LearningWorkspace() {
       <p className="eyebrow">Ruang belajar</p>
       <h1>
         {session
-          ? `${session.concept} · ${stageLabels[session.stage]}`
+          ? ({ HYDROSTATIC: "Tekanan hidrostatis", PASCAL: "Hukum Pascal", ARCHIMEDES: "Hukum Archimedes" }[session.concept] ?? "Belajar fluida statis")
           : "Kegiatan belajar"}
       </h1>
-      <p className="dash-badge">
-        DEVELOPMENT ·{" "}
-        {session?.fixture ? "FIXTURE SINTETIS" : "BUKAN PENELITIAN"}
-      </p>
-      <p>
-        {session?.evaluationReason ??
-          "Paket, jadwal dan hasil pretest diperiksa server. Dukungan non-fixture tidak mengaktifkan penelitian."}
-      </p>
+      <p className="learning-intro">{session ? `Tahap saat ini: ${stageLabels[session.stage]}. Baca pertanyaan, tulis jawabanmu, lalu kirim.` : "Pilih kelasmu untuk melanjutkan belajar bersama FluBot."}</p>
+      <span className="dash-badge">{session?.fixture ? "Latihan dengan data contoh" : "Mode latihan · bukan pengambilan data penelitian"}</span>
       {error && (
         <section role="alert" className="dash-panel">
-          <p>{error}</p>
+          <p>{error}</p><p>Isian yang belum tersimpan akan diganti dengan jawaban terakhir yang tersimpan.</p>
           <button
             className="dash-button"
             disabled={busy}
             onClick={() => void load()}
           >
-            Muat status server (buang isian lokal)
+            Muat ulang jawaban tersimpan
           </button>
         </section>
       )}
@@ -230,8 +225,8 @@ export function LearningWorkspace() {
               <h2>{e.classCode}</h2>
               <p id={`learning-${e.enrollmentId}`}>
                 {e.fixture
-                  ? "Fixture sintetis."
-                  : "Data non-fixture DEVELOPMENT."}{" "}
+                  ? "Kelas latihan dengan data contoh."
+                  : "Kelas latihan."}{" "}
                 {e.reason}
               </p>
               <button
@@ -247,20 +242,15 @@ export function LearningWorkspace() {
         </>
       )}
       {session && (
-        <>
-          <section className="dash-panel">
-            <p>{session.prompt}</p>
+        <div className="learning-layout">
+          <div className="learning-main">
+          <section id="jawaban-kegiatan" className="dash-panel learning-task" aria-labelledby="learning-task-title">
+            <header className="learning-card-header"><span className="flubot-avatar" aria-hidden="true">F</span><div><h2 id="learning-task-title">Belajar bersama FluBot</h2><p>{stageLabels[session.stage]} · Jawaban kegiatan</p></div></header>
+            <div className="learning-task-body">
+            <div className="flubot-bubble"><strong>Pertanyaan untukmu</strong><p>{session.prompt}</p></div>
+            <p className="learning-help">Butuh arahan? <a href="#tanya-flubot">Tanya FluBot terlebih dahulu</a>.</p>
             <p role="status">{session.feedback}</p>
-            <p>
-              Klarifikasi: {session.clarifications}/2 · Petunjuk:{" "}
-              {session.hints}/3
-            </p>
-            <p>
-              Revisi tersimpan: {session.revision}.{" "}
-              {dirty
-                ? "Isian belum tersimpan. Autosave menunggu jeda mengetik (JSON pengamatan harus valid)."
-                : "Isian telah mendapat ack server."}
-            </p>
+            <p className="learning-save-status" role="status">{dirty ? "Jawaban belum tersimpan. Akan disimpan otomatis setelah kamu berhenti mengetik." : "Jawaban tersimpan."}</p>
             {session.investigation && (
               <InvestigationWorkspace
                 key={session.questionId}
@@ -274,6 +264,7 @@ export function LearningWorkspace() {
                 <label className="learning-field" key={field}>
                   {labels[field] ?? field}
                   <textarea
+                    placeholder="Tuliskan penjelasanmu dengan bahasamu sendiri…"
                     rows={3}
                     maxLength={4000}
                     disabled={busy || chatBusy || paused || !session.writable}
@@ -297,7 +288,7 @@ export function LearningWorkspace() {
                 }
                 onClick={() => void send("save")}
               >
-                Simpan isian
+                Simpan jawaban
               </button>
               <button
                 className="dash-button primary"
@@ -312,32 +303,28 @@ export function LearningWorkspace() {
                 onClick={() => void send("submit")}
               >
                 {session.evaluatorAvailable === false
-                  ? "Catat bukti (belum dinilai)"
-                  : "Kirim bukti"}
+                  ? "Kirim jawaban (belum dinilai)"
+                  : "Kirim jawaban"}
               </button>
             </div>
             <p role="status">
               {busy
-                ? "Menyimpan ke server…"
+                ? "Menyimpan jawaban…"
                 : chatBusy
-                  ? "Dialog sedang diproses; tunggu sebelum menyimpan bukti."
+                  ? "FluBot sedang menyiapkan balasan. Tunggu sebentar sebelum mengirim jawaban."
                   : paused
-                    ? "Penyimpanan dijeda setelah kesalahan. Muat status server sebelum mencoba lagi."
+                    ? "Jawaban belum berhasil disimpan. Gunakan tombol muat ulang di atas sebelum mencoba lagi."
                     : !session.writable
-                      ? "Tindakan dinonaktifkan: jadwal ditutup, kegiatan selesai atau pertanyaan belum tersedia."
-                      : session.evaluationReason}
+                      ? "Kegiatan ini belum dapat dilanjutkan. Jadwal mungkin sudah berakhir atau kegiatan sudah selesai. Tanyakan kepada guru."
+                      : session.evaluatorAvailable === false ? "Jawabanmu dapat dicatat, tetapi penilaian dan perpindahan tahap belum tersedia pada sesi latihan ini." : "Kirim jawaban setelah kamu selesai menjelaskan alasanmu."}
               {session.investigation &&
                 session.investigation.batch?.video.status !== "COMPLETED" &&
                 " Pengiriman bukti menunggu pengamatan dan pemutaran video lengkap."}
               {session.investigation &&
                 " Bukti media disimpan melalui tindakan alat; tombol simpan isian tidak digunakan."}
             </p>
-            <p>
-              Restart/perubahan jalur belum diizinkan (K01/K02). Kegiatan dengan
-              bantuan tidak otomatis berarti menguasai.
-            </p>
+            </div>
           </section>
-          <p role="status">{session.dialogueReason}</p>
           <DialogueChat
             key={session.id}
             session={session}
@@ -347,24 +334,22 @@ export function LearningWorkspace() {
             onBusy={setChatBusy}
             onComplete={load}
           />
-          <section className="dash-panel">
-            <h2>Riwayat kegiatan tersimpan</h2>
-            {!session.history.length ? (
-              <p>Belum ada bukti dikirim.</p>
-            ) : (
-              session.history.map((e, i) => (
-                <article key={i}>
-                  <h3>{stageLabels[e.stage]}</h3>
-                  <p>{e.feedback}</p>
-                  <pre className="learning-evidence">
-                    {JSON.stringify(e.evidence, null, 2)}
-                  </pre>
-                  <time dateTime={e.at}>{e.at}</time>
-                </article>
-              ))
-            )}
-          </section>
-        </>
+          <details className="dash-panel learning-history">
+            <summary>Jawaban yang sudah dikirim ({session.history.length})</summary>
+            {!session.history.length ? <p>Belum ada jawaban dikirim.</p> : session.history.map((entry, i) => (
+              <article key={i}>
+                <h3>{stageLabels[entry.stage]}</h3><p>{entry.feedback}</p>
+                <dl>{Object.entries(entry.evidence).map(([field, value]) => <div key={field}><dt>{labels[field] ?? field}</dt><dd>{typeof value === "string" ? value : Array.isArray(value) ? value.map((row) => `${row.x} ${row.unitX} → ${row.y} ${row.unitY}`).join("; ") : "—"}</dd></div>)}</dl>
+                <time dateTime={entry.at}>{new Date(entry.at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</time>
+              </article>
+            ))}
+          </details>
+          </div>
+          <aside className="learning-guide" aria-label="Panduan belajar">
+            <section className="dash-panel"><h2>Langkah belajarmu</h2><ol className="learning-stages">{stages.map((stage, i) => <li key={stage} aria-current={stage === session.stage ? "step" : undefined}><span>{i + 1}</span><div>{stageLabels[stage]}{stage === session.stage && <small>Kamu di sini</small>}</div></li>)}</ol><p className="learning-help">Tahap yang kamu ikuti ditentukan oleh hasil belajar. Nomor tahap bukan jumlah kegiatan yang sudah selesai.</p></section>
+            <section className="dash-panel"><h2>Masih bingung?</h2><p>Gunakan <a href="#tanya-flubot">Tanya FluBot</a> untuk meminta arahan tentang pertanyaan ini. Setelah itu, tulis jawabanmu sendiri di kolom jawaban kegiatan.</p><p className="learning-help">Bantuan tersisa: {Math.max(0, 2 - session.clarifications)} dari 2 kesempatan untuk pertanyaan ini.</p></section>
+          </aside>
+        </div>
       )}
       <Link href="/siswa/tes" className="dash-button">
         Lihat jadwal tes
