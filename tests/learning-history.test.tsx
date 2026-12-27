@@ -43,9 +43,15 @@ describe("learning history", () => {
       base, { ...base, id: "two", kind: "LEARNING", status: "COMPLETED", stage: "APPLICATION" },
       { ...base, id: "three", kind: "POST", status: "TIMED_OUT" },
     ]} />);
-    for (const label of ["Pretest", "Posttest", "Sesi belajar", "Dikumpulkan", "Selesai", "Penerapan", "Waktu habis", "Kelas A", "Latihan development", "08.00", "09.00"]) {
+    for (const label of ["Diagnosis awal", "Posttest utama", "Sesi belajar", "Dikumpulkan", "Selesai", "Penerapan", "Waktu habis", "Kelas A", "Latihan development", "08.00", "09.00"]) {
       expect(html).toContain(label);
     }
     expect(html).not.toContain("Belum ada aktivitas belajar");
+    expect(html).toContain('<th scope="col">Kegiatan</th>');
+    expect(html).toContain('<th scope="col">Status</th>');
+    expect(html).toContain('<th scope="col">Catatan</th>');
+    expect(html).toContain('href="/siswa/tes?attempt=one"');
+    expect(html).toContain('href="/siswa/belajar?session=two"');
+    expect(html).toContain('href="/siswa/tes?attempt=three"');
   });
 });
