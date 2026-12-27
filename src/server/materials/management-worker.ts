@@ -1,3 +1,4 @@
+import { canManageResearch } from "../../features/auth/capabilities";
 import { readFile } from "node:fs/promises";
 import type { Pool, PoolClient } from "pg";
 import type { Database } from "../db/connection";
@@ -57,11 +58,11 @@ export async function processMaterialJob(
     try {
       const actor = (
         await c.query(
-          "SELECT id FROM accounts WHERE id=$1 AND role='RESEARCHER' AND enabled=true",
+          "SELECT id,role FROM accounts WHERE id=$1 AND enabled=true",
           [j.actor_id],
         )
       ).rows[0];
-      if (!actor) throw new MaterialFailure("ACTOR_DISABLED");
+      if (!actor || !canManageResearch(actor.role)) throw new MaterialFailure("ACTOR_DISABLED");
       let result: unknown;
       if (j.kind === "EXTRACT") {
         const d = (
@@ -92,7 +93,7 @@ export async function processMaterialJob(
             j.payload.draftId,
           ])
         ).rows[0];
-        const marker = `researcher:${j.actor_id}:draft:${d.id}`;
+        const marker = `${actor.role === "ADMIN" ? "admin" : "researcher"}:${j.actor_id}:draft:${d.id}`;
         let doc = (
           await c.query(
             "SELECT id,status,imported_by,checksum FROM material_documents WHERE code=$1 AND version=$2",

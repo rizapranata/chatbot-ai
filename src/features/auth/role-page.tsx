@@ -1,3 +1,4 @@
+import { canManageResearch } from "@/features/auth/capabilities";
 import Link from "next/link";
 import { LearningPlan } from "@/features/assessment/components/learning-plan";
 import { redirect } from "next/navigation";
@@ -10,28 +11,28 @@ import { roleHome, type Role } from "./contracts";
 export async function RolePage({ role }: { role: Role }) {
   const identity = await currentIdentity();
   if (!identity) redirect("/login?reason=expired");
-  if (identity.role !== role) redirect(roleHome[identity.role]);
+  if (role === "RESEARCHER" ? !canManageResearch(identity.role) : identity.role !== role) redirect(roleHome[identity.role]);
   const data = await readDashboard(getDatabase(), identity);
   return (
     <>
       <p className="eyebrow">
-        {role === "STUDENT"
+        {identity.role === "STUDENT"
           ? "Beranda siswa"
-          : role === "TEACHER"
+          : identity.role === "TEACHER"
             ? "Ringkasan guru"
-            : "Ringkasan peneliti"}
+            : identity.role === "ADMIN" ? "Ringkasan Admin" : "Ringkasan peneliti"}
       </p>
       <h1>
-        {role === "STUDENT"
+        {identity.role === "STUDENT"
           ? `Halo, ${identity.username}. Siap menemukan sesuatu?`
-          : role === "TEACHER"
+          : identity.role === "TEACHER"
             ? "Kenali perjalanan kelas Anda."
             : "Pantau cakupan penelitian."}
       </h1>
       <p className="dash-intro">
-        {role === "STUDENT"
+        {identity.role === "STUDENT"
           ? "Perjalanan kecil untuk memahami mengapa fluida berperilaku seperti yang kita amati."
-          : role === "TEACHER"
+          : identity.role === "TEACHER"
             ? "Ringkasan ini hanya memuat kelas yang menjadi tanggung jawab Anda."
             : "Ringkasan seluruh kelas dan pelaksanaan pada database penelitian yang diizinkan."}
       </p>
@@ -179,7 +180,7 @@ export async function RolePage({ role }: { role: Role }) {
               <dt>Siswa terdaftar unik</dt>
               <dd>{data.participantCount}</dd>
             </div>
-            {data.role === "RESEARCHER" && (
+            {canManageResearch(data.role) && (
               <div>
                 <dt>Pelaksanaan penelitian</dt>
                 <dd>{data.runs.length}</dd>
@@ -255,7 +256,7 @@ export async function RolePage({ role }: { role: Role }) {
               </div>
             )}
           </section>
-          {data.role === "RESEARCHER" && (
+          {canManageResearch(data.role) && (
             <section className="dash-panel">
               <h2>Pelaksanaan penelitian</h2>
               {!data.runs.length ? (

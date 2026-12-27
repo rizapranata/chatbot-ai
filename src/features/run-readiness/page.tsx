@@ -1,3 +1,4 @@
+import { canManageResearch } from "@/features/auth/capabilities";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentIdentity } from "@/server/auth/current";
@@ -13,7 +14,7 @@ export async function ReadinessPage({
 }) {
   const identity = await currentIdentity();
   if (!identity) redirect("/login?reason=expired");
-  if (identity.role !== role) redirect(roleHome[identity.role]);
+  if (role === "RESEARCHER" ? !canManageResearch(identity.role) : identity.role !== role) redirect(roleHome[identity.role]);
   const env = getEnvironment();
   if (env.APP_MODE !== "DEVELOPMENT")
     return (

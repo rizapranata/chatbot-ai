@@ -1,3 +1,4 @@
+import { canManageResearch } from "../../features/auth/capabilities";
 import type { Database } from "../db/connection";
 import type { Environment } from "../../config/env";
 import { requireDevelopmentDatabase } from "../../config/env";
@@ -17,7 +18,7 @@ export async function readRunReadiness(
   identity: Identity | null,
 ) {
   const actor = requireIdentity(identity);
-  if (actor.role !== "TEACHER" && actor.role !== "RESEARCHER")
+  if (actor.role !== "TEACHER" && !canManageResearch(actor.role))
     throw new AppError("FORBIDDEN", 403);
   requireDevelopmentDatabase(env);
   return transaction(db, async (c) => {
@@ -25,12 +26,12 @@ export async function readRunReadiness(
     const runs = (
       await c.query(
         `SELECT r.id FROM research_runs r WHERE NOT r.is_fixture AND
-      ($1='RESEARCHER' OR EXISTS(SELECT 1 FROM classes cl WHERE cl.research_run_id=r.id AND cl.teacher_account_id=$2 AND NOT cl.is_fixture)) ORDER BY r.code`,
-        [actor.role, actor.id],
+      ($1::boolean OR EXISTS(SELECT 1 FROM classes cl WHERE cl.research_run_id=r.id AND cl.teacher_account_id=$2 AND NOT cl.is_fixture)) ORDER BY r.code`,
+        [canManageResearch(actor.role), actor.id],
       )
     ).rows;
     const instruments =
-      actor.role === "RESEARCHER"
+      canManageResearch(actor.role)
         ? (
             await c.query(
               "SELECT id,payload FROM instrument_versions WHERE NOT fixture ORDER BY code,version",
@@ -71,8 +72,8 @@ export async function readRunReadiness(
           `SELECT cl.id,COALESCE(cl.name,cl.code) AS code,rel.opens_at,rel.closes_at,
         (a.enabled AND a.role='TEACHER' AND NOT a.is_fixture AND a.auth_user_id IS NOT NULL AND NOT cl.is_fixture) AS teacher_ready
         FROM classes cl JOIN accounts a ON a.id=cl.teacher_account_id LEFT JOIN posttest_releases rel ON rel.class_id=cl.id
-        WHERE cl.research_run_id=$1 AND ($2='RESEARCHER' OR cl.teacher_account_id=$3) ORDER BY cl.code`,
-          [id, actor.role, actor.id],
+        WHERE cl.research_run_id=$1 AND ($2::boolean OR cl.teacher_account_id=$3) ORDER BY cl.code`,
+          [id, canManageResearch(actor.role), actor.id],
         )
       ).rows;
       const requirements = [

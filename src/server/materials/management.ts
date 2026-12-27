@@ -1,3 +1,4 @@
+import { canManageResearch } from "../../features/auth/capabilities";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { PoolClient } from "pg";
@@ -25,7 +26,7 @@ export async function researcher(
   identity: Identity | null,
 ) {
   const actor = requireIdentity(identity);
-  if (actor.role !== "RESEARCHER") throw new AppError("FORBIDDEN", 403);
+  if (!canManageResearch(actor.role)) throw new AppError("FORBIDDEN", 403);
   // This release adds authoring in DEVELOPMENT; it does not activate research.
   if (env.APP_MODE !== "DEVELOPMENT") throw new AppError("FORBIDDEN", 403);
   requireDevelopmentDatabase(env);

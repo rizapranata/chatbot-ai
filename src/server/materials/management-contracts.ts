@@ -74,7 +74,7 @@ export const failureMessages = {
     "Pelaksanaan sudah memiliki indeks tetap. Gunakan pelaksanaan baru.",
   MATERIAL_NOT_PUBLISHED:
     "Pilih materi asli yang sudah terbit; instrumen privat tidak dapat diindeks.",
-  ACTOR_DISABLED: "Akun pemohon sudah tidak aktif atau bukan peneliti.",
+  ACTOR_DISABLED: "Akun pemohon sudah tidak aktif atau tidak memiliki akses penelitian.",
 } as const;
 export type FailureCode = keyof typeof failureMessages;
 export class MaterialFailure extends Error {

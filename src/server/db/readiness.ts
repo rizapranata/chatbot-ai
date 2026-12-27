@@ -7,6 +7,9 @@ export async function verifyDatabase(
 ): Promise<void> {
   const result = await database.pool.query<{ mode: string; ready: boolean }>(`
     SELECT mode, (
+      EXISTS (SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid=e.enumtypid
+        JOIN pg_namespace n ON n.oid=t.typnamespace
+        WHERE n.nspname='public' AND t.typname='account_role' AND e.enumlabel='ADMIN') AND
       to_regclass('public.accounts') IS NOT NULL AND
       to_regclass('public.provisioning_audits') IS NOT NULL AND
       to_regclass('public.monitoring_notes') IS NOT NULL AND

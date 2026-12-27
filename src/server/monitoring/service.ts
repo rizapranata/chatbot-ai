@@ -1,3 +1,4 @@
+import { canManageResearch } from "../../features/auth/capabilities";
 import { z } from "zod";
 import type { PoolClient } from "pg";
 import type { Database } from "../db/connection";
@@ -13,7 +14,7 @@ export const exportVersion = "monitoring-v1";
 export const participantCode = (id: string) => `P-${id}`;
 export function staff(identity: Identity | null) {
   const actor = requireIdentity(identity);
-  if (actor.role === "STUDENT") throw new AppError("FORBIDDEN", 403);
+  if (actor.role !== "TEACHER" && !canManageResearch(actor.role)) throw new AppError("FORBIDDEN", 403);
   return actor;
 }
 
@@ -29,8 +30,8 @@ async function classroom(c: PoolClient, actor: Identity, id: string) {
     }>(
       `SELECT c.id,COALESCE(c.name,c.code) AS code,c.research_run_id AS run_id,r.code AS run_code,c.is_fixture AS fixture
      FROM classes c JOIN research_runs r ON r.id=c.research_run_id
-     WHERE c.id=$1 AND ($2='RESEARCHER' OR c.teacher_account_id=$3)`,
-      [id, actor.role, actor.id],
+     WHERE c.id=$1 AND ($2::boolean OR c.teacher_account_id=$3)`,
+      [id, canManageResearch(actor.role), actor.id],
     )
   ).rows[0];
   if (!row) throw new AppError("NOT_FOUND", 404);
@@ -365,7 +366,7 @@ export async function addNote(
 // Display identities stay separate from the pseudonymized monitoring exports.
 export async function participantRoster(db: Database, identity: Identity | null, classId: string) {
   const actor = staff(identity);
-  if (actor.role !== "RESEARCHER") throw new AppError("FORBIDDEN", 403);
+  if (!canManageResearch(actor.role)) throw new AppError("FORBIDDEN", 403);
   const c = await db.pool.connect();
   try {
     await classroom(c, actor, classId);
@@ -389,7 +390,7 @@ export async function identities(
   input?: unknown,
 ) {
   const actor = staff(identity);
-  if (actor.role !== "RESEARCHER") throw new AppError("FORBIDDEN", 403);
+  if (!canManageResearch(actor.role)) throw new AppError("FORBIDDEN", 403);
   const c = await db.pool.connect();
   try {
     await c.query("BEGIN");

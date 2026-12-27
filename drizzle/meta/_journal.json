@@ -99,6 +99,13 @@
       "when": 1797808639503,
       "tag": "0013_windy_goliath",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798376878233,
+      "tag": "0014_admin_role",
+      "breakpoints": true
     }
   ]
 }

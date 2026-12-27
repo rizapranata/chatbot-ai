@@ -1,4 +1,5 @@
 "use client";
+import { canManageResearch } from "@/features/auth/capabilities";
 import { TeacherReadiness } from "./teacher-readiness";
 import { DialoguePreparation } from "./dialogue-preparation";
 import { PackagePreparation } from "./package-preparation";
@@ -262,14 +263,14 @@ export function ReadinessPanel({ data }: { data: RunReadiness }) {
                 </div>
               );
             })}
-            {data.role === "RESEARCHER" && (
+            {canManageResearch(data.role) && (
               <Preparation
                 key={run.id}
                 run={run}
                 instruments={data.instruments}
               />
             )}
-            {data.role === "RESEARCHER" && (
+            {canManageResearch(data.role) && (
               <details>
                 <summary>Referensi validasi versi instrumen tersedia</summary>
                 {data.instruments.map((i) => (
@@ -341,7 +342,7 @@ export function ReadinessPanel({ data }: { data: RunReadiness }) {
               harus UNAVAILABLE. Paket seluruh tahap dan media masih menunggu bahan serta persetujuan
               pengelola.
             </p>
-            {data.role === "RESEARCHER" && (
+            {canManageResearch(data.role) && (
               <PackagePreparation
                 key={run.id}
                 runId={run.id}
@@ -351,7 +352,7 @@ export function ReadinessPanel({ data }: { data: RunReadiness }) {
           </section>
           <section className="dash-panel">
             <h2>Materi dan referensi dialog/rubrik</h2>
-            {data.role === "RESEARCHER" && <DialoguePreparation key={run.id} runId={run.id} indexId={run.index?.id} rubricVersion={run.learning?.version} locked={!!run.dialogue} />}
+            {canManageResearch(data.role) && <DialoguePreparation key={run.id} runId={run.id} indexId={run.index?.id} rubricVersion={run.learning?.version} locked={!!run.dialogue} />}
             <p>
               Indeks terikat:{" "}
               {run.index
@@ -359,7 +360,7 @@ export function ReadinessPanel({ data }: { data: RunReadiness }) {
                 : "belum tersedia"}
               .
             </p>
-            {data.role === "RESEARCHER" && (
+            {canManageResearch(data.role) && (
               <Link className="dash-button" href="/peneliti/materi">
                 Lengkapi materi dan kaitkan indeks
               </Link>

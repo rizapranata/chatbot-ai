@@ -1,3 +1,4 @@
+import { canManageResearch } from "../../features/auth/capabilities";
 import { assertConfiguration, configurationState } from "../run-readiness/core";
 import { z } from "zod";
 import type { Database } from "../db/connection";
@@ -21,7 +22,7 @@ export async function schedules(
   input?: unknown,
 ) {
   const actor = requireIdentity(identity);
-  if (actor.role !== "TEACHER" && actor.role !== "RESEARCHER")
+  if (actor.role !== "TEACHER" && !canManageResearch(actor.role))
     throw new AppError("FORBIDDEN", 403);
   const parsed = input === undefined ? null : releaseSchema.safeParse(input);
   if (parsed && !parsed.success) throw new AppError("INVALID_INPUT", 400);
@@ -32,8 +33,8 @@ export async function schedules(
     FROM classes cl JOIN research_runs r ON r.id=cl.research_run_id
     LEFT JOIN assessment_configs cfg ON cfg.run_id=r.id AND cfg.phase='POST'
     LEFT JOIN posttest_releases rel ON rel.class_id=cl.id
-    WHERE ($1='RESEARCHER' OR cl.teacher_account_id=$2) AND cl.is_fixture=r.is_fixture ORDER BY cl.code FOR UPDATE OF cl`,
-      [actor.role, actor.id],
+    WHERE ($1::boolean OR cl.teacher_account_id=$2) AND cl.is_fixture=r.is_fixture ORDER BY cl.code FOR UPDATE OF cl`,
+      [canManageResearch(actor.role), actor.id],
     );
     if (parsed?.success) {
       const v = parsed.data,

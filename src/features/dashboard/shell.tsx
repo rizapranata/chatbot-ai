@@ -1,4 +1,5 @@
 "use client";
+import { canManageResearch } from "@/features/auth/capabilities";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
@@ -70,7 +71,7 @@ export function DashboardShell({
     ? "siswa"
     : identity.role === "TEACHER"
       ? "guru"
-      : "peneliti";
+      : identity.role === "ADMIN" ? "admin" : "peneliti";
   const configurationLabel =
     identity.role === "TEACHER"
       ? "Kegiatan & Kesiapan"
@@ -141,7 +142,12 @@ export function DashboardShell({
         >
           <nav aria-label="Navigasi utama">
             <p className="nav-label">Ruang {roleName}</p>
-            {identity.role === "RESEARCHER" ? (
+            {identity.role === "ADMIN" && (
+              <Link href="/admin" className={section === "home" ? "nav-current" : undefined} aria-current={section === "home" ? "page" : undefined}>
+                <NavIcon name="home" />Beranda Admin
+              </Link>
+            )}
+            {canManageResearch(identity.role) ? (
               <>
                 {(
                   [
@@ -303,7 +309,7 @@ export function DashboardShell({
                         : section === "activities"
                           ? "Kelola Kegiatan"
                           : section === "classes"
-                            ? identity.role === "RESEARCHER"
+                            ? canManageResearch(identity.role)
                               ? "Kelas & peserta"
                               : "Kelas Anda"
                             : section === "results"

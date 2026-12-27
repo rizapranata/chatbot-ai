@@ -1,3 +1,4 @@
+import { canManageResearch } from "../../features/auth/capabilities";
 import type { Database } from "../db/connection";
 import type { Environment } from "../../config/env";
 import { verifyDatabase } from "../db/readiness";
@@ -65,6 +66,9 @@ export async function searchMaterials(
     )
       throw new AppError("FORBIDDEN", 403);
   }
+
+  if (actor.role !== "STUDENT" && actor.role !== "TEACHER" && !canManageResearch(actor.role))
+    throw new AppError("FORBIDDEN", 403);
 
   const index = (
     await db.pool.query(

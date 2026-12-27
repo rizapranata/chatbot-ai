@@ -11,9 +11,12 @@ export const loginInput = z
     password: z.string().min(1).max(128),
   })
   .strict();
-export type Role = "STUDENT" | "TEACHER" | "RESEARCHER";
+export const roles = ["STUDENT", "TEACHER", "RESEARCHER", "ADMIN"] as const;
+export const roleSchema = z.enum(roles);
+export type Role = z.infer<typeof roleSchema>;
 export const roleHome: Record<Role, string> = {
   STUDENT: "/siswa",
   TEACHER: "/guru",
   RESEARCHER: "/peneliti",
+  ADMIN: "/admin",
 };

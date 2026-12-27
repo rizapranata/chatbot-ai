@@ -1,3 +1,4 @@
+import { canManageResearch } from "../../features/auth/capabilities";
 import { readStudentConcepts } from "./student-concepts";
 import { getEnvironment } from "../../config/env";
 import { listAssessments } from "../assessment/service";
@@ -42,7 +43,7 @@ export async function readDashboard(database: Database, identity: Identity | nul
   // Count distinct enrolled students, not enrollment records across multiple runs.
   const participants = await database.db.selectDistinct({ id: enrollments.accountId }).from(enrollments)
     .innerJoin(classes, eq(classes.id, enrollments.classId)).where(scope);
-  const runs = actor.role === "RESEARCHER"
+  const runs = canManageResearch(actor.role)
     ? await database.db.select({ id: researchRuns.id, code: researchRuns.code, status: researchRuns.status, fixture: researchRuns.isFixture }).from(researchRuns).orderBy(researchRuns.code)
     : [];
   return { role: actor.role, classrooms, participantCount: participants.length, runs };

@@ -21,6 +21,7 @@ export const accountRole = pgEnum("account_role", [
   "STUDENT",
   "TEACHER",
   "RESEARCHER",
+  "ADMIN",
 ]);
 export const studyGroup = pgEnum("study_group", ["EXPERIMENTAL", "CONTROL"]);
 const createdAt = () =>

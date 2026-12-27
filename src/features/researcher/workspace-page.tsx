@@ -1,3 +1,4 @@
+import { canManageResearch } from "@/features/auth/capabilities";
 import { redirect } from "next/navigation";
 import { currentIdentity } from "@/server/auth/current";
 import { roleHome } from "@/features/auth/contracts";
@@ -28,7 +29,7 @@ export async function ResearcherWorkspacePage({
 }) {
   const identity = await currentIdentity();
   if (!identity) redirect("/login?reason=expired");
-  if (identity.role !== "RESEARCHER") redirect(roleHome[identity.role]);
+  if (!canManageResearch(identity.role)) redirect(roleHome[identity.role]);
   const [title, description] = pages[view];
   const header = (
     <header className="class-page-header">
@@ -43,7 +44,7 @@ export async function ResearcherWorkspacePage({
   );
   if (view === "execution") return <ResearchSchedulePage />;
   const data = await readDashboard(getDatabase(), identity);
-  if (data.role !== "RESEARCHER") return null;
+  if (data.role === "STUDENT" || !canManageResearch(data.role)) return null;
   return (
     <>
       {header}

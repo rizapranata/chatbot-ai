@@ -1,3 +1,4 @@
+import { canManageResearch } from "../../features/auth/capabilities";
 import { currentResearchSql } from "./current-research";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -18,7 +19,7 @@ import {
 
 export function classActor(identity: Identity | null, mutation = false) {
   const actor = requireIdentity(identity);
-  if (actor.role === "STUDENT" || (mutation && actor.role !== "RESEARCHER"))
+  if (!canManageResearch(actor.role) && (mutation || actor.role !== "TEACHER"))
     throw new AppError("FORBIDDEN", 403);
   return actor;
 }
@@ -40,8 +41,8 @@ export async function listClasses(
     offset = (parse(pageSchema, page) - 1) * 20;
   const rows = (
     await db.pool.query<ClassSummary>(
-      `${summarySql} WHERE ($1='RESEARCHER' OR c.teacher_account_id=$2) ORDER BY c.created_at DESC,c.id LIMIT 21 OFFSET $3`,
-      [actor.role, actor.id, offset],
+      `${summarySql} WHERE ($1::boolean OR c.teacher_account_id=$2) ORDER BY c.created_at DESC,c.id LIMIT 21 OFFSET $3`,
+      [canManageResearch(actor.role), actor.id, offset],
     )
   ).rows;
   return { classes: rows.slice(0, 20), hasMore: rows.length > 20 };
@@ -92,7 +93,7 @@ export async function createClass(
           ],
         );
         await c.query(
-          "INSERT INTO provisioning_audits(channel,action,subject_id,fixture,details) VALUES('RESEARCHER_UI','RESEARCH_PREPARED',$1,false,$2)",
+          `INSERT INTO provisioning_audits(channel,action,subject_id,fixture,details) VALUES('${actor.role === "ADMIN" ? "ADMIN_UI" : "RESEARCHER_UI"}','RESEARCH_PREPARED',$1,false,$2)`,
           [data.researchRunId, JSON.stringify({ actorId: actor.id })],
         );
       }
@@ -133,7 +134,7 @@ export async function createClass(
       ],
     );
     await c.query(
-      "INSERT INTO provisioning_audits(channel,action,subject_id,fixture,details) VALUES('RESEARCHER_UI','CLASS_CREATED',$1,$2,$3)",
+      `INSERT INTO provisioning_audits(channel,action,subject_id,fixture,details) VALUES('${actor.role === "ADMIN" ? "ADMIN_UI" : "RESEARCHER_UI"}','CLASS_CREATED',$1,$2,$3)`,
       [
         id,
         run.is_fixture,
@@ -158,8 +159,8 @@ export async function classDetail(
   const offset = (parse(pageSchema, page) - 1) * 50;
   const row = (
     await db.pool.query<ClassSummary>(
-      `${summarySql} WHERE c.id=$1 AND ($2='RESEARCHER' OR c.teacher_account_id=$3)`,
-      [id, actor.role, actor.id],
+      `${summarySql} WHERE c.id=$1 AND ($2::boolean OR c.teacher_account_id=$3)`,
+      [id, canManageResearch(actor.role), actor.id],
     )
   ).rows[0];
   if (!row) throw new AppError("NOT_FOUND", 404);
@@ -269,7 +270,7 @@ export async function addParticipants(
       throw new AppError("CLASS_MEMBERSHIP_CONFLICT", 409);
     if (inserted.rows.length)
       await c.query(
-        "INSERT INTO provisioning_audits(channel,action,subject_id,fixture,details) VALUES('RESEARCHER_UI','CLASS_PARTICIPANTS_ADDED',$1,$2,$3)",
+        `INSERT INTO provisioning_audits(channel,action,subject_id,fixture,details) VALUES('${actor.role === "ADMIN" ? "ADMIN_UI" : "RESEARCHER_UI"}','CLASS_PARTICIPANTS_ADDED',$1,$2,$3)`,
         [
           id,
           cl.is_fixture,

@@ -1,3 +1,4 @@
+import { canManageResearch } from "../../features/auth/capabilities";
 import { currentResearchSql } from "../classes/current-research";
 import type { ResearchSchedule } from "../../features/researcher/schedule-contracts";
 import { createHash } from "node:crypto";
@@ -35,7 +36,7 @@ import {
 
 export function requireResearcher(identity: Identity | null) {
   const actor = requireIdentity(identity);
-  if (actor.role !== "RESEARCHER") throw new AppError("FORBIDDEN", 403);
+  if (!canManageResearch(actor.role)) throw new AppError("FORBIDDEN", 403);
   return actor;
 }
 export async function activityCatalog(
@@ -367,7 +368,7 @@ export async function createActivity(
       if (!state.assessmentReady || !state.learningReady)
         throw new AppError("ACTIVITY_CONTENT_INVALID", 400);
       await c.query(
-        "INSERT INTO provisioning_audits(channel,action,subject_id,fixture,details) VALUES('RESEARCHER_UI','ACTIVITY_CREATED',$1,false,$2)",
+        `INSERT INTO provisioning_audits(channel,action,subject_id,fixture,details) VALUES('${actor.role === "ADMIN" ? "ADMIN_UI" : "RESEARCHER_UI"}','ACTIVITY_CREATED',$1,false,$2)`,
         [v.requestId, JSON.stringify({ actorId: actor.id, input: v })],
       );
       return { id: runId, name: v.name };
