@@ -470,7 +470,11 @@ export async function listAssessments(
   return transaction(db, async (c) => {
     await mode(c, env);
     const rows = await c.query(
-      `SELECT e.research_run_id,r.protocol_version,r.is_fixture AS run_fixture,e.id AS enrollment_id,c.code AS class_code,r.code AS run_code,p.phase,a.id AS attempt_id,a.status,
+      `SELECT e.research_run_id,r.protocol_version,r.is_fixture AS run_fixture,e.id AS enrollment_id,COALESCE(c.name,c.code) AS class_code,r.code AS run_code,p.phase,a.id AS attempt_id,a.status,
+   cfg.opens_at,cfg.closes_at,clock_timestamp() AS checked_at,
+   EXISTS(SELECT 1 FROM assessment_attempts pre WHERE pre.enrollment_id=e.id AND pre.phase='PRE' AND pre.status<>'OPEN') AS pre_complete,
+   (SELECT rel.opens_at FROM posttest_releases rel WHERE rel.class_id=e.class_id AND rel.config_id=cfg.id) AS released_opens,
+   (SELECT rel.closes_at FROM posttest_releases rel WHERE rel.class_id=e.class_id AND rel.config_id=cfg.id) AS released_closes,
    (c.research_run_id=e.research_run_id AND ac.role='STUDENT' AND e.is_fixture=r.is_fixture AND c.is_fixture=r.is_fixture AND ac.is_fixture=r.is_fixture AND ac.enabled AND ((i.fixture AND r.is_fixture) OR (NOT i.fixture AND NOT r.is_fixture AND i.status='VALIDATED') OR (NOT i.fixture AND cfg.allow_owner_draft AND i.status='DRAFT' AND i.payload->'form'->>'phase'=p.phase)) AND clock_timestamp()>=cfg.opens_at AND clock_timestamp()<cfg.closes_at AND
      (p.phase='PRE' OR (EXISTS(SELECT 1 FROM posttest_releases rel WHERE rel.class_id=e.class_id AND rel.config_id=cfg.id AND clock_timestamp()>=rel.opens_at AND clock_timestamp()<rel.closes_at) AND EXISTS(SELECT 1 FROM assessment_attempts pre WHERE pre.enrollment_id=e.id AND pre.phase='PRE' AND pre.status<>'OPEN')))) AS ready
    FROM enrollments e JOIN accounts ac ON ac.id=e.account_id JOIN classes c ON c.id=e.class_id JOIN research_runs r ON r.id=e.research_run_id
@@ -506,7 +510,17 @@ export async function listAssessments(
       ready: !!r.ready,
       reason: r.ready
         ? "Jadwal tes terbuka."
-        : "Instrumen, durasi atau jadwal belum siap. Posttest menunggu jadwal dan pengumpulan pretest.",
+        : r.phase === "POST" && !r.pre_complete
+          ? "Selesaikan pretest terlebih dahulu."
+          : r.phase === "PRE" && (!r.opens_at || r.checked_at < r.opens_at)
+            ? "Pretest belum dibuka."
+            : r.phase === "PRE" && r.checked_at >= r.closes_at
+              ? "Jadwal pretest telah berakhir."
+              : r.phase === "POST" && (!r.released_opens || r.checked_at < r.released_opens)
+                ? "Guru belum membuka jadwal posttest."
+                : r.phase === "POST" && r.checked_at >= r.released_closes
+                  ? "Jadwal posttest telah berakhir."
+                  : "Konfigurasi tes atau keanggotaan belum memenuhi persyaratan. Hubungi pengelola.",
     }));
   });
 }

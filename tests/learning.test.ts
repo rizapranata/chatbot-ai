@@ -11,7 +11,7 @@ const answers=Object.fromEntries(instrument.items.map(i=>[i.id,{answer:"a",reaso
 const results=score(instrument,{...answers,...Object.fromEntries(instrument.items.slice(0,5).map(i=>[i.id,{answer:"b",reason:"s",confident:true}]))},"v2");
 const plan=buildPlan(results,pack);
 function evidence(stage:Stage,value="sesuai"):Evidence{return Object.fromEntries(fields[stage].map(f=>[f,f==="observations"?[1,2,3].map(x=>({x,y:x*2,unitX:"u",unitY:"v"})):value]));}
-function step(s:LearningState,value="sesuai",video=true){const e=evidence(s.stage,value);return transition(s,plan,pack,e,evaluateFixture(s.stage,e,pack,"DEVELOPMENT"),at,video);}
+function step(s:LearningState,value="sesuai",observationsReady=true){const e=evidence(s.stage,value);return transition(s,plan,pack,e,evaluateFixture(s.stage,e,pack,"DEVELOPMENT"),at,observationsReady);}
 describe("learning machine AC01–04/08–10",()=>{
  it("deduplicates targets, preserves immutable diagnosis and LK core",()=>{
   const snapshot=JSON.stringify(results);expect(plan[0].targets).toHaveLength(2);expect(plan[1].route).toBe("SC");
@@ -63,7 +63,7 @@ describe("learning machine AC01–04/08–10",()=>{
   const base={action:"submit",revision:0,commandId:"00000000-0000-4000-8000-000000000001",questionId:"x",evidence:{}};
   for(const command of [{...base,action:"restart"},{...base,stage:"APPLICATION"},{...base,evidence:{confident:true}},{...base,evaluation:{assessment:"CORRECT"}}])expect(commandSchema.safeParse(command).success).toBe(false);
  });
- it("requires unique finite observations, units, control, range and independent video evidence",()=>{
+ it("requires unique finite observations, units, control, range and server-confirmed sealed observations",()=>{
   const s=initialState(plan,at);s.stage="INVESTIGATION";
   const e=evidence(s.stage);expect(transition(s,plan,pack,e,evaluateFixture(s.stage,e,pack,"DEVELOPMENT"),at).state.stage).toBe("INVESTIGATION");
   expect(step(s).state.stage).toBe("ANALYSIS");

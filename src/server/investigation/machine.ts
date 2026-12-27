@@ -32,7 +32,6 @@ export function hydraulic(f1: number, a1: number, a2: number) {
 export function investigationView(
   state: InvestigationState | undefined,
   concept: Concept,
-  config: MediaConfig,
 ): InvestigationView {
   const b = state?.active;
   return {
@@ -41,7 +40,6 @@ export function investigationView(
     batch: b ?? null,
     archiveCount: state?.archives.length ?? 0,
     simulationUrl: simulationLinks[concept],
-    video: b?.sealedAt && config[concept] ? config[concept] : null,
     fallbackAvailable: false,
     manual: manualFixture,
     reading: b?.source === "simulation" ? hydraulic(b.f1!, b.a1!, b.a2!) : null,
@@ -51,13 +49,12 @@ export function investigationView(
 export function applyMedia(
   previous: InvestigationState | undefined,
   concept: Concept,
-  config: MediaConfig,
+  _config: MediaConfig,
   input: MediaAction,
   at: string,
 ): InvestigationState {
   const action = mediaActionSchema.parse(input),
-    s = structuredClone(previous ?? { archives: [] }),
-    video = config[concept];
+    s = structuredClone(previous ?? { archives: [] });
   let b = s.active;
   if (action.kind === "configure" || action.kind === "manual-configure") {
     if (b) refuse();
@@ -90,12 +87,6 @@ export function applyMedia(
       pumps: 0,
       rows: [],
       incidents: [],
-      video: {
-        status: video ? "READY" : "UNAVAILABLE",
-        method: "NONE",
-        lastPosition: 0,
-        covered: 0,
-      },
     };
     if (action.kind === "configure")
       Object.assign(b, {
@@ -116,13 +107,6 @@ export function applyMedia(
   }
   if (action.kind === "media-failed") {
     b.incidents.push({ resource: action.resource, at });
-    if (action.resource === "video")
-      b.video = {
-        status: "FAILED",
-        method: b.video.method,
-        lastPosition: 0,
-        covered: 0,
-      };
     return s;
   }
   if (action.kind === "seal") {
@@ -133,53 +117,6 @@ export function applyMedia(
     )
       refuse();
     b.sealedAt = at;
-    return s;
-  }
-  if (action.kind === "link-opened" || action.kind === "playback") {
-    if (!b.sealedAt || !video || b.video.status === "FAILED") refuse();
-    if (action.kind === "link-opened") {
-      if (!b.video.openedAt) b.video.openedAt = at;
-      if (b.video.status !== "COMPLETED") b.video.status = "LINK_OPENED";
-      b.video.method =
-        video.mode === "external" ? "EXTERNAL_LINK" : "PLAYER_COVERAGE";
-      return s;
-    }
-    if (
-      video.mode !== "native" ||
-      !b.video.openedAt ||
-      action.position > video.durationSeconds
-    )
-      refuse();
-    if (b.video.status === "COMPLETED") return s;
-    const p = action.position,
-      v = b.video,
-      elapsed = v.lastAt ? (Date.parse(at) - Date.parse(v.lastAt)) / 1000 : 0,
-      delta = p - v.lastPosition;
-    // Contiguous coverage from zero, bounded by server wall time. A seek cannot earn skipped coverage.
-    if (!v.lastAt) {
-      if (p !== 0) refuse();
-      v.startedAt = at;
-      v.lastAt = at;
-      v.lastPosition = 0;
-      v.status = "PLAYING";
-      return s;
-    }
-    if (
-      p > (Date.parse(at) - Date.parse(v.startedAt!)) / 1000 + 0.25 ||
-      delta < 0 ||
-      delta > 6 ||
-      delta > elapsed + 0.25 ||
-      p > v.covered + 6
-    )
-      refuse();
-    v.covered = p;
-    v.lastPosition = p;
-    v.lastAt = at;
-    v.status = "PLAYING";
-    if (v.covered >= video.durationSeconds) {
-      v.status = "COMPLETED";
-      v.completedAt = at;
-    }
     return s;
   }
   if (b.sealedAt) refuse();
@@ -239,7 +176,6 @@ export function investigationComplete(b: Batch | undefined) {
   return Boolean(
     b?.sealedAt &&
     b.rows.length >= 3 &&
-    b.video.status === "COMPLETED" &&
-    b.video.method === "PLAYER_COVERAGE",
+    new Set(b.rows.map(row => row.x)).size >= 3,
   );
 }

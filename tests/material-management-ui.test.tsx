@@ -47,6 +47,7 @@ describe("researcher material workflow",()=>{
  });
  it.each(["STUDENT","TEACHER","RESEARCHER"] as const)("limits management navigation for %s",role=>{
   const html=renderToStaticMarkup(<DashboardShell identity={{id,username:"synthetic",role,expiresAt:"2099-01-01"}} development><p>Test</p></DashboardShell>);
-  expect(html.includes('href="/peneliti/materi"')).toBe(role==="RESEARCHER");
+  expect(html).not.toContain('href="/peneliti/materi"');
+  expect(html.includes('href="/peneliti/kelas"')).toBe(role==="RESEARCHER");
  });
 });

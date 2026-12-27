@@ -12,7 +12,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
   const memberships =
     identity.role === "STUDENT"
       ? await getDatabase().pool.query<{ code: string }>(
-          "SELECT DISTINCT c.code FROM classes c JOIN enrollments e ON e.class_id=c.id WHERE e.account_id=$1 ORDER BY c.code",
+          "SELECT DISTINCT COALESCE(c.name,c.code) AS code FROM classes c JOIN enrollments e ON e.class_id=c.id WHERE e.account_id=$1 ORDER BY code",
           [identity.id],
         )
       : null;

@@ -4,8 +4,8 @@ Pembaruan 10B (13 Desember 2026): jalur non-fixture DEVELOPMENT tersedia dengan
 prasyarat dan batas evaluator eksplisit. Lihat [panduan 10B](DEVELOPMENT_NON_FIXTURE.md).
 Instruksi fixture di bawah tetap khusus data sintetis; RESEARCH tidak diaktifkan.
 
-Pembaruan Tahap 6: alat, pengamatan dan gate video kini tersedia menurut
-[INVESTIGATION.md](INVESTIGATION.md). Video tanpa konfigurasi tetap unavailable.
+Pembaruan Tahap 6: alat dan pengamatan tersedia menurut
+[INVESTIGATION.md](INVESTIGATION.md). Video dihapus sesuai keputusan peneliti 22 Desember 2026.
 
 Status 5 Desember 2026: mesin deterministik dan penyimpanan tersedia untuk uji
 DEVELOPMENT berlabel. Belum siap untuk penelitian. Tidak ada AI, sumber materi
@@ -59,8 +59,8 @@ ini bukan penilaian bahasa alami atau kebenaran fisika. Pada orientasi/prediksi,
 alur benar. Angka x 0–10 dan satuan u/v adalah sintetis, bukan rentang tesis.
 
 Jalur refleksi/penerapan dapat selesai dalam UI fixture. Jalur penyelidikan
-berhenti setelah pengamatan bila bukti video belum tersedia. Konfigurasi native dan pencatatan
-pengamatan Tahap 6 dijelaskan di INVESTIGATION.md. Tidak ada tombol skip/presenter atau klaim video selesai dari client.
+berlanjut ke analisis setelah pengamatan lengkap dan diselesaikan. Pencatatan
+pengamatan dijelaskan di INVESTIGATION.md. Tidak ada tombol skip/presenter.
 Delapan tahap lengkap diuji di domain dengan bukti media sintetis internal.
 
 ## Matriks dan pemisahan data
@@ -70,7 +70,7 @@ Delapan tahap lengkap diuji di domain dengan bukti media sintetis internal.
 | Orientasi | Pendapat dan alasan; tidak wajib benar | Masalah |
 | Masalah | Variabel bebas, diamati, pertanyaan | Prediksi |
 | Prediksi | Dugaan dan alasan; tidak wajib benar | Penyelidikan |
-| Penyelidikan | ≥3 nilai bebas berbeda, satuan, kontrol, rentang; bukti video server | Analisis |
+| Penyelidikan | ≥3 nilai bebas berbeda, satuan, kontrol, rentang; pengamatan diselesaikan dan diperiksa server | Analisis |
 | Analisis | Pola dan perbandingan prediksi | Kesimpulan |
 | Kesimpulan | Konsep dan alasan | Prediksi target berikut, atau refleksi |
 | Refleksi | Refleksi dan alasan | Penerapan |
@@ -134,5 +134,5 @@ secara tebakan atau menghapus target lain. RESEARCH ditolak dengan LEARNING_BLOC
 
 Uji browser nyata (autosave/navigasi keyboard/mobile), beban 35 siswa, image Docker
 baru dan Windows belum dilakukan. Smoke HTTP bukan pengganti uji browser.
-Tahap berikutnya: media/pengamatan/video Tahap 6 serta paket target/rubrik/naskah
+Tahap berikutnya: pengamatan Tahap 6 serta paket target/rubrik/naskah
 tervalidasi; tetap jangan mengaktifkan penelitian sebelum seluruh gate terpenuhi.

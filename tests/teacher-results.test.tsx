@@ -28,7 +28,7 @@ describe("teacher results", () => {
     const html = renderToStaticMarkup(<DashboardShell identity={{ id: "test", username: "teacher", role: "TEACHER", expiresAt: "2099-01-01T00:00:00Z" }} development={false}><h1>Hasil</h1></DashboardShell>);
     expect(html).toContain('href="/guru/hasil"');
     expect(html).toContain('href="/guru/konfigurasi"');
-    expect(html).toMatch(/<a [^>]*aria-current="page"[^>]*>Hasil &amp; Peserta<\/a>/);
+    expect(html).toMatch(/<a [^>]*aria-current="page"[^>]*><svg[\s\S]*?<\/svg>Hasil &amp; Peserta<\/a>/);
     expect(html).not.toContain("#monitoring");
     expect(html).not.toContain("Tinjauan sesi");
   });

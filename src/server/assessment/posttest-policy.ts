@@ -1,5 +1,6 @@
 import type { ConceptPlan } from "../learning/plan";
 import type { LearningState } from "../learning/machine";
+import { investigationComplete } from "../investigation/machine";
 
 // Snapshot at the start of posttest; activity completion is independent of mastery.
 export function treatmentSnapshot(
@@ -12,25 +13,20 @@ export function treatmentSnapshot(
       ? []
       : p.targets.map((t) => `${p.concept}:${t.id}:INVESTIGATION`),
   );
-  const missingVideo = required.filter((key) => {
-    const batch = state?.investigations?.[key]?.active;
-    return (
-      !batch?.sealedAt ||
-      batch.video.status !== "COMPLETED" ||
-      !batch.video.completedAt
-    );
-  });
+  const missingObservations = required.filter((key) =>
+    !investigationComplete(state?.investigations?.[key]?.active),
+  );
   return {
-    version: "stage9-v1",
+    version: "observations-only-v2",
     at,
     treatment_complete:
       !!plan &&
       plan.length === 3 &&
       state?.status === "COMPLETED" &&
-      missingVideo.length === 0,
+      missingObservations.length === 0,
     activity_complete: state?.status === "COMPLETED",
-    required_videos: required.length,
-    incomplete_videos: missingVideo.length,
+    required_investigations: required.length,
+    incomplete_investigations: missingObservations.length,
     learning_state_available: !!state,
   };
 }

@@ -59,7 +59,7 @@ describe("learning persistence/access",()=>{
   a=await accessLearning(db,env,actor,a.id,body(a,{opinion:"draft"},"save"));const resumed=await accessLearning(db,env,actor,a.id);expect(resumed.draft.opinion).toBe("draft");expect(resumed.hints).toBe(1);
   await expect(accessLearning(db,env,actor,a.id,{...command,evidence:{opinion:"other"}})).rejects.toMatchObject({code:"REVISION_CONFLICT"});
  });
- it("keeps initial prediction and source results immutable; video not client-bypassable",async()=>{
+ it("keeps initial prediction and source results immutable; observations not client-bypassable",async()=>{
   const {enrollment,pretest}=await setup();const original=(await db.pool.query("SELECT results FROM assessment_attempts WHERE id=$1",[pretest])).rows[0].results;
   let a=await startLearning(db,env,actor,enrollment);
   for(let n=0;n<2;n++)a=await accessLearning(db,env,actor,a.id,body(a,good(a)));
@@ -101,7 +101,7 @@ describe("learning persistence/access",()=>{
   await db.pool.query("INSERT INTO posttest_releases(class_id,config_id,actor_id,opens_at,closes_at) SELECT cl.id,cfg.id,$2,cfg.opens_at,cfg.closes_at FROM classes cl JOIN assessment_configs cfg ON cfg.run_id=cl.research_run_id AND cfg.phase='POST' WHERE cl.research_run_id=$1",[run,ids.teacher]);
   expect((await startAttempt(db,env,actor,enrollment,"POST")).status).toBe("OPEN");
  });
- it("persists Pascal readings, reset archives, and assistance across reload; denies fake video",async()=>{
+ it("persists Pascal readings, reset archives, and assistance across reload; rejects retired playback commands",async()=>{
   const {enrollment}=await setup("PASCAL");let a=await startLearning(db,env,actor,enrollment);
   for(let n=0;n<5;n++)a=await accessLearning(db,env,actor,a.id,body(a,good(a)));
   a=await accessLearning(db,env,actor,a.id,body(a,{})); // hint at prediction, retained across reset
@@ -113,22 +113,20 @@ describe("learning persistence/access",()=>{
   for(const a2 of [20,30,40]){await media({kind:"area",a2});await media({kind:"record"});}
   expect(a.investigation?.batch?.rows[0].p1).toBe(100000);
   const resumed=await accessLearning(db,env,actor,a.id);expect(resumed.investigation).toEqual(a.investigation);
-  await media({kind:"seal"});expect(a.investigation?.batch?.video.status).toBe("UNAVAILABLE");
-  await expect(accessLearning(db,env,actor,a.id,body(a,{}))).rejects.toMatchObject({code:"LEARNING_BLOCKED"});
+  await media({kind:"seal"});expect(a.investigation?.batch?.sealedAt).toBeTruthy();
   for(const value of [{kind:"watch-completed"},{kind:"record",p1:1},{kind:"playback",position:10}])expect((await handler(request("PATCH",a.id,{action:"media",commandId:randomUUID(),questionId:a.questionId,revision:a.revision,media:value}))).status).toBe(400);
-  await media({kind:"media-failed",resource:"video"});await media({kind:"reset"});
+  await media({kind:"reset"});
   expect(a.investigation?.archiveCount).toBe(1);expect(a.investigation?.batch).toBeNull();
   const final=(await db.pool.query("SELECT state FROM learning_sessions WHERE id=$1",[a.id])).rows[0].state;
   expect(final.predictions).toEqual(initial.predictions);expect(final.budgets).toEqual(initial.budgets);expect(final.stage).toBe(initial.stage);
  });
- it("transitions only after sealed observations and server-checked native playback",async()=>{
-  const {enrollment}=await setup("PASCAL","open","EXPERIMENTAL",{PASCAL:{mode:"native",url:"https://example.invalid/fixture.mp4",title:"synthetic test",version:"test-v1",sourceReference:"test only",durationSeconds:1}});
+ it("transitions after sealed observations without a video or playback",async()=>{
+  const {enrollment}=await setup("PASCAL");
   let a=await startLearning(db,env,actor,enrollment);for(let n=0;n<6;n++)a=await accessLearning(db,env,actor,a.id,body(a,good(a)));
   const media=async(value:unknown)=>{const response=await handler(request("PATCH",a.id,{action:"media",commandId:randomUUID(),revision:a.revision,questionId:a.questionId,media:value}));expect(response.status).toBe(200);a=(await response.json()).data;};
   await media({kind:"configure",f1:100,a1:10});for(const a2 of [20,30,40]){await media({kind:"area",a2});await media({kind:"record"});}
-  await media({kind:"seal"});await media({kind:"link-opened"});
   await expect(accessLearning(db,env,actor,a.id,body(a,{}))).rejects.toMatchObject({code:"LEARNING_BLOCKED"});
-  await media({kind:"playback",position:0});await new Promise(resolve=>setTimeout(resolve,1050));await media({kind:"playback",position:1});
+  await media({kind:"seal"});
   a=await accessLearning(db,env,actor,a.id,body(a,{}));expect(a.stage).toBe("ANALYSIS");expect(a.investigation).toBeNull();
   expect((await handler(request("PATCH",a.id,{action:"media",commandId:randomUUID(),revision:a.revision,questionId:a.questionId,media:{kind:"reset"}}))).status).toBe(409);
  });

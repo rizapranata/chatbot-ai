@@ -1,7 +1,9 @@
 "use client";
+import Link from "next/link";
+import { SessionDetail, participantLabel, type ParticipantName } from "./session-detail";
 import { downloadMonitoring, type ExportKind } from "./download";
 import { TestSummary, posttestPrerequisite } from "./test-summary";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Monitoring } from "@/server/monitoring/service";
 type Classroom = { id: string; code: string; runCode: string };
 
@@ -26,9 +28,13 @@ function Evidence({ title, value }: { title: string; value: unknown }) {
 export function MonitoringPanel({
   classrooms,
   researcher,
+  view = "all",
+  embedded = false,
 }: {
+  embedded?: boolean;
   classrooms: Classroom[];
   researcher: boolean;
+  view?: "all" | "participants" | "sessions" | "resources";
 }) {
   const [classId, setClassId] = useState(classrooms[0]?.id ?? "");
   const [data, setData] = useState<Monitoring | null>(null),
@@ -41,8 +47,24 @@ export function MonitoringPanel({
       { code: string; name: string | null }[] | null
     >(null),
     [name, setName] = useState("");
+  const [roster, setRoster] = useState<ParticipantName[]>([]);
   const pendingNote = useRef<{ signature: string; id: string } | null>(null);
   const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    if (!embedded || !classId) return;
+    let active = true;
+    async function read(kind: string) {
+      const response = await fetch(`/api/monitoring?classId=${encodeURIComponent(classId)}&kind=${kind}`, { cache: "no-store" });
+      const json = await response.json();
+      if (!response.ok) throw new Error(json.error?.message ?? "Gagal memuat progres peserta.");
+      return json.data;
+    }
+    Promise.all([read("view"), researcher ? read("roster") : Promise.resolve([])]).then(([next, names]) => {
+      if (active) { setData(next); setRoster(names); }
+    }).catch(e => { if (active) setError(e instanceof Error ? e.message : "Gagal memuat progres peserta."); });
+    return () => { active = false; };
+  }, [embedded, classId, researcher]);
 
   async function api(query: string, method = "GET", payload?: unknown) {
     const response = await fetch(
@@ -74,25 +96,30 @@ export function MonitoringPanel({
   }
 
   async function load() {
-    const next: Monitoring = await api("view");
+    const [next, names]: [Monitoring, ParticipantName[]] = await Promise.all([
+      api("view"), researcher && view === "sessions" ? api("roster") : Promise.resolve([]),
+    ]);
     setData(next);
-    setCode(next.participants[0]?.code ?? "");
+    setRoster(names);
+    setCode(next.participants.some(p => p.code === code) ? code : embedded ? "" : next.participants[0]?.code ?? "");
   }
   
+  function labelFor(participantCode: string) {
+    return participantLabel(roster.find(p => p.code === participantCode), data?.participants.findIndex(p => p.code === participantCode) ?? 0);
+  }
   const participant = data?.participants.find((p) => p.code === code);
   return (
-    <section id="monitoring" className="dash-panel monitoring-panel">
+    <section id="monitoring" className={embedded ? "monitoring-panel" : "dash-panel monitoring-panel"}>
+      {!embedded && <>
       <p className="eyebrow">Pemantauan kelas</p>
-      <h2>Hasil tes dan peserta kelas</h2>
-      <p>Pilih kelas, lalu tekan Muat data terbaru. Hasil pretest dan posttest ditampilkan untuk setiap kode peserta. Klik kode untuk melihat rincian dan mencatat bantuan.</p>
-      <p>Hasil menggunakan kategori pemahaman, bukan nilai rapor 0–100. Paham konsep berarti jawaban dan alasan benar serta siswa yakin. Jumlah soal yang dipahami ditampilkan bersama hasil tiap konsep.</p>
-      <p>Prasyarat pretest terpenuhi jika tes sudah dikumpulkan atau waktunya habis. Akses posttest tetap mengikuti jadwal kelas dan kesiapan tes; belajar atau video yang belum selesai tidak menghalanginya. Daftar anggota kelas dikelola oleh pengelola.</p>
-      {!researcher && <p>Identitas ditampilkan sebagai kode peserta. Gunakan kode yang dibagikan pengelola untuk mengenali siswa; penghubung nama dan kode hanya dapat diakses peneliti.</p>}
-      {!classrooms.length && <p>Belum ada kelas untuk Anda. Hubungi pengelola untuk menambahkan kelas.</p>}
-      <p>
-        Gunakan kode peserta pada catatan. Guru mencatat bantuan teknis dan
-        insiden; catatan tidak mengubah tahap maupun hasil tes.
-      </p>
+      <h2>{view === "sessions" ? "Pantau pembelajaran" : view === "resources" ? "Bahan yang digunakan kelas" : "Hasil tes dan peserta kelas"}</h2>
+      <p>Pilih kelas, lalu tekan Muat data terbaru.</p>
+      {view === "sessions" ? <p>Pilih peserta untuk meninjau percakapan, riwayat belajar, dan mencatat bantuan atau insiden.</p> : view === "resources" ? <p>Periksa dokumen dan versi bahan yang terikat pada kegiatan kelas. Pengubahan bahan dilakukan melalui <Link href="/peneliti/materi">Kelola Materi</Link>.</p> : <>
+        <p>Hasil menggunakan kategori pemahaman, bukan nilai rapor 0–100. Paham konsep berarti jawaban dan alasan benar serta siswa yakin.</p>
+        <p>Akses posttest mengikuti jadwal kelas dan kesiapan tes; belajar yang belum selesai tidak menghalanginya.</p>
+      </>}
+      {!researcher && <p>Identitas ditampilkan sebagai kode peserta. Penghubung nama dan kode hanya dapat diakses peneliti.</p>}
+      {!classrooms.length && <p>Belum ada kelas dalam cakupan Anda.</p>}
       <label>
         Kelas{" "}
         <select
@@ -101,6 +128,7 @@ export function MonitoringPanel({
           onChange={(e) => {
             setClassId(e.target.value);
             setData(null);
+            setRoster([]);
             setLinks(null);
             setCode("");
             setBody("");
@@ -109,14 +137,16 @@ export function MonitoringPanel({
         >
           {classrooms.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.runCode} · {c.code}
+              {c.code}{classrooms.filter(other => other.code === c.code).length > 1 ? ` · ${c.runCode}` : ""}
             </option>
           ))}
         </select>
       </label>{" "}
+      </>}
+      {embedded && !data && !error && <p role="status">Memuat progres peserta…</p>}
       <button
         className="dash-button"
-        disabled={busy || !classId}
+        disabled={busy || !classId || (embedded && !data && !error)}
         onClick={() => void run(load)}
       >
         {busy ? "Memuat…" : "Muat data terbaru"}
@@ -125,7 +155,8 @@ export function MonitoringPanel({
       {notice && <p role="status">{notice}</p>}
       {data && (
         <>
-          <p>
+          {view === "sessions" && <p role="status">{data.participants.length} peserta · {data.participants.filter(p => p.learning?.state.status === "COMPLETED").length} selesai belajar · {data.participants.filter(p => p.learning?.state.status === "IN_PROGRESS").length} sedang belajar · {data.participants.filter(p => !p.learning).length} belum mulai{data.participants.some(p => p.learning?.state.status === "BLOCKED") ? ` · ${data.participants.filter(p => p.learning?.state.status === "BLOCKED").length} terhenti` : ""}</p>}
+          {view !== "resources" && view !== "sessions" && <><p>
             {data.participants.length} peserta ·{" "}
             {data.participants.filter((p) => p.flags.analysis_eligible).length}{" "}
             pre/post lengkap ·{" "}
@@ -136,6 +167,8 @@ export function MonitoringPanel({
             {data.mode} · {data.version} · Semua peserta tetap diekspor.
             Kelengkapan tes terpisah dari ketuntasan perlakuan.
           </p>
+          </>}
+          {(view === "all" || view === "participants") && <>
           <h3>Unduh data kelas</h3>
           <p>Berkas CSV dapat dibuka di Excel atau aplikasi spreadsheet. Data menggunakan kode peserta.</p>
           <ul>
@@ -163,17 +196,28 @@ export function MonitoringPanel({
               </button>
             ))}
           </div>
-          <details><summary>Bahan dan rincian jadwal</summary>
+          </>}
+          {view === "resources" && <>
+            <h3>Dokumen terikat</h3>
+            <p>Versi paket pembelajaran: {data.resources.contentVersion ?? "Belum tersedia"}</p>
+            {!data.resources.pdf.length ? <p>Belum ada dokumen yang terikat pada kegiatan kelas ini.</p> :
+              <div style={{ overflowX: "auto" }}><table>
+                <caption>Dokumen sumber kegiatan</caption>
+                <thead><tr><th>Dokumen</th><th>Versi</th><th>Status</th><th>Indeks bahan</th></tr></thead>
+                <tbody>{data.resources.pdf.map((pdf, index) => <tr key={index}>
+                  <td>{pdf.title} <small>({pdf.code})</small></td><td>{pdf.version}</td>
+                  <td>{pdf.status === "PUBLISHED" ? "Terbit" : pdf.status}</td>
+                  <td>{pdf.index_code} · {pdf.index_version}</td>
+                </tr>)}</tbody>
+              </table></div>}
+          </>}
+          {view === "all" && <details><summary>Bahan dan rincian jadwal</summary>
           <p>
             Bagian ini menampilkan bahan dan jadwal yang disiapkan pengelola.
           </p>
           <Evidence
             title={`PDF terikat: ${data.resources.pdf.length}`}
             value={data.resources.pdf}
-          />
-          <Evidence
-            title={`Video dikonfigurasi: ${Object.keys(data.resources.video).length}`}
-            value={data.resources.video}
           />
           <Evidence
             title="Periode pertemuan & release posttest"
@@ -183,8 +227,8 @@ export function MonitoringPanel({
               contentVersion: data.resources.contentVersion,
             }}
           />
-          </details>
-          <div style={{ overflowX: "auto" }}>
+          </details>}
+          {(view === "all" || view === "participants") && <div style={{ overflowX: "auto" }}>
             <table>
               <caption>Hasil pretest, posttest, dan prasyarat peserta</caption>
               <thead>
@@ -238,9 +282,26 @@ export function MonitoringPanel({
                 ))}
               </tbody>
             </table>
-          </div>
-          {participant && (
-            <article>
+          </div>}
+          {view === "sessions" && !embedded && data.participants.length > 0 && <label>Peserta{" "}<select value={code} disabled={busy} onChange={e => {
+            setCode(e.target.value); setBody(""); setKind("TECHNICAL");
+          }}>{data.participants.map(p => <option key={p.code} value={p.code}>{labelFor(p.code)}</option>)}</select></label>}
+          {embedded && data.participants.length > 0 && <div className="class-table-wrap"><table className="class-table">
+            <caption>Peserta dan progres pembelajaran</caption>
+            <thead><tr><th scope="col">Peserta</th><th scope="col">Progres belajar</th><th scope="col">Aktivitas</th></tr></thead>
+            <tbody>{data.participants.map(p => <tr key={p.code}>
+              <th scope="row">{labelFor(p.code)}</th>
+              <td>{!p.learning ? "Belum mulai" : p.learning.state.status === "COMPLETED" ? "Selesai" : p.learning.state.status === "BLOCKED" ? "Pembelajaran terhenti" : "Sedang belajar"}</td>
+              <td><button type="button" disabled={busy} aria-expanded={code === p.code} aria-controls="participant-activity" onClick={() => { setCode(code === p.code ? "" : p.code); setBody(""); setKind("TECHNICAL"); setNotice(""); }}>Lihat aktivitas<span className="sr-only"> {labelFor(p.code)}</span></button></td>
+            </tr>)}</tbody>
+          </table></div>}
+          {view === "sessions" && researcher && data.participants.length > 0 && <p className="dash-muted">Peserta ditampilkan dengan nama akun jika nama belum diisi.</p>}
+          {view !== "resources" && !data.participants.length && <p>Belum ada peserta di kelas ini.</p>}
+          {view === "participants" && participant && <p><Link className="dash-button" href={`/peneliti/kelas/${classId}`}>Buka detail kelas untuk melihat aktivitas peserta</Link></p>}
+          {(view === "all" || view === "sessions") && participant && (
+            <article id="participant-activity">
+              {embedded && <button type="button" onClick={() => { setCode(""); setBody(""); }}>Tutup aktivitas</button>}
+              {view === "sessions" ? <SessionDetail participant={participant} label={labelFor(participant.code)} /> : <>
               <h3>Detail {participant.code}</h3>
               <Evidence
                 title="Sesi, jalur, target, prediksi & penguasaan"
@@ -256,7 +317,7 @@ export function MonitoringPanel({
                 value={participant.events}
               />
               <Evidence
-                title="Sumber pengamatan, arsip & video evidence"
+                title="Sumber pengamatan, arsip"
                 value={participant.learning?.state.investigations ?? {}}
               />
               <details>
@@ -286,6 +347,8 @@ export function MonitoringPanel({
                   {n.created_at} · {n.kind} · {n.body}
                 </p>
               ))}
+              </>}
+              <h4>Tambah catatan</h4>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -350,7 +413,7 @@ export function MonitoringPanel({
               </form>
             </article>
           )}
-          {researcher && (
+          {researcher && (view === "all" || view === "participants") && (
             <details>
               <summary>Identitas penghubung · khusus peneliti</summary>
               <p>

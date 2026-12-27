@@ -151,13 +151,13 @@ sintetis final dan jadwal eksplisit. Jalankan migrasi baru (Docker: rebuild Comp
 native: `pnpm db:migrate`). Konfigurasi memakai `pnpm learning:fixture` melalui JSON
 stdin; tidak ada data/jadwal otomatis. Panduan: [docs/LEARNING.md](docs/LEARNING.md).
 `pnpm test:learning` hanya untuk database kosong khusus `flubot_test_*`.
-RESEARCH tetap diblokir; penyelidikan menunggu bukti video Tahap 6.
+RESEARCH tetap diblokir; penyelidikan memakai pengamatan lengkap yang diselesaikan siswa.
 
-### Simulasi, pengamatan dan video (Tahap 6)
+### Simulasi dan pengamatan (Tahap 6)
 
-Dongkrak React/SVG, pencatatan server, input manual PhET dan gate video tersedia
-pada penyelidikan DEVELOPMENT. Rebuild Docker untuk memperbarui UI/server; tidak
-ada seed atau publikasi video otomatis. Ikuti [docs/INVESTIGATION.md](docs/INVESTIGATION.md)
+Dongkrak React/SVG, pencatatan server dan input manual PhET tersedia
+pada penyelidikan DEVELOPMENT. Fitur video dihapus sesuai keputusan peneliti
+22 Desember 2026. Rebuild Docker untuk memperbarui UI/server. Ikuti [docs/INVESTIGATION.md](docs/INVESTIGATION.md)
 untuk konfigurasi, skenario coba dan batas penelitian yang masih diblokir.
 
 ### Corpus privat dan retrieval (Tahap 7)

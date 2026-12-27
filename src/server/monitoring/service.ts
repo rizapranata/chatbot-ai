@@ -27,7 +27,7 @@ async function classroom(c: PoolClient, actor: Identity, id: string) {
       run_code: string;
       fixture: boolean;
     }>(
-      `SELECT c.id,c.code,c.research_run_id AS run_id,r.code AS run_code,c.is_fixture AS fixture
+      `SELECT c.id,COALESCE(c.name,c.code) AS code,c.research_run_id AS run_id,r.code AS run_code,c.is_fixture AS fixture
      FROM classes c JOIN research_runs r ON r.id=c.research_run_id
      WHERE c.id=$1 AND ($2='RESEARCHER' OR c.teacher_account_id=$3)`,
       [id, actor.role, actor.id],
@@ -280,7 +280,6 @@ export async function readMonitoring(
       classroom: scope,
       resources: {
         pdf,
-        video: config?.payload.media ?? {},
         contentVersion: config?.payload.version ?? null,
       },
       meeting: config
@@ -363,6 +362,26 @@ export async function addNote(
     c.release();
   }
 }
+// Display identities stay separate from the pseudonymized monitoring exports.
+export async function participantRoster(db: Database, identity: Identity | null, classId: string) {
+  const actor = staff(identity);
+  if (actor.role !== "RESEARCHER") throw new AppError("FORBIDDEN", 403);
+  const c = await db.pool.connect();
+  try {
+    await classroom(c, actor, classId);
+    const { rows } = await c.query<{ id: string; username: string; name: string | null }>(
+      `SELECT e.id,a.username,i.name FROM enrollments e
+       JOIN accounts a ON a.id=e.account_id
+       LEFT JOIN participant_identities i ON i.enrollment_id=e.id
+       WHERE e.class_id=$1 ORDER BY a.username,e.id`,
+      [classId],
+    );
+    return rows.map(({ id, ...person }) => ({ code: participantCode(id), ...person }));
+  } finally {
+    c.release();
+  }
+}
+
 export async function identities(
   db: Database,
   identity: Identity | null,

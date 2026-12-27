@@ -68,7 +68,7 @@ export async function readRunReadiness(
       ).rows[0];
       const classrooms = (
         await c.query(
-          `SELECT cl.id,cl.code,rel.opens_at,rel.closes_at,
+          `SELECT cl.id,COALESCE(cl.name,cl.code) AS code,rel.opens_at,rel.closes_at,
         (a.enabled AND a.role='TEACHER' AND NOT a.is_fixture AND a.auth_user_id IS NOT NULL AND NOT cl.is_fixture) AS teacher_ready
         FROM classes cl JOIN accounts a ON a.id=cl.teacher_account_id LEFT JOIN posttest_releases rel ON rel.class_id=cl.id
         WHERE cl.research_run_id=$1 AND ($2='RESEARCHER' OR cl.teacher_account_id=$3) ORDER BY cl.code`,
@@ -81,7 +81,7 @@ export async function readRunReadiness(
           ready: s.runReady,
           reason:
             "Run harus non-fixture DRAFT; aktivasi penelitian tidak tersedia.",
-          action: "Operator memeriksa provisioning.",
+          action: "Peneliti membuat kegiatan melalui Kelola Kegiatan.",
         },
         {
           code: "CLASSES",
@@ -89,7 +89,7 @@ export async function readRunReadiness(
             classrooms.length > 0 && classrooms.every((r) => r.teacher_ready),
           reason:
             "Kelas membutuhkan guru aktif non-fixture yang sudah diprovision untuk login.",
-          action: "Operator melengkapi kelas dan akun melalui CLI.",
+          action: "Peneliti membuat kelas dan menambahkan akun siswa yang tersedia melalui Kelola Kelas.",
         },
         {
           code: "PRE",
@@ -97,7 +97,7 @@ export async function readRunReadiness(
           reason:
             "PRE membutuhkan versi asli sesuai fase, bukti validasi atau opt-in DRAFT, durasi dan jendela eksplisit.",
           action:
-            "Peneliti menyiapkan pilihan; operator menjalankan assessment:configure.",
+            "Peneliti memilih instrumen dan jadwal baru melalui Kelola Kegiatan.",
         },
         {
           code: "POST",
@@ -105,7 +105,7 @@ export async function readRunReadiness(
           reason:
             "POST membutuhkan versi asli sesuai fase, bukti validasi atau opt-in DRAFT, durasi dan jendela eksplisit.",
           action:
-            "Peneliti menyiapkan pilihan; operator menjalankan assessment:configure.",
+            "Peneliti memilih instrumen dan jadwal baru melalui Kelola Kegiatan.",
         },
         {
           code: "PAIR",
@@ -121,7 +121,7 @@ export async function readRunReadiness(
           reason:
             "Pembukaan PRE ≤ pembelajaran < POST; PRE < POST. Cutoff kegiatan tetap pembukaan konfigurasi POST.",
           action:
-            "Operator mengisi jadwal eksplisit. Konfigurasi tersimpan tidak dapat diubah; gunakan run baru.",
+            "Peneliti menyiapkan jadwal melalui Kelola Kegiatan. Untuk mengganti jadwal tersimpan, salin konfigurasi ke pelaksanaan baru.",
         },
         {
           code: "LEARNING",
@@ -129,7 +129,7 @@ export async function readRunReadiness(
           reason:
             "Paket membutuhkan mapping lengkap, enam prompt awal, versi/referensi review, jumlah penerapan, rentang dan jendela pertemuan eksplisit.",
           action:
-            "Operator mengimpor paket milik pengelola melalui development:configure learning.",
+            "Peneliti memilih paket tersedia melalui Kelola Kegiatan; paket baru tetap disiapkan melalui prosedur impor.",
         },
         {
           code: "MATERIAL_INDEX",

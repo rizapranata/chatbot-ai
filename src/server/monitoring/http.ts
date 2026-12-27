@@ -3,7 +3,7 @@ import type { Identity } from "../auth/identity";
 import { responseRoute } from "../http/route";
 import { readJson } from "../http/json";
 import { AppError } from "../http/errors";
-import { addNote, identities, readMonitoring, staff } from "./service";
+import { addNote, identities, participantRoster, readMonitoring, staff } from "./service";
 import { exportCsv } from "./export";
 
 export function monitoringHttp(
@@ -18,6 +18,12 @@ export function monitoringHttp(
       kind = url.searchParams.get("kind") ?? "view";
     if (request.method !== "GET" && request.headers.get("origin") !== origin)
       throw new AppError("FORBIDDEN", 403);
+    if (kind === "roster") {
+      if (request.method !== "GET") throw new AppError("INVALID_INPUT", 400);
+      return Response.json({ data: await participantRoster(db, actor, classId) }, {
+        headers: { "Cache-Control": "private, no-store" },
+      });
+    }
     if (kind === "identities") {
       if (!["GET", "PUT"].includes(request.method))
         throw new AppError("INVALID_INPUT", 400);

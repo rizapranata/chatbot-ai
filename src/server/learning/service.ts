@@ -215,7 +215,6 @@ async function view(
         ? investigationView(
             s.investigations?.[scopeKey(s, row.plan)],
             p.concept,
-            pack.media ?? {},
           )
         : null,
     id: row.id,
@@ -242,6 +241,10 @@ async function view(
     draft: s.draft,
     feedback: !writable
       ? "Jadwal belajar ditutup atau posttest sudah dibuka. Data tersimpan; tidak ada perpanjangan otomatis."
+      : s.stage === "INVESTIGATION" && pack.fixture
+        ? investigationComplete(s.investigations?.[scopeKey(s, row.plan)]?.active)
+          ? "Pengamatan lengkap. Kirim jawaban untuk melanjutkan ke analisis."
+          : "Lengkapi minimal tiga pengamatan berbeda, lalu selesaikan pengamatan."
       : s.feedback,
     clarifications: budget.clarifications[qid] ?? 0,
     hints: budget.hints,
@@ -375,7 +378,7 @@ export async function accessLearning(
         time,
       );
       row.state.feedback =
-        "Bukti alat/media tersimpan. Analisis memerlukan data lengkap dan bukti pemutaran video.";
+        "Bukti pengamatan tersimpan. Lengkapi minimal tiga pengamatan berbeda dan selesaikan pengamatan sebelum masuk ke analisis.";
     } else if (row.state.stage === "INVESTIGATION") {
       if (command.action !== "submit" || Object.keys(command.evidence).length)
         throw new AppError("INVALID_INPUT", 400);

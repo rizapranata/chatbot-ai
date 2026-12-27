@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef, useEffect } from "react";
+import { useState } from "react";
 import type { MediaAction, InvestigationView } from "../contracts";
 import { HydraulicJack, ObservationGraph } from "./hydraulic-jack";
 export function InvestigationWorkspace({
@@ -20,39 +20,6 @@ export function InvestigationWorkspace({
   const b = view.batch,
     pascal = view.concept === "PASCAL",
     number = (s: string) => (s.trim() ? Number(s) : NaN);
-  const player = useRef<HTMLVideoElement>(null),
-    resumePlayback = useRef(false);
-  useEffect(() => {
-    const el = player.current;
-    if (!el) return;
-    if (disabled) {
-      if (!el.paused) {
-        resumePlayback.current = true;
-        el.pause();
-      }
-      return;
-    }
-    if (
-      el.ended &&
-      b?.video.status !== "COMPLETED" &&
-      b?.video.status !== "FAILED" &&
-      view.video?.durationSeconds
-    ) {
-      const timer = setTimeout(
-        () =>
-          void send({
-            kind: "playback",
-            position: view.video!.durationSeconds!,
-          }),
-        0,
-      );
-      return () => clearTimeout(timer);
-    }
-    if (resumePlayback.current) {
-      resumePlayback.current = false;
-      void el.play().catch(() => {});
-    }
-  }, [disabled, b?.video.status, view.video, send]);
   const locked = disabled || Boolean(b?.sealedAt);
   return (
     <section className="investigation">
@@ -280,7 +247,7 @@ export function InvestigationWorkspace({
               disabled={locked || b.rows.length < 3}
               onClick={() => void send({ kind: "seal" })}
             >
-              Selesaikan pengamatan dan buka video
+              Selesaikan pengamatan
             </button>
             <button
               className="dash-button"
@@ -288,7 +255,7 @@ export function InvestigationWorkspace({
               onClick={() => {
                 if (
                   window.confirm(
-                    "Arsipkan rangkaian dan mulai konfigurasi baru? Bukti video rangkaian baru harus diulang. Prediksi serta bantuan tetap tersimpan.",
+                    "Arsipkan rangkaian dan mulai konfigurasi baru? Pengamatan rangkaian baru harus dicatat kembali. Prediksi serta bantuan tetap tersimpan.",
                   )
                 )
                   void send({ kind: "reset" });
@@ -316,107 +283,7 @@ export function InvestigationWorkspace({
             Tabel cadangan belum tersedia: menunggu bahan tervalidasi. Tidak ada
             data pengganti otomatis.
           </p>
-          <h3>Video wajib</h3>
-          <p role="status">
-            {!b.sealedAt
-              ? "Video terkunci sampai pengamatan lengkap."
-              : !view.video
-                ? "Video belum tersedia. Analisis tetap terkunci."
-                : `Status: ${b.video.status}. Membuka tautan bukan bukti selesai menonton.`}
-          </p>
-          {b.sealedAt && view.video && (
-            <>
-              <p>{view.video.title}</p>
-              {view.video.mode === "native" && (
-                <button
-                  className="dash-button"
-                  disabled={disabled || b.video.status === "FAILED"}
-                  onClick={() => void send({ kind: "link-opened" })}
-                >
-                  Buka pemutar video
-                </button>
-              )}
-              {view.video.mode === "external" && (
-                <>
-                  <a
-                    href={
-                      disabled || b.video.status === "FAILED"
-                        ? undefined
-                        : view.video.url
-                    }
-                    aria-disabled={disabled || b.video.status === "FAILED"}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => {
-                      if (disabled || b.video.status === "FAILED")
-                        e.preventDefault();
-                      else void send({ kind: "link-opened" });
-                    }}
-                  >
-                    Buka video eksternal
-                  </a>
-                  <p>
-                    Bukti pemutaran tidak dapat dilacak. Mekanisme konfirmasi
-                    menunggu keputusan; analisis tetap terkunci.
-                  </p>
-                </>
-              )}
-              {b.video.openedAt &&
-                view.video.mode === "native" &&
-                b.video.status !== "FAILED" && (
-                  <video
-                    ref={player}
-                    key={b.id}
-                    controls
-                    preload="metadata"
-                    src={view.video.url}
-                    onLoadedMetadata={(e) => {
-                      e.currentTarget.currentTime = b.video.lastPosition;
-                    }}
-                    onPlay={(e) => {
-                      if (!b.video.lastAt) {
-                        e.currentTarget.currentTime = 0;
-                        void send({ kind: "playback", position: 0 });
-                      }
-                    }}
-                    onRateChange={(e) => {
-                      e.currentTarget.playbackRate = 1;
-                    }}
-                    onTimeUpdate={(e) => {
-                      if (
-                        !disabled &&
-                        b.video.lastAt &&
-                        e.currentTarget.currentTime - b.video.lastPosition >= 5
-                      )
-                        void send({
-                          kind: "playback",
-                          position: e.currentTarget.currentTime,
-                        });
-                    }}
-                    onEnded={() => {
-                      if (!disabled)
-                        void send({
-                          kind: "playback",
-                          position: view.video!.durationSeconds!,
-                        });
-                    }}
-                    onError={() => {
-                      if (!disabled)
-                        void send({ kind: "media-failed", resource: "video" });
-                    }}
-                  />
-                )}
-              <button
-                className="dash-button"
-                disabled={disabled}
-                onClick={() =>
-                  void send({ kind: "media-failed", resource: "video" })
-                }
-              >
-                Laporkan video gagal
-              </button>
-            </>
-          )}
+          <p role="status">{b.sealedAt ? "Pengamatan lengkap. Kirim jawaban untuk melanjutkan ke analisis." : "Lengkapi minimal tiga pengamatan berbeda, lalu selesaikan pengamatan."}</p>
         </>
       )}
     </section>

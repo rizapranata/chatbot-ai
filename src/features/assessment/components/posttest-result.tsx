@@ -51,7 +51,7 @@ export function PosttestResult({ id }: { id: string }) {
       setBusy(false);
     }
   }
-  
+
   return (
     <section aria-label="Hasil posttest">
       {error && (
@@ -82,7 +82,7 @@ export function PosttestResult({ id }: { id: string }) {
               ? "Catatan kelengkapan perlakuan tidak tersedia untuk attempt lama."
               : data.treatmentComplete
                 ? "Kegiatan perlakuan selesai."
-                : "Perlakuan belum lengkap, termasuk kegiatan atau video yang belum selesai. Hasil posttest tetap tersimpan."}
+                : "Perlakuan belum lengkap, termasuk kegiatan yang belum selesai. Hasil posttest tetap tersimpan."}
           </p>
           <h2>Pembahasan</h2>
           {data.discussionStatus === "WAITING_CONTENT" ? (

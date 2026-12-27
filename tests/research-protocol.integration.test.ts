@@ -1,9 +1,6 @@
 // SYNTHETIC protocol verification, not validation of research materials.
 import { randomBytes, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, writeFile, rm, symlink } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { parseEnvironment, requireDevelopmentDatabase } from "../src/config/env";
 import { createDatabase } from "../src/server/db/connection";
@@ -19,7 +16,6 @@ import { posttestOutcome } from "../src/server/assessment/posttest";
 import { assessmentFixture } from "../fixtures/development/assessment";
 import { learningFixture } from "../fixtures/development/learning";
 import { RESEARCH_PROTOCOL } from "../src/server/research/protocol";
-import { enrichmentHttp } from "../src/server/research/video";
 import type { AttemptView } from "../src/features/assessment/contracts";
 const env = parseEnvironment(process.env);requireDevelopmentDatabase(env);
 if (!new URL(env.DATABASE_URL).pathname.startsWith("/flubot_test_")) throw new Error("Empty isolated DB required");
@@ -34,7 +30,7 @@ Object.defineProperty(db.pool,"connect",{value:(callback?:Parameters<typeof db.p
     const value=Reflect.get(t,p);return typeof value==="function"?value.bind(t):value;
   }});})();
 }});
-let teacher:Identity,student:Identity,runId:string,classId:string,enrollment:string,pre:AttemptView,post:AttemptView,dir:string;
+let teacher:Identity,student:Identity,runId:string,classId:string,enrollment:string,pre:AttemptView,post:AttemptView;
 const actor=(id:string,role:Identity["role"],username:string):Identity=>({id,role,username,expiresAt:"2099-01-01T00:00:00Z"});
 function instrument(phase:"PRE"|"POST") {const p=assessmentFixture();return {...p,code:`protocol_${phase}`,fixture:false,title:"SYNTHETIC PROTOCOL TEST",
   form:{pairId:"synthetic_protocol",phase,sourceDocument:"SYNTHETIC",sourceChecksum:"a".repeat(64),sourcePages:[1],consecutiveGroups:[[p.items[7].id,p.items[8].id]]},
@@ -60,10 +56,8 @@ beforeAll(async()=>{
   const f=learningFixture();await configureLearning(db,env,{runId,opensAt:"2031-01-02T08:00:00+07:00",closesAt:"2031-01-03T08:20:00+07:00",
     meetingWindows:[{opensAt:"2031-01-02T08:00:00+07:00",closesAt:"2031-01-02T09:30:00+07:00"},{opensAt:"2031-01-03T08:00:00+07:00",closesAt:"2031-01-03T08:20:00+07:00"}],
     package:{...f,fixture:false,version:"SYNTHETIC-protocol",evaluator:"UNAVAILABLE",reviewReference:"SYNTHETIC ONLY",prompts:Object.fromEntries(["HYDROSTATIC","PASCAL","ARCHIMEDES"].flatMap(c=>["ORIENTATION","REFLECTION"].map(s=>[`${c}:shared:${s}:0`,"SYNTHETIC prompt"])))}});
-  dir=await mkdtemp(join(tmpdir(),"flubot-protocol-"));process.env.VIDEO_STORAGE_DIR=dir;
-  await writeFile(join(dir,"Hukum Pascal.MP4"),Buffer.from("SYNTHETIC VIDEO BYTES"));
 });
-afterAll(async()=>{await db.pool.end();if(dir)await rm(dir,{recursive:true,force:true});delete process.env.VIDEO_STORAGE_DIR;});
+afterAll(async()=>{await db.pool.end();});
 it("pins the new protocol without converting legacy runs and rejects control enrollment",async()=>{
   await expect(provisionDevelopmentClass(db,env,{runCode:"protocol-synthetic",classCode:"protocol-class",teacherAccountId:teacher.id,fixture:false})).rejects.toThrow();
   await expect(provisionAccount(db,env,auth,{username:"protocol-control",password,role:"STUDENT",fixture:false,classId,group:"CONTROL"})).rejects.toThrow("experimental");
@@ -92,17 +86,5 @@ it("allows scheduled POST without mastery but blocks student results and keys",a
   clock="2031-01-03T08:21:00+07:00";
   await schedules(db,env,teacher,{classId,opensAt:"2031-01-03T08:20:00+07:00",closesAt:"2031-01-03T10:00:00+07:00"});
   post=await startAttempt(db,env,student,enrollment,"POST");expect(post.treatmentComplete).toBe(false);
-  const openVideo=enrichmentHttp(db,env,async()=>student);expect((await openVideo(new Request(`http://localhost/api/enrichment?attempt=${post.id}`))).status).toBe(403);
   post=await fill(post);await expect(posttestOutcome(db,env,student,post.id)).rejects.toMatchObject({code:"FORBIDDEN"});
-});
-it("serves optional local video only after owned POST, supports ranges and rejects symlinks",async()=>{
-  const h=enrichmentHttp(db,env,async()=>student),base=`http://localhost/api/enrichment?attempt=${post.id}`;
-  expect((await h(new Request(`http://localhost/api/enrichment?attempt=${pre.id}`))).status).toBe(403);
-  const entries=await (await h(new Request(base))).json();expect(entries.data.filter((v:{available:boolean})=>v.available)).toHaveLength(1);
-  const r=await h(new Request(base+"&video=pascal",{headers:{range:"bytes=0-8"}}));expect(r.status).toBe(206);expect(await r.text()).toBe("SYNTHETIC");
-  expect((await h(new Request(base+"&video=pascal",{method:"HEAD"}))).headers.get("content-length")).toBe("21");
-  expect((await h(new Request(base+"&video=../secret"))).status).toBe(404);
-  expect((await enrichmentHttp(db,env,async()=>({...student,id:randomUUID()}))(new Request(base))).status).toBe(404);
-  await symlink(join(dir,"Hukum Pascal.MP4"),join(dir,"Tekanan.MP4"));expect((await h(new Request(base+"&video=pressure"))).status).toBe(404);
-  expect((await accessAttempt(db,env,student,post.id)).revision).toBe(post.revision);
 });

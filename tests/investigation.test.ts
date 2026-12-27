@@ -3,7 +3,7 @@ import { applyMedia,hydraulic,investigationComplete,investigationView } from "..
 import { mediaActionSchema,type InvestigationState } from "../src/features/investigation/contracts";
 import type { MediaConfig } from "../src/server/investigation/config";
 const t=(s=0)=>new Date(Date.UTC(2026,11,5,1,0,s)).toISOString();
-const config:MediaConfig={PASCAL:{mode:"native",url:"https://example.invalid/synthetic-test.mp4",title:"TEST ONLY",version:"fixture-v1",sourceReference:"synthetic-test",durationSeconds:10}};
+const config:MediaConfig={};
 function ready(c:MediaConfig=config){let s=applyMedia(undefined,"PASCAL",c,{kind:"configure",f1:100,a1:10},t());for(const a2 of [20,30,40]){s=applyMedia(s,"PASCAL",c,{kind:"area",a2},t());s=applyMedia(s,"PASCAL",c,{kind:"record"},t());}return applyMedia(s,"PASCAL",c,{kind:"seal"},t());}
 describe("AC18–21 investigation",()=>{
  it("converts square centimetres to square metres; controls locked; rejects nonfinite and bounds",()=>{
@@ -23,33 +23,24 @@ describe("AC18–21 investigation",()=>{
   expect(()=>applyMedia(s,"PASCAL",{}, {kind:"seal"},t())).toThrow();
  });
  it("serializes reload, archives full batches, and new batches have fresh evidence",()=>{
-  const old=ready();const restored=JSON.parse(JSON.stringify(old));expect(investigationView(restored,"PASCAL",config)).toEqual(investigationView(old,"PASCAL",config));
+  const old=ready();const restored=JSON.parse(JSON.stringify(old));expect(investigationView(restored,"PASCAL")).toEqual(investigationView(old,"PASCAL"));
   let s=applyMedia(restored,"PASCAL",config,{kind:"reset"},t(10));expect(s.active).toBeUndefined();expect(s.archives[0].rows).toHaveLength(3);expect(s.archives[0].archivedAt).toBe(t(10));
-  s=applyMedia(s,"PASCAL",config,{kind:"configure",f1:50,a1:20},t(11));expect(s.active?.rows).toHaveLength(0);expect(s.active?.id).not.toBe(old.active?.id);expect(s.active?.video.covered).toBe(0);
+  s=applyMedia(s,"PASCAL",config,{kind:"configure",f1:50,a1:20},t(11));expect(s.active?.rows).toHaveLength(0);expect(s.active?.id).not.toBe(old.active?.id);expect(investigationComplete(s.active)).toBe(false);
  });
- it("keeps missing and external video blocked; rejects presenter completion",()=>{
-  let s=ready({});expect(s.active?.video.status).toBe("UNAVAILABLE");expect(()=>applyMedia(s,"PASCAL",{}, {kind:"link-opened"},t())).toThrow();
-  const external:MediaConfig={PASCAL:{mode:"external",url:"https://example.invalid/video",title:"test",version:"1",sourceReference:"fixture"}};
-  s=applyMedia(ready(external),"PASCAL",external,{kind:"link-opened"},t());expect(s.active?.video.status).toBe("LINK_OPENED");expect(investigationComplete(s.active)).toBe(false);
-  expect(()=>applyMedia(s,"PASCAL",external,{kind:"playback",position:0},t())).toThrow();
-  expect(mediaActionSchema.safeParse({kind:"watch-completed"}).success).toBe(false);
+ it("completes sealed observations without playback, including legacy failed video state",()=>{
+  const s=ready({});expect(investigationComplete(s.active)).toBe(true);
+  const legacy=JSON.parse(JSON.stringify(s));legacy.active.video={status:"FAILED",method:"NONE"};
+  expect(investigationComplete(legacy.active)).toBe(true);
+  delete legacy.active.sealedAt;expect(investigationComplete(legacy.active)).toBe(false);
  });
- it("requires sequential playback bounded by server time; seeks/end claims cannot pass",()=>{
-  const unsealed=applyMedia(undefined,"PASCAL",config,{kind:"configure",f1:100,a1:10},t());
-  expect(()=>applyMedia(unsealed,"PASCAL",config,{kind:"link-opened"},t())).toThrow();
-  let s=applyMedia(ready(),"PASCAL",config,{kind:"link-opened"},t());
-  expect(()=>applyMedia(s,"PASCAL",config,{kind:"playback",position:10},t(10))).toThrow();
-  s=applyMedia(s,"PASCAL",config,{kind:"playback",position:0},t());
-  expect(()=>applyMedia(s,"PASCAL",config,{kind:"playback",position:10},t(1))).toThrow();
-  expect(()=>applyMedia(s,"PASCAL",config,{kind:"playback",position:10},t(10))).toThrow();
-  s=applyMedia(s,"PASCAL",config,{kind:"playback",position:5},t(5));expect(investigationComplete(s.active)).toBe(false);
-  s=applyMedia(s,"PASCAL",config,{kind:"playback",position:10},t(10));expect(investigationComplete(s.active)).toBe(true);
-  s=applyMedia(s,"PASCAL",config,{kind:"media-failed",resource:"video"},t(11));expect(investigationComplete(s.active)).toBe(false);expect(s.active?.rows).toHaveLength(3);
+ it("rejects retired playback actions",()=>{
+  for(const action of [{kind:"link-opened"},{kind:"playback",position:0},{kind:"watch-completed"},{kind:"media-failed",resource:"video"}])
+   expect(mediaActionSchema.safeParse(action).success).toBe(false);
  });
  it("records manual source, units and controls, refuses generated fallback",()=>{
   let s:InvestigationState=applyMedia(undefined,"HYDROSTATIC",{}, {kind:"manual-configure",control:"synthetic fixed control"},t());
   expect(()=>applyMedia(s,"HYDROSTATIC",{}, {kind:"manual-record",x:1,y:2,unitX:"m",unitY:"Pa"},t())).toThrow();
   for(const x of [1,2,3])s=applyMedia(s,"HYDROSTATIC",{}, {kind:"manual-record",x,y:2*x,unitX:"u",unitY:"v"},t());
-  s=applyMedia(s,"HYDROSTATIC",{}, {kind:"media-failed",resource:"simulation"},t());expect(s.active?.rows).toHaveLength(3);expect(s.active?.source).toBe("manual");expect(investigationView(s,"HYDROSTATIC",{}).fallbackAvailable).toBe(false);
+  s=applyMedia(s,"HYDROSTATIC",{}, {kind:"media-failed",resource:"simulation"},t());expect(s.active?.rows).toHaveLength(3);expect(s.active?.source).toBe("manual");expect(investigationView(s,"HYDROSTATIC").fallbackAvailable).toBe(false);
  });
 });

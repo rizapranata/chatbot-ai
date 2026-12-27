@@ -1,4 +1,11 @@
 export type ErrorCode =
+  | "ACTIVITY_SCHEDULE_INVALID"
+  | "ACTIVITY_CONTENT_INVALID"
+  | "ACTIVITY_NAME_CONFLICT"
+  | "ACTIVITY_EXPIRED"
+  | "CLASS_ASSIGNMENT_INVALID"
+  | "CLASS_MEMBERSHIP_CONFLICT"
+  | "CLASS_GROUP_INVALID"
   | "LEARNING_PRE_REQUIRED"
   | "LEARNING_PACKAGE_REQUIRED"
   | "LEARNING_MEDIA_UNAVAILABLE"
@@ -24,6 +31,13 @@ export class AppError extends Error {
 }
 
 const messages: Record<ErrorCode, string> = {
+  ACTIVITY_SCHEDULE_INVALID: "Periksa jadwal: pretest harus dimulai di masa depan, dilanjutkan pembelajaran, lalu posttest. Rentang tes harus cukup untuk durasinya. Protokol yang disetujui memerlukan tes 45 menit, pertemuan pertama maksimal 90 menit dan lanjutan maksimal 20 menit.",
+  ACTIVITY_CONTENT_INVALID: "Konfigurasi belum cocok. Periksa pasangan instrumen, izin instrumen draf, paket pembelajaran, materi terbit, serta kecocokan naskah chatbot/tindak lanjut yang disalin.",
+  ACTIVITY_NAME_CONFLICT: "Nama kegiatan sudah digunakan. Gunakan nama berbeda untuk pelaksanaan baru.",
+  ACTIVITY_EXPIRED: "Pendaftaran kelas untuk jadwal ini sudah ditutup. Periksa halaman Jadwal. Setelah penelitian berakhir, kelas baru akan terhubung ke persiapan penelitian berikutnya.",
+  CLASS_ASSIGNMENT_INVALID: "Akun harus aktif, memiliki akses masuk, dan sesuai jenis data pelaksanaan. Muat ulang pilihan akun.",
+  CLASS_MEMBERSHIP_CONFLICT: "Siswa sudah berada di kelas lain pada pelaksanaan ini. Tidak ada peserta yang ditambahkan; periksa kembali pilihan Anda.",
+  CLASS_GROUP_INVALID: "Protokol pelaksanaan ini hanya menerima kelompok eksperimen.",
   LEARNING_PRE_REQUIRED:
     "Selesaikan PRE dengan versi instrumen yang ditetapkan pada run. Jika sudah selesai, minta pengelola memeriksa kecocokan hasil PRE.",
   LEARNING_PACKAGE_REQUIRED:

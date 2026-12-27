@@ -7,7 +7,6 @@ export const researchProtocol = {
   version: RESEARCH_PROTOCOL,
   assessmentSeconds: 45 * 60,
   studyGroup: "EXPERIMENTAL",
-  video: "OPTIONAL_AFTER_POST",
   retentionYearsAfterThesisApproval: 5,
   loadTarget: 40,
 } as const;

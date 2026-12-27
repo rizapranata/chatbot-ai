@@ -146,7 +146,7 @@ export function transition(
   evidence: Evidence,
   rawEvaluation: unknown,
   at: string,
-  mediaReady = false,
+  observationsReady = false,
 ) {
   if (!pack.fixture)
     throw new Error("Synthetic transitions require a fixture package");
@@ -183,10 +183,10 @@ export function transition(
     s.feedback =
       evaluation.assessment !== "CORRECT"
         ? "Lengkapi tiga pengamatan berbeda, satuan, kontrol dan rentang fixture."
-        : !mediaReady
-          ? "Pengamatan tersimpan. Video wajib belum tersedia; transisi analisis menunggu Tahap 6."
-          : "Bukti pengamatan dan video diterima.";
-    if (evaluation.assessment === "CORRECT" && mediaReady) {
+        : !observationsReady
+          ? "Pengamatan tersimpan. Selesaikan pengamatan sebelum melanjutkan ke analisis."
+          : "Bukti pengamatan diterima.";
+    if (evaluation.assessment === "CORRECT" && observationsReady) {
       outcome = "PASSED";
       advance(s, plan, pack, at, outcome);
     }

@@ -12,6 +12,7 @@ export async function verifyDatabase(
       to_regclass('public.monitoring_notes') IS NOT NULL AND
       to_regclass('public.participant_identities') IS NOT NULL AND
       to_regclass('public.classes') IS NOT NULL AND
+      EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('public.classes') AND NOT attisdropped AND attname='name') AND
       to_regclass('public.enrollments') IS NOT NULL AND
       to_regclass('public.research_runs') IS NOT NULL AND
       to_regclass('public.participation_sessions') IS NOT NULL AND

@@ -30,14 +30,10 @@ export const mediaActionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("lower") }).strict(),
   z.object({ kind: z.literal("reset") }).strict(),
   z.object({ kind: z.literal("seal") }).strict(),
-  z.object({ kind: z.literal("link-opened") }).strict(),
-  z
-    .object({ kind: z.literal("playback"), position: number.nonnegative() })
-    .strict(),
   z
     .object({
       kind: z.literal("media-failed"),
-      resource: z.enum(["simulation", "video"]),
+      resource: z.literal("simulation"),
     })
     .strict(),
 ]);
@@ -51,22 +47,6 @@ export type Observation = {
   p1?: number;
   p2?: number;
   f2?: number;
-};
-export type VideoEvidence = {
-  status:
-    | "UNAVAILABLE"
-    | "READY"
-    | "LINK_OPENED"
-    | "PLAYING"
-    | "COMPLETED"
-    | "FAILED";
-  method: "NONE" | "EXTERNAL_LINK" | "PLAYER_COVERAGE";
-  openedAt?: string;
-  startedAt?: string;
-  lastAt?: string;
-  lastPosition: number;
-  covered: number;
-  completedAt?: string;
 };
 export type Batch = {
   id: string;
@@ -90,7 +70,6 @@ export type Batch = {
   pumps: number;
   rows: Observation[];
   sealedAt?: string;
-  video: VideoEvidence;
   incidents: { resource: string; at: string }[];
 };
 export type InvestigationState = { active?: Batch; archives: Batch[] };
@@ -100,12 +79,6 @@ export type InvestigationView = {
   batch: Batch | null;
   archiveCount: number;
   simulationUrl: string | null;
-  video: {
-    url: string;
-    title: string;
-    mode: "external" | "native";
-    durationSeconds?: number;
-  } | null;
   fallbackAvailable: false;
   manual: { min: number; max: number; unitX: string; unitY: string };
   reading: { p1: number; p2: number; f2: number; canLift: boolean } | null;

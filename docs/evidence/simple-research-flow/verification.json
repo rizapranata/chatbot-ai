@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-26",
+  "data": "Synthetic accounts and content in isolated PostgreSQL databases; application data unchanged",
+  "typecheck": "passed",
+  "lint": {"errors": 0, "existingWarnings": 2},
+  "unitAndUiTests": {"passed": 149},
+  "activityIntegrationTests": {"passed": 8},
+  "classIntegrationTests": {"passed": 7},
+  "browser": {
+    "researcherMenuCount": 4,
+    "createClassWithoutActivitySelector": "passed",
+    "addParticipantBeforeSchedule": "passed",
+    "saveThreeMeetingSchedule": "passed",
+    "explicitDraftConsentRequired": "passed",
+    "openParticipantMonitoring": "passed",
+    "downloadSummaryCsv": "passed",
+    "mobileViewportWidth": 390,
+    "mobileHorizontalOverflow": false
+  }
+}

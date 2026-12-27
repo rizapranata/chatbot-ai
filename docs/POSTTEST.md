@@ -61,8 +61,9 @@ tersedia, bukan diisi dengan tebakan.
 
 Snapshot `treatment_snapshot.treatment_complete` diambil **saat mulai posttest**.
 Nilai true mensyaratkan aktivitas selesai dan seluruh penyelidikan yang diwajibkan
-jalurnya memiliki data tersegel serta video COMPLETED dengan waktu selesai.
-SC tidak diwajibkan video penyelidikan. Status mastery bukan syarat completion;
+jalurnya memiliki minimal tiga pengamatan berbeda yang telah diselesaikan.
+Snapshot baru memakai versi observations-only-v2 tanpa syarat video.
+SC tidak diwajibkan penyelidikan. Status mastery bukan syarat completion;
 UNMASTERED/ADVANCED_WITH_SUPPORT tidak menghalangi posttest. Tidak ada sesi belajar
 berarti false. Batas akhir perlakuan existing tetap mengikuti awal jendela POST
 pengelola, walaupun kelas dibuka lebih lambat; release kelas tidak memperpanjang

@@ -34,30 +34,14 @@ Rekomendasi (untuk butir yang belum final)
 	•	Beban 5 kg, g = 10 m/s², langkah pompa 10 cm disetujui sebagai ilustrasi. g = 10 m/s² hanya dipakai untuk mengubah massa beban menjadi berat (50 N), dan angkanya mudah dihitung siswa. Gerakan pompa tetap ilustrasi, bukan syarat ketuntasan.
 	•	Jika ingin seragam dengan PhET (9,8 m/s²), cukup ubah g di satu tempat konfigurasi; tidak memengaruhi logika hukum Pascal.
 
-4. Pemilihan video
-File
-Penggunaan
-Bagian
-Tekanan hidrostatis .MP4
-Pengayaan subkonsep tekanan hidrostatis, dibuka setelah posttest
-Seluruh video
-Tekanan.MP4
-Pengayaan pengantar (konsep tekanan), dibuka setelah posttest
-Seluruh video
-Hukum Pascal.MP4
-Pengayaan subkonsep hukum Pascal, dibuka setelah posttest
-Seluruh video
-Hukum Archimedes.MP4
-Pengayaan subkonsep hukum Archimedes, dibuka setelah posttest
-Seluruh video
+4. Penghapusan fitur video — keputusan peneliti, 22 Desember 2026
+	•	Fitur tonton video dihapus dari pembelajaran dan pengayaan setelah posttest. Tidak ada penayangan video atau tautan video dalam aplikasi.
+	•	Keputusan ini menggantikan ketentuan pemilihan dan penayangan video sebelumnya.
 
-	•	Diputar langsung dari server aplikasi (lokal), bukan tautan eksternal, agar tidak bergantung pada internet dan dapat dilacak.
-	•	Karena posisinya setelah posttest, video tidak perlu dipotong.
-
-5. Ketentuan selesai menonton dan video gagal
-	•	Dengan rekomendasi no. 4, menonton tidak menjadi syarat apa pun, sehingga tidak perlu bukti selesai menonton.
-	•	Aplikasi tetap boleh mencatat cakupan pemutaran (persentase durasi diputar) sebagai data deskriptif, bukan syarat.
-	•	Tautan eksternal tidak dipakai. Jika video gagal, siswa cukup melewatinya tanpa konsekuensi; tidak perlu menunggu bantuan teknis.
+5. Ketuntasan pengamatan tanpa video
+	•	Siswa melengkapi minimal tiga pengamatan berbeda, lalu menyelesaikan pengamatan dan mengirim jawaban untuk melanjutkan ke analisis.
+	•	Tidak ada syarat, pelacakan, atau pelaporan pemutaran video untuk kegiatan baru.
+	•	Catatan historis yang sudah tersimpan tetap dipertahankan; status pemutaran lama tidak menghalangi kelanjutan belajar.
 
 6. Tabel pengamatan cadangan
 A. Tekanan Hidrostatis — PhET Under Pressure

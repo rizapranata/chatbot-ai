@@ -109,3 +109,30 @@ Checklist browser: login siswa → buka Diagnosis & tes melalui menu → kembali
 Sidebar/navbar tidak boleh hilang, menu aktif/breadcrumb berubah, hanya konten yang
 menampilkan loading. Ulangi dengan throttling jaringan. Hard reload/login baru tetap
 memuat shell sekali; session expiry tetap mengarahkan ke login.
+
+## Alur peneliti: tiga menu
+
+Sidebar peneliti hanya menampilkan tiga halaman utama:
+
+| Langkah | Menu | URL | Isi utama |
+| --- | --- | --- | --- |
+| 1 | Kelas & peserta | `/peneliti/kelas` | Buat kelas, tetapkan guru, tambahkan siswa, lihat progres dan aktivitas peserta |
+| 2 | Jadwal | `/peneliti/jadwal` | Jadwal pretest, pembelajaran, posttest dan pembukaan akses per kelas |
+| 3 | Hasil & ekspor | `/peneliti/hasil` | Hasil tes, unduhan data, dan penghubung identitas |
+
+`/peneliti` langsung mengarah ke Kelas & peserta. URL lama kegiatan/pelaksanaan
+mengarah ke Jadwal; peserta mengarah ke Hasil & ekspor; sesi dan pantau mengarah ke Kelas & peserta. Progres dimuat otomatis
+di detail kelas. Tombol **Lihat aktivitas** pada peserta membuka percakapan,
+ringkasan belajar, dan catatan pendampingan. Halaman konfigurasi, status bahan dan pengelolaan materi tetap dapat
+diakses untuk bantuan teknis, tetapi tidak menjadi menu utama.
+
+Peneliti tidak membuat atau memilih kegiatan. Saat kelas pertama disimpan,
+sistem memakai penelitian Fluida Statis terbaru yang belum berakhir, atau
+menyiapkan periode baru jika tidak ada. Dua pembuatan kelas bersamaan tetap
+terhubung ke satu periode. Jadwal dan konten baru dipasang saat langkah Jadwal
+disimpan. Kelas dan peserta dapat disiapkan lebih dahulu.
+
+Soal, materi, dan konfigurasi chatbot mengikuti paket lengkap dengan protokol
+penelitian yang ditetapkan. Jadwal tersimpan tidak ditimpa; persetujuan soal draf
+untuk DEVELOPMENT tetap eksplisit. Kelas, keanggotaan dan hasil lama tidak
+dipindahkan atau dihapus. API dan halaman tetap memeriksa peran pengguna.

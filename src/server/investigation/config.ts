@@ -1,42 +1,7 @@
 import { z } from "zod";
 import type { Concept } from "../../features/assessment/contracts";
-const https = z
-  .url()
-  .refine(
-    (v) =>
-      new URL(v).protocol === "https:" &&
-      !new URL(v).username &&
-      !new URL(v).password,
-    "HTTPS URL without credentials required",
-  );
-const video = z.discriminatedUnion("mode", [
-  z
-    .object({
-      mode: z.literal("external"),
-      url: https,
-      title: z.string().min(1).max(200),
-      version: z.string().min(1),
-      sourceReference: z.string().min(1),
-    })
-    .strict(),
-  z
-    .object({
-      mode: z.literal("native"),
-      url: https,
-      title: z.string().min(1).max(200),
-      version: z.string().min(1),
-      sourceReference: z.string().min(1),
-      durationSeconds: z.number().finite().positive().max(7200),
-    })
-    .strict(),
-]);
-export const mediaConfigSchema = z
-  .object({
-    HYDROSTATIC: video.optional(),
-    PASCAL: video.optional(),
-    ARCHIMEDES: video.optional(),
-  })
-  .strict();
+// Compatibility for stored packages: discard retired video configuration.
+export const mediaConfigSchema = z.object({}).strip();
 export type MediaConfig = z.infer<typeof mediaConfigSchema>;
 // Existing wireframe references; no additional physics sources. Bounds are synthetic test settings.
 export const simulationLinks: Record<Concept, string | null> = {

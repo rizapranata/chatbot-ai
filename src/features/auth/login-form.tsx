@@ -36,7 +36,7 @@ export function LoginForm({ expired = false }: { expired?: boolean }) {
     }
   }
   return (
-    <form onSubmit={submit} className="auth-fields">
+    <form method="post" onSubmit={submit} className="auth-fields">
       {expired && (
         <p className="auth-notice" role="status">
           Sesi berakhir. Silakan masuk kembali.

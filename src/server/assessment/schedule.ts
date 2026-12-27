@@ -28,7 +28,7 @@ export async function schedules(
   return transaction(db, async (c) => {
     await mode(c, env);
     const rows = await c.query(
-      `SELECT r.id AS run_id,r.is_fixture,cl.id,cl.code,r.code AS run_code,cfg.id AS config_id,cfg.opens_at,cfg.closes_at,cfg.duration_seconds,rel.opens_at AS released_opens,rel.closes_at AS released_closes
+      `SELECT r.id AS run_id,r.is_fixture,cl.id,COALESCE(cl.name,cl.code) AS code,r.code AS run_code,cfg.id AS config_id,cfg.opens_at,cfg.closes_at,cfg.duration_seconds,rel.opens_at AS released_opens,rel.closes_at AS released_closes
     FROM classes cl JOIN research_runs r ON r.id=cl.research_run_id
     LEFT JOIN assessment_configs cfg ON cfg.run_id=r.id AND cfg.phase='POST'
     LEFT JOIN posttest_releases rel ON rel.class_id=cl.id

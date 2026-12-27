@@ -81,7 +81,14 @@ export function LearningWorkspace() {
         adopt(
           await api<LearningView>(`/api/learning?id=${encodeURIComponent(id)}`),
         );
-      else setEntries(await api("/api/learning"));
+      else {
+        const enrollment = new URLSearchParams(window.location.search).get("enrollment");
+        const available = await api<LearningEntry[]>("/api/learning");
+        if (enrollment && !available.some(entry => entry.enrollmentId === enrollment)) {
+          throw new Error("Kelas tidak ditemukan dalam akunmu. Kembali ke beranda untuk memilih kelas.");
+        }
+        setEntries(enrollment ? available.filter(entry => entry.enrollmentId === enrollment) : available);
+      }
       setPaused(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Belum tersedia.");
@@ -298,7 +305,7 @@ export function LearningWorkspace() {
                   paused ||
                   !session.writable ||
                   (!!session.investigation &&
-                    session.investigation.batch?.video.status !== "COMPLETED")
+                    !session.investigation.batch?.sealedAt)
                 }
                 onClick={() => void send("submit")}
               >
@@ -318,8 +325,8 @@ export function LearningWorkspace() {
                       ? "Kegiatan ini belum dapat dilanjutkan. Jadwal mungkin sudah berakhir atau kegiatan sudah selesai. Tanyakan kepada guru."
                       : session.evaluatorAvailable === false ? "Jawabanmu dapat dicatat, tetapi penilaian dan perpindahan tahap belum tersedia pada sesi latihan ini." : "Kirim jawaban setelah kamu selesai menjelaskan alasanmu."}
               {session.investigation &&
-                session.investigation.batch?.video.status !== "COMPLETED" &&
-                " Pengiriman bukti menunggu pengamatan dan pemutaran video lengkap."}
+                !session.investigation.batch?.sealedAt &&
+                " Pengiriman bukti menunggu pengamatan lengkap dan diselesaikan."}
               {session.investigation &&
                 " Bukti media disimpan melalui tindakan alat; tombol simpan isian tidak digunakan."}
             </p>
