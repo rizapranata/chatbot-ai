@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { SessionDetail, participantLabel, type ParticipantName } from "./session-detail";
+import { SessionDetail, participantLabel, learningStatus, type ParticipantName } from "./session-detail";
 import { downloadMonitoring, type ExportKind } from "./download";
 import { TestSummary, posttestPrerequisite } from "./test-summary";
 import { useEffect, useRef, useState } from "react";
@@ -118,7 +118,7 @@ export function MonitoringPanel({
         <p>Hasil menggunakan kategori pemahaman, bukan nilai rapor 0–100. Paham konsep berarti jawaban dan alasan benar serta siswa yakin.</p>
         <p>Akses posttest mengikuti jadwal kelas dan kesiapan tes; belajar yang belum selesai tidak menghalanginya.</p>
       </>}
-      {!researcher && <p>Identitas ditampilkan sebagai kode peserta. Penghubung nama dan kode hanya dapat diakses peneliti.</p>}
+      {!researcher && <p>Pilih peserta untuk melihat hasil dan aktivitas belajarnya. Kode peserta tersedia di setiap baris; nama pribadi hanya dapat diakses peneliti.</p>}
       {!classrooms.length && <p>Belum ada kelas dalam cakupan Anda.</p>}
       <label>
         Kelas{" "}
@@ -163,25 +163,25 @@ export function MonitoringPanel({
             {data.participants.filter((p) => p.flags.teacher_assistance).length}{" "}
             dengan bantuan tercatat.
           </p>
-          <p className="dash-muted">
+          {researcher && <p className="dash-muted">
             {data.mode} · {data.version} · Semua peserta tetap diekspor.
             Kelengkapan tes terpisah dari ketuntasan perlakuan.
-          </p>
+          </p>}
           </>}
-          {(view === "all" || view === "participants") && <>
-          <h3>Unduh data kelas</h3>
+          {(view === "all" || view === "participants") && <details>
+          <summary>Unduh data kelas</summary>
           <p>Berkas CSV dapat dibuka di Excel atau aplikasi spreadsheet. Data menggunakan kode peserta.</p>
           <ul>
             <li><strong>Rincian jawaban tes:</strong> jawaban, alasan, keyakinan, dan kategori hasil setiap soal pretest/posttest.</li>
             <li><strong>Rekap siswa:</strong> satu baris per peserta, berisi status tes, hasil, perkembangan belajar, dan catatan bantuan. Beberapa kolom berisi rincian data.</li>
-            <li><strong>Arsip percakapan dan kegiatan:</strong> berkas JSON untuk peneliti/pengelola, berisi percakapan siswa–FluBot, riwayat kegiatan, hasil tes, serta catatan proses sistem.</li>
+            {researcher && <li><strong>Arsip percakapan dan kegiatan:</strong> berkas JSON untuk peneliti/pengelola, berisi percakapan siswa–FluBot, riwayat kegiatan, hasil tes, serta catatan proses sistem.</li>}
           </ul>
           <div role="group" aria-label="Unduh data kelas">
             {([
               ["tests", "Unduh rincian jawaban (CSV)"],
               ["summary", "Unduh rekap siswa (CSV)"],
               ["audit", "Unduh arsip percakapan & kegiatan (JSON)"],
-            ] satisfies [ExportKind, string][]).map(([k, title]) => (
+            ] satisfies [ExportKind, string][]).filter(([k]) => researcher || k !== "audit").map(([k, title]) => (
               <button
                 type="button"
                 className="dash-button"
@@ -196,7 +196,7 @@ export function MonitoringPanel({
               </button>
             ))}
           </div>
-          </>}
+          </details>}
           {view === "resources" && <>
             <h3>Dokumen terikat</h3>
             <p>Versi paket pembelajaran: {data.resources.contentVersion ?? "Belum tersedia"}</p>
@@ -211,7 +211,7 @@ export function MonitoringPanel({
                 </tr>)}</tbody>
               </table></div>}
           </>}
-          {view === "all" && <details><summary>Bahan dan rincian jadwal</summary>
+          {view === "all" && researcher && <details><summary>Bahan dan rincian jadwal</summary>
           <p>
             Bagian ini menampilkan bahan dan jadwal yang disiapkan pengelola.
           </p>
@@ -230,14 +230,14 @@ export function MonitoringPanel({
           </details>}
           {(view === "all" || view === "participants") && <div style={{ overflowX: "auto" }}>
             <table>
-              <caption>Hasil pretest, posttest, dan prasyarat peserta</caption>
+              <caption>Hasil tes peserta · pilih peserta untuk melihat detail</caption>
               <thead>
                 <tr>
-                  <th>Kode</th>
-                  <th>Kelompok</th>
+                  <th>Peserta</th>
+                  {researcher && <th>Kelompok</th>}
                   <th>Pretest</th><th>Posttest</th><th>Prasyarat posttest</th>
                   <th>Belajar</th>
-                  <th>Kelengkapan</th>
+                  {researcher && <th>Kelengkapan</th>}
                 </tr>
               </thead>
               <tbody>
@@ -245,6 +245,8 @@ export function MonitoringPanel({
                   <tr key={p.code}>
                     <td>
                       <button
+                        aria-expanded={code === p.code}
+                        aria-controls={view === "all" ? "participant-activity" : undefined}
                         disabled={busy}
                         onClick={() => {
                           setCode(p.code);
@@ -253,20 +255,19 @@ export function MonitoringPanel({
                           setName("");
                         }}
                       >
-                        {p.code}
+                        {researcher ? p.code : labelFor(p.code)}
                       </button>
-                      {p.fixture && <small> Fixture</small>}
+                      {!researcher && <details><summary>Kode peserta</summary><small style={{ overflowWrap: "anywhere" }}>{p.code}</small></details>}
+                      {researcher && p.fixture && <small> Fixture</small>}
                     </td>
-                    <td>{p.group}</td>
-                    <td><TestSummary test={p.tests.find(t => t.phase === "PRE")} /></td>
-                    <td><TestSummary test={p.tests.find(t => t.phase === "POST")} /></td>
+                    {researcher && <td>{p.group}</td>}
+                    <td><TestSummary compact={!researcher} test={p.tests.find(t => t.phase === "PRE")} /></td>
+                    <td><TestSummary compact={!researcher} test={p.tests.find(t => t.phase === "POST")} /></td>
                     <td>{posttestPrerequisite(p.tests)}</td>
                     <td>
-                      {p.learning
-                        ? `${p.learning.state.status} · ${p.learning.state.stage}`
-                        : "Belum mulai"}
+                      {learningStatus(p.learning)}
                     </td>
-                    <td>
+                    {researcher && <td>
                       {p.flags.analysis_eligible
                         ? "Pre/post lengkap"
                         : "Pre/post belum lengkap"}
@@ -277,7 +278,7 @@ export function MonitoringPanel({
                         : p.flags.treatment_complete
                           ? "Lengkap"
                           : "Belum lengkap"}
-                    </td>
+                    </td>}
                   </tr>
                 ))}
               </tbody>
@@ -301,7 +302,7 @@ export function MonitoringPanel({
           {(view === "all" || view === "sessions") && participant && (
             <article id="participant-activity">
               {embedded && <button type="button" onClick={() => { setCode(""); setBody(""); }}>Tutup aktivitas</button>}
-              {view === "sessions" ? <SessionDetail participant={participant} label={labelFor(participant.code)} /> : <>
+              {view === "sessions" || !researcher ? <SessionDetail participant={participant} label={labelFor(participant.code)} /> : <>
               <h3>Detail {participant.code}</h3>
               <Evidence
                 title="Sesi, jalur, target, prediksi & penguasaan"
