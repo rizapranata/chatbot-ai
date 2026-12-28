@@ -1,4 +1,6 @@
 export type ErrorCode =
+  | "USERNAME_CONFLICT"
+  | "CLASS_LOCKED"
   | "ACTIVITY_SCHEDULE_INVALID"
   | "ACTIVITY_CONTENT_INVALID"
   | "ACTIVITY_NAME_CONFLICT"
@@ -31,6 +33,8 @@ export class AppError extends Error {
 }
 
 const messages: Record<ErrorCode, string> = {
+  USERNAME_CONFLICT: "Username sudah digunakan.",
+  CLASS_LOCKED: "Keanggotaan kelas terkunci karena kegiatan sudah dimulai atau partisipasi tercatat.",
   ACTIVITY_SCHEDULE_INVALID: "Periksa jadwal: pretest harus dimulai di masa depan, dilanjutkan pembelajaran, lalu posttest. Rentang tes harus cukup untuk durasinya. Protokol yang disetujui memerlukan tes 45 menit, pertemuan pertama maksimal 90 menit dan lanjutan maksimal 20 menit.",
   ACTIVITY_CONTENT_INVALID: "Konfigurasi belum cocok. Periksa pasangan instrumen, izin instrumen draf, paket pembelajaran, materi terbit, serta kecocokan naskah chatbot/tindak lanjut yang disalin.",
   ACTIVITY_NAME_CONFLICT: "Nama kegiatan sudah digunakan. Gunakan nama berbeda untuk pelaksanaan baru.",

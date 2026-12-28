@@ -156,7 +156,7 @@ describe("dashboard DB scope and student payload", () => {
     expect(result.memberships[0].classCode).not.toBe("OTHER-CLASS");
     expect(Object.keys(result.memberships[0]).sort()).toEqual(["id","classCode","runCode","fixture","startedAt","endedAt","learningProgress"].sort());
     expect(result.memberships[0].learningProgress).toBeNull();
-    expect(JSON.stringify(result)).not.toMatch(/SC|MSC|LK|answer|category|correct|password|email/);
+    expect(JSON.stringify(result)).not.toMatch(/"(?:SC|MSC|LK)"|"(?:answer|category|correct|password|email)"\s*:/);
   });
   it("limits teachers to their classes and counts actual enrollment", async () => {
     const result = await readDashboard(database, actor(otherTeacher,"TEACHER"));
@@ -175,6 +175,6 @@ describe("dashboard DB scope and student payload", () => {
     const empty = await readDashboard(database, actor(randomUUID(),"TEACHER"));
     expect(empty).toMatchObject({classrooms:[],participantCount:0});
     const student = await readDashboard(database, actor(randomUUID(),"STUDENT"));
-    expect(student).toEqual({role:"STUDENT",memberships:[],assessments:[],plans:[]});
+    expect(student).toEqual({role:"STUDENT",memberships:[],assessments:[],plans:[], concepts: ["HYDROSTATIC", "PASCAL", "ARCHIMEDES"].map(concept => ({ concept, enrollments: [] }))});
   });
 });

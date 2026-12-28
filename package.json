@@ -40,7 +40,8 @@
     "test:classes": "vitest run --config vitest.classes.config.mts",
     "test:activities": "vitest run --config vitest.activities.config.mts",
     "auth:bootstrap-admin": "tsx scripts/bootstrap-admin.ts",
-    "test:admin": "vitest run --config vitest.admin.config.mts"
+    "test:admin": "vitest run --config vitest.admin.config.mts",
+    "test:admin-accounts": "vitest run --config vitest.admin-accounts.config.mts"
   },
   "dependencies": {
     "@next/env": "16.4.6",
