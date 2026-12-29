@@ -17,6 +17,7 @@ export async function ClassesPage({
     <ClassManager
       key={params ? (await params).id : "list"}
       researcher={canManageResearch(identity.role)}
+      admin={identity.role === "ADMIN"}
       id={params ? (await params).id : undefined}
     />
   );

@@ -24,7 +24,11 @@ export function LoginForm({ expired = false }: { expired?: boolean }) {
         setError(body.error?.message ?? "Belum dapat masuk. Coba lagi.");
         return;
       }
-      if (!["/siswa", "/guru", "/peneliti"].includes(body.data?.redirectTo))
+      if (
+        !["/siswa", "/guru", "/peneliti", "/admin"].includes(
+          body.data?.redirectTo,
+        )
+      )
         throw new Error("Unexpected redirect");
       window.location.assign(body.data.redirectTo);
     } catch {

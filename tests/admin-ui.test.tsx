@@ -6,6 +6,7 @@ import { RolePage } from "../src/features/auth/role-page";
 import { ClassesPage } from "../src/features/classes/page";
 import { ReadinessPage } from "../src/features/run-readiness/page";
 import { ResearcherWorkspacePage } from "../src/features/researcher/workspace-page";
+import { AccountsPage } from "../src/features/admin/page";
 import AdminPage from "../src/app/(dashboard)/admin/page";
 import MaterialsPage from "../src/app/(dashboard)/peneliti/materi/page";
 import { DashboardShell } from "../src/features/dashboard/shell";
@@ -20,6 +21,7 @@ vi.mock("../src/server/db", () => ({ getDatabase: () => ({}) }));
 vi.mock("../src/config/env", () => ({ getEnvironment: () => ({ APP_MODE: "DEVELOPMENT" }) }));
 vi.mock("../src/server/services/dashboard", () => ({ readDashboard: async () => ({ role: state.role, classrooms: [], runs: [], participantCount: 0 }) }));
 vi.mock("../src/server/run-readiness/service", () => ({ readRunReadiness: async () => ({ role: state.role }) }));
+vi.mock("../src/features/admin/accounts", () => ({ AccountManager: ({ role }: { role: string }) => <p>Accounts {role}</p> }));
 vi.mock("../src/features/classes/manager", () => ({ ClassManager: ({ researcher }: { researcher: boolean }) => <p>{researcher ? "Manage classes" : "Own classes"}</p> }));
 vi.mock("../src/features/run-readiness/panel", () => ({ ReadinessPanel: ({ data }: { data: { role: string } }) => <p>Readiness {data.role}</p> }));
 vi.mock("../src/features/monitoring/panel", () => ({ MonitoringPanel: () => <p>Shared monitoring</p> }));
@@ -54,12 +56,14 @@ describe("Admin capability and shared page boundaries", () => {
     expect(await html(<MaterialsPage />)).not.toContain("Shared materials");
     expect(await html(<AdminPage />)).not.toContain("Administrasi dan penelitian");
   });
-  it("shows Admin home and valid research links, but no unfinished account routes", async () => {
+  it("shows Admin account pages and shared research links", async () => {
     state.role = "ADMIN";
     const home = await html(<AdminPage />);
     for (const path of ["kelas", "jadwal", "hasil", "materi", "konfigurasi", "status-bahan"])
       expect(home).toContain(`href="/peneliti/${path}"`);
-    expect(home).not.toContain('href="/admin/accounts"');
+    expect(home).toContain('href="/admin/akun-guru"');
+    expect(home).toContain('href="/admin/akun-siswa"');
+    expect(renderToStaticMarkup(await AccountsPage({ role: "TEACHER" }))).toContain("Accounts TEACHER");
     const nav = renderToStaticMarkup(<DashboardShell identity={{ id: "synthetic", username: "synthetic", role: "ADMIN", expiresAt: "2099-01-01T00:00:00Z" }} development><p>Content</p></DashboardShell>);
     expect(nav).toContain("Ruang admin");
     expect(nav).toContain('href="/admin"');
@@ -67,6 +71,7 @@ describe("Admin capability and shared page boundaries", () => {
     expect(nav).not.toContain('href="/admin/kelas"');
     expect(roleHome.ADMIN).toBe("/admin");
     state.role = "RESEARCHER";
+    await expect(AccountsPage({ role: "STUDENT" })).rejects.toThrow("redirect:");
     expect(await html(<AdminPage />)).not.toContain("Administrasi dan penelitian");
   });
 });

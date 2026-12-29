@@ -76,6 +76,7 @@ export async function createClass(
   const actor = classActor(identity, true),
     data = parse(createClassSchema, input);
   return transaction(db, async (c) => {
+    await c.query("SELECT pg_advisory_xact_lock(872111)");
     if (!data.researchRunId) {
       await c.query(
         "SELECT pg_advisory_xact_lock(hashtextextended('flubot-current-research',0))",
@@ -179,6 +180,7 @@ export async function classDetail(
   return {
     ...row,
     experimentalOnly: approvedProtocol(protocol.protocol_version),
+    membershipLocked: (await db.pool.query("SELECT flubot_membership_locked($1) AS locked", [id])).rows[0].locked,
     members: members.slice(0, 50),
     hasMore: members.length > 50,
   };
@@ -226,6 +228,7 @@ export async function addParticipants(
   parse(z.uuid(), id);
   const data = parse(addParticipantsSchema, input);
   return transaction(db, async (c) => {
+    await c.query("SELECT pg_advisory_xact_lock(872111)");
     const cl = (
       await c.query(
         "SELECT c.*,r.protocol_version FROM classes c JOIN research_runs r ON r.id=c.research_run_id WHERE c.id=$1 FOR SHARE OF c,r",
@@ -233,6 +236,10 @@ export async function addParticipants(
       )
     ).rows[0];
     if (!cl) throw new AppError("NOT_FOUND", 404);
+    if ((await c.query("SELECT flubot_membership_locked($1) AS locked", [id])).rows[0].locked)
+      throw new AppError("CLASS_LOCKED", 409);
+    if (!(await c.query("SELECT 1 FROM accounts WHERE id=$1 AND role='TEACHER' AND enabled AND auth_user_id IS NOT NULL", [cl.teacher_account_id])).rowCount)
+      throw new AppError("CLASS_ASSIGNMENT_INVALID", 400);
     if (approvedProtocol(cl.protocol_version) && data.group !== "EXPERIMENTAL")
       throw new AppError("CLASS_GROUP_INVALID", 400);
     // Lock in stable order across classes: concurrent additions cannot race or deadlock.

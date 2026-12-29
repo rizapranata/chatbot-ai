@@ -92,7 +92,7 @@ describe('Kelola Kelas isolated database',()=>{
   await expect(startAttempt(db,env,student,enrollment,'POST')).rejects.toMatchObject({code:'ASSESSMENT_BLOCKED'});
   const pre=await startAttempt(db,env,student,enrollment,'PRE');
   const before=(await db.pool.query('SELECT * FROM assessment_attempts WHERE id=$1',[pre.id])).rows;
-  await addParticipants(db,researcher,classroom,{accountIds:[student.id],group:'CONTROL'});
+  await expect(addParticipants(db,researcher,classroom,{accountIds:[student.id],group:'CONTROL'})).rejects.toMatchObject({code:'CLASS_LOCKED'});
   expect((await db.pool.query('SELECT * FROM assessment_attempts WHERE id=$1',[pre.id])).rows).toEqual(before);
   expect((await db.pool.query('SELECT study_group FROM enrollments WHERE id=$1',[enrollment])).rows[0].study_group).toBe('EXPERIMENTAL');
   let current=pre;
@@ -103,7 +103,7 @@ describe('Kelola Kelas isolated database',()=>{
   }
   await accessAttempt(db,env,student,pre.id,{action:'submit',revision:current.revision});
   const completed=(await db.pool.query('SELECT * FROM assessment_attempts WHERE id=$1',[pre.id])).rows;
-  await addParticipants(db,researcher,classroom,{accountIds:[student.id],group:'EXPERIMENTAL'});
+  await expect(addParticipants(db,researcher,classroom,{accountIds:[student.id],group:'EXPERIMENTAL'})).rejects.toMatchObject({code:'CLASS_LOCKED'});
   expect((await db.pool.query('SELECT * FROM assessment_attempts WHERE id=$1',[pre.id])).rows).toEqual(completed);
   const closedRun=randomUUID();
   await db.pool.query("INSERT INTO research_runs(id,code,is_fixture) VALUES($1,'closed-window-test',true)",[closedRun]);

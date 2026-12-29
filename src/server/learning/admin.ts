@@ -80,6 +80,7 @@ export async function configureLearning(
     throw new Error("Explicit non-fixture meeting required");
   const { transaction } = await import("../assessment/service");
   return transaction(db, async (c) => {
+    await c.query("SELECT pg_advisory_xact_lock(872111)");
     const run = (
       await c.query(
         "SELECT id,protocol_version FROM research_runs WHERE id=$1 AND NOT is_fixture AND status='DRAFT' FOR UPDATE",

@@ -48,7 +48,7 @@ export function DashboardShell({
     } as Record<string, string>
   )[pathname ?? ""];
   const section =
-    researcherSection ??
+    (pathname === "/admin/akun-guru" ? "teacher-accounts" : pathname === "/admin/akun-siswa" ? "student-accounts" : undefined) ?? researcherSection ??
     (pathname === "/siswa/riwayat"
       ? "history"
       : pathname === "/peneliti/kegiatan"
@@ -143,9 +143,11 @@ export function DashboardShell({
           <nav aria-label="Navigasi utama">
             <p className="nav-label">Ruang {roleName}</p>
             {identity.role === "ADMIN" && (
-              <Link href="/admin" className={section === "home" ? "nav-current" : undefined} aria-current={section === "home" ? "page" : undefined}>
+              <><Link href="/admin" className={section === "home" ? "nav-current" : undefined} aria-current={section === "home" ? "page" : undefined}>
                 <NavIcon name="home" />Beranda Admin
               </Link>
+              {([ ["/admin/akun-guru", "teacher-accounts", "Akun guru"], ["/admin/akun-siswa", "student-accounts", "Akun siswa"] ] as const).map(([href, key, label]) => <Link key={href} href={href} className={section === key ? "nav-current" : undefined} aria-current={section === key ? "page" : undefined}><NavIcon name="classes" />{label}</Link>)}
+              </>
             )}
             {canManageResearch(identity.role) ? (
               <>
@@ -158,6 +160,9 @@ export function DashboardShell({
                       "Kelas & peserta",
                     ],
                     ["/peneliti/jadwal", "execution", "activities", "Jadwal"],
+                    ["/peneliti/materi", "materials", "learning", "Bahan pembelajaran"],
+                    ["/peneliti/konfigurasi", "configuration", "configuration", "Konfigurasi & kesiapan"],
+                    ["/peneliti/status-bahan", "resources", "configuration", "Status bahan"],
                     [
                       "/peneliti/hasil",
                       "participants",
@@ -165,7 +170,7 @@ export function DashboardShell({
                       "Hasil & ekspor",
                     ],
                   ] as const
-                ).map(([href, key, icon, label]) => (
+                ).filter(([, key]) => identity.role === "ADMIN" || !["materials", "configuration", "resources"].includes(key)).map(([href, key, icon, label]) => (
                   <Link
                     key={href}
                     href={href}
@@ -296,7 +301,7 @@ export function DashboardShell({
           <span>
             {student ? "Perjalanan belajar" : "Pemantauan kelas"} /{" "}
             <strong>
-              {section === "participants"
+              {section === "teacher-accounts" ? "Akun guru" : section === "student-accounts" ? "Akun siswa" : section === "participants"
                 ? "Hasil & ekspor"
                 : section === "sessions"
                   ? "Pantau pembelajaran"

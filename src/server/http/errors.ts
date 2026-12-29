@@ -67,14 +67,20 @@ const messages: Record<ErrorCode, string> = {
 };
 
 export function errorResponse(error: unknown, requestId: string): Response {
-  const known = error instanceof AppError;
-  const code: ErrorCode = known ? error.code : "INTERNAL_ERROR";
+  // Drizzle wraps driver errors; inspect only the fixed constraint identifier.
+  let cause = error;
+  for (let i = 0; i < 4 && cause && typeof cause === "object"; i++) {
+    if ("constraint" in cause && cause.constraint === "class_membership_locked") { error = new AppError("CLASS_LOCKED", 409); break; }
+    cause = "cause" in cause ? cause.cause : null;
+  }
+  const known = error instanceof AppError ? error : null;
+  const code: ErrorCode = known ? known.code : "INTERNAL_ERROR";
   // Whitelist only. Never serialize SQL, stack, URL, input or driver error text.
   console.error(JSON.stringify({ event: "request_failed", requestId, code }));
   return Response.json(
     { error: { code, message: messages[code] }, requestId },
     {
-      status: known ? error.status : 500,
+      status: known ? known.status : 500,
       headers: {
         "X-Request-ID": requestId,
         "Cache-Control": "no-store",

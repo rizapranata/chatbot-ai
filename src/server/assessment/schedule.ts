@@ -27,6 +27,7 @@ export async function schedules(
   const parsed = input === undefined ? null : releaseSchema.safeParse(input);
   if (parsed && !parsed.success) throw new AppError("INVALID_INPUT", 400);
   return transaction(db, async (c) => {
+    await c.query("SELECT pg_advisory_xact_lock(872111)");
     await mode(c, env);
     const rows = await c.query(
       `SELECT r.id AS run_id,r.is_fixture,cl.id,COALESCE(cl.name,cl.code) AS code,r.code AS run_code,cfg.id AS config_id,cfg.opens_at,cfg.closes_at,cfg.duration_seconds,rel.opens_at AS released_opens,rel.closes_at AS released_closes
@@ -74,11 +75,14 @@ export async function schedules(
       return { released: true };
     }
     for (const r of rows.rows) {
-      r.configuration_ready = r.is_fixture || (await configurationState(c, r.run_id)).assessmentReady;
+      r.configuration_ready =
+        r.is_fixture || (await configurationState(c, r.run_id)).assessmentReady;
     }
     return rows.rows.map((r) => ({
       configurationReady: !!r.configuration_ready,
-      configurationReason: r.configuration_ready ? "Pasangan instrumen dan jadwal siap." : "Pasangan PRE/POST atau urutan jadwal belum siap. Periksa Konfigurasi & kesiapan.",
+      configurationReason: r.configuration_ready
+        ? "Pasangan instrumen dan jadwal siap."
+        : "Pasangan PRE/POST atau urutan jadwal belum siap. Periksa Konfigurasi & kesiapan.",
       classId: r.id,
       classCode: r.code,
       runCode: r.run_code,

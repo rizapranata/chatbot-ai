@@ -47,6 +47,7 @@ export async function activityCatalog(
   requireResearcher(identity);
   requireDevelopmentDatabase(env);
   return transaction(db, async (c) => {
+    await c.query("SELECT pg_advisory_xact_lock(872111)");
     await mode(c, env);
     const instruments = (
       await c.query<{ id: string; payload: unknown }>(
@@ -102,6 +103,7 @@ export async function listActivities(
   const parsed = z.coerce.number().int().min(1).max(100000).safeParse(page);
   if (!parsed.success) throw new AppError("INVALID_INPUT", 400);
   return transaction(db, async (c) => {
+    await c.query("SELECT pg_advisory_xact_lock(872111)");
     await mode(c, env);
     const rows = (
       await c.query<ActivitySummary>(
@@ -136,6 +138,7 @@ export async function createActivity(
   const runId = v.targetRunId ?? v.requestId;
   try {
     return await transaction(db, async (c) => {
+    await c.query("SELECT pg_advisory_xact_lock(872111)");
       await mode(c, env);
       // Serialize retries across tabs. Only successful transactions leave an audit receipt.
       await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
@@ -395,6 +398,7 @@ export async function currentResearchSchedule(
   requireResearcher(identity);
   requireDevelopmentDatabase(env);
   return transaction(db, async (c) => {
+    await c.query("SELECT pg_advisory_xact_lock(872111)");
     await mode(c, env);
     const current = (
       await c.query<{ id: string; code: string; scheduled: boolean }>(

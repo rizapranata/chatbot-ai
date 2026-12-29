@@ -28,9 +28,11 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
 }
 export function ClassManager({
   researcher,
+  admin = false,
   id,
 }: {
   researcher: boolean;
+  admin?: boolean;
   id?: string;
 }) {
   const router = useRouter(),
@@ -114,7 +116,7 @@ export function ClassManager({
         <p className="class-eyebrow">
           {id
             ? "Detail kelas"
-            : researcher
+            : admin ? "Langkah 2 dari 4" : researcher
               ? "Langkah 1 dari 3"
               : "Kelas penugasan"}
         </p>
@@ -128,7 +130,7 @@ export function ClassManager({
         <p className="class-page-description">
           {id
             ? "Kelola peserta dan lihat progres pembelajaran kelas dalam satu tempat."
-            : researcher
+            : admin ? "Langkah 2: buat kelas dan pilih guru, lalu daftarkan siswa pada menu Akun siswa. Penelitian Fluida Statis terhubung otomatis." : researcher
               ? "Langkah 1: buat kelas, pilih guru, lalu tambahkan peserta. Penelitian Fluida Statis terhubung otomatis."
               : "Lihat informasi dan peserta pada kelas yang ditugaskan kepada Anda."}
         </p>
@@ -242,7 +244,9 @@ export function ClassManager({
               </button>
             </nav>}
           </section>
-          {researcher && (
+          {researcher && detail.membershipLocked && <p role="status" className="class-notice">Keanggotaan terkunci: kegiatan sudah dimulai atau partisipasi tercatat. Peserta tidak dapat ditambah atau dipindahkan.</p>}
+          {admin && !detail.membershipLocked && <p><Link className="class-primary-link" href="/admin/akun-siswa">Daftar siswa baru dan pilih kelas ini</Link></p>}
+          {researcher && !detail.membershipLocked && (
             <section
               className="class-section class-enrollment"
               aria-labelledby="class-add-title"
@@ -437,7 +441,7 @@ export function ClassManager({
                   {!options.teachers.some((t) => !t.fixture) && (
                     <p>
                       Unsur kelas belum lengkap: siapkan akun guru aktif
-                      terlebih dahulu.
+                      terlebih dahulu. {admin && <Link href="/admin/akun-guru">Daftar guru →</Link>}
                     </p>
                   )}
                   <button

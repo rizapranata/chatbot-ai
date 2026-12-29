@@ -3001,3 +3001,38 @@ svg.nav-icon {
   outline: 3px solid #b33b32;
   outline-offset: 3px;
 }
+
+/* Account administration shares the class manager's controls and spacing. */
+.account-search { display: grid; gap: 10px; margin: 24px 0; max-width: 640px; }
+.account-table-wrap { margin-bottom: 20px; }
+.account-table { min-width: 640px; }
+.account-table td, .account-table tbody th { padding: 10px 12px; vertical-align: middle; }
+.account-table td { overflow-wrap: anywhere; }
+.account-table-actions { display: flex; gap: 8px; white-space: nowrap; }
+.class-manager .account-table-actions button { padding: 7px 10px; font-size: 0.8rem; }
+.account-dialog { position: fixed; inset: 0; margin: auto; width: min(560px, calc(100% - 32px)); max-height: 90dvh; overflow: auto; padding: 24px; border: 1px solid #c8dcd5; border-radius: 16px; color: inherit; }
+.account-dialog::backdrop { background: #102a3280; }
+.account-dialog .class-create-form { margin: 0; }
+@media (max-width: 600px) { .account-dialog { padding: 16px; } }
+
+/* Explicit navigation surfaces for Admin home and account workflows. */
+.admin-shortcut-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
+.admin-shortcut { display: flex; align-items: center; gap: 14px; padding: 18px; min-width: 0; border: 1px solid #d6e3df; border-radius: 12px; background: #fafcfb; color: #19383e; text-decoration: none; }
+.admin-shortcut-icon { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 42px; border-radius: 10px; color: #166b60; background: #e7f2ed; }
+.admin-shortcut-text { display: grid; gap: 5px; flex: 1; min-width: 0; }
+.admin-shortcut-text strong { font-size: 0.95rem; }
+.admin-shortcut-text small { color: #536d71; font-size: 0.8rem; line-height: 1.5; }
+.admin-shortcut-arrow { color: #166b60; font-size: 1.25rem; }
+.class-manager .admin-workflow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 20px; }
+.admin-workflow-step { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 12px; border: 1px solid #d6e3df; border-radius: 10px; background: #fafcfb; color: #19383e; text-decoration: none; }
+.admin-step-number { display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 28px; border-radius: 50%; background: #e7eeeb; color: #536d71; font-size: 0.8rem; font-weight: 700; }
+.admin-step-text { display: grid; gap: 3px; min-width: 0; }
+.admin-step-text strong { font-size: 0.85rem; }
+.admin-step-text small { font-size: 0.72rem; color: #536d71; line-height: 1.4; }
+.admin-shortcut:hover, .admin-workflow-step:hover { border-color: #71a99a; background: #eef7f2; }
+.admin-workflow-step[aria-current="page"] { border-color: #166b60; background: #eaf5ef; box-shadow: inset 0 0 0 1px #166b60; }
+.admin-workflow-step[aria-current="page"] .admin-step-number { background: #166b60; color: white; }
+.admin-workflow-step[aria-current="page"] .admin-step-text strong { color: #10564d; }
+.admin-shortcut:focus-visible, .admin-workflow-step:focus-visible { outline: 3px solid #479884; outline-offset: 3px; }
+@media (max-width: 1100px) { .class-manager .admin-workflow { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .admin-shortcut-grid { grid-template-columns: 1fr; } .admin-shortcut { padding: 14px; gap: 10px; } .admin-workflow-step { padding: 10px; gap: 8px; } }

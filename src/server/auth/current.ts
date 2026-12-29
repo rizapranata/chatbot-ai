@@ -11,6 +11,11 @@ export async function currentIdentity(input?: Headers) {
   // Wait for a real request even when headers are already supplied by a caller.
   await connection();
   // Read runtime headers before initializing services; prerender must not read secrets or connect to DB.
-  const requestHeaders = input ?? await headers();
-  return resolveIdentity(getDatabase(), getAuth(), getEnvironment(), requestHeaders);
+  const requestHeaders = input ?? (await headers());
+  return resolveIdentity(
+    getDatabase(),
+    getAuth(),
+    getEnvironment(),
+    requestHeaders,
+  );
 }

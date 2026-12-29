@@ -80,6 +80,7 @@ export const researchRuns = pgTable(
 export const classes = pgTable(
   "classes",
   {
+    membershipLocked: boolean("membership_locked").notNull().default(false),
     name: text("name"),
     id: uuid("id").primaryKey().defaultRandom(),
     researchRunId: uuid("research_run_id")

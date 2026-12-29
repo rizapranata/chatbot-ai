@@ -27,6 +27,7 @@ export type ClassSummary = {
 };
 export type ClassDetail = ClassSummary & {
   experimentalOnly: boolean;
+  membershipLocked?: boolean;
   members: { id: string; username: string; group: string }[];
   hasMore: boolean;
 };
