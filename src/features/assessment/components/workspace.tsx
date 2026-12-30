@@ -1,4 +1,5 @@
 "use client";
+import { assessmentAction, assessmentCompletion } from "../presentation";
 import { PosttestResult } from "./posttest-result";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -126,7 +127,13 @@ function AssessmentSession({
         );
       else if (followup)
         throw new Error("Pilih tindak lanjut dari hasil posttest.");
-      else setEntries(await api<AssessmentEntry[]>("/api/assessments"));
+      else {
+        const entries = await api<AssessmentEntry[]>("/api/assessments");
+        if (entries[0]?.serverNow)
+          setClockOffset(Date.parse(entries[0].serverNow) - Date.now());
+        setTick(Date.now());
+        setEntries(entries);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Data belum dapat dimuat.");
       setPaused(true);
@@ -192,7 +199,12 @@ function AssessmentSession({
     enrollmentId: string,
     phase: Phase,
     existingAttemptId: string | null,
+    clickedAt: number,
   ) {
+    const entry = entries?.find(
+      (entry) => entry.enrollmentId === enrollmentId && entry.phase === phase,
+    );
+    if (!entry || assessmentAction(entry, clickedAt + clockOffset).disabled) return;
     if (existingAttemptId) {
       router.push(
         `/siswa/tes?attempt=${encodeURIComponent(existingAttemptId)}`,
@@ -305,55 +317,37 @@ function AssessmentSession({
           </StatusPanel>
         )}
         <div className="dash-grid">
-          {entries?.map((e) => (
-            <section className="dash-panel" key={e.enrollmentId + e.phase}>
-              <p className="eyebrow">
-                {e.phase === "PRE" ? "Diagnosis awal" : "Posttest"}
-              </p>
-              <h2>{e.classCode}</h2>
-              <p>{e.runCode}</p>
-              <p>
-                {e.attemptId
-                  ? e.status === "OPEN"
-                    ? "Tes sudah dimulai; waktu tetap berjalan."
-                    : "Tes sudah dikumpulkan."
-                  : e.reason}
-              </p>
-              <button
-                className="dash-button primary"
-                disabled={busy || (!e.ready && !e.attemptId)}
-                onClick={() => void start(e.enrollmentId, e.phase, e.attemptId)}
-              >
-                {e.attemptId
-                  ? e.status === "OPEN"
-                    ? "Lanjutkan tes"
-                    : e.resultsRestricted
-                      ? "Lihat status pengumpulan"
-                      : e.phase === "POST"
-                        ? "Lihat hasil & tindak lanjut"
-                        : "Lihat rencana kegiatan"
-                  : "Mulai tes sekarang"}
-              </button>
-            </section>
-          ))}
+          {entries?.map((e) => {
+            const action = assessmentAction(e, tick + clockOffset);
+            return (
+              <section className="dash-panel" key={e.enrollmentId + e.phase}>
+                <p className="eyebrow">
+                  {e.phase === "PRE" ? "Diagnosis awal" : "Posttest"}
+                </p>
+                <h2>{e.classCode}</h2>
+                <p>{e.runCode}</p>
+                <p>{action.description}</p>
+                <button
+                  className="dash-button primary"
+                  disabled={busy || action.disabled}
+                  onClick={() => void start(e.enrollmentId, e.phase, e.attemptId, Date.now())}
+                >
+                  {action.label}
+                </button>
+              </section>
+            );
+          })}
         </div>
       </>
     );
+  const completion = assessmentCompletion(attempt.status);
   if (attempt.status !== "OPEN")
     return (
       <>
-        <h1>Pengumpulan tercatat</h1>
-        <p>
-          {attempt.status === "TIMED_OUT"
-            ? "Waktu tes telah berakhir. Bagian yang belum dijawab tetap dicatat sebagai belum terjawab."
-            : "Jawaban Anda telah dikumpulkan dan tidak dapat diubah."}
-        </p>
+        <h1>{completion.title}</h1>
+        <p>{completion.description}</p>
         {attempt.resultsRestricted ? (
-          <>
-            <p>
-              Tes terkirim. Hasil dan pembahasan dikelola guru dan peneliti.
-            </p>
-          </>
+          <p>{completion.restricted}</p>
         ) : followup ? (
           <p>
             Evaluasi tindak lanjut selesai. Hasil utama tidak berubah. Buka

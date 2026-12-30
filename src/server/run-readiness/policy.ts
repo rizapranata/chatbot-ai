@@ -8,7 +8,7 @@ export type AssessmentConfig = Window & {
   duration_seconds: number; allow_owner_draft: boolean; payload: unknown;
 };
 export function validWindow(w: Window) {
-  return Number.isFinite(+w.opens_at) && Number.isFinite(+w.closes_at) && w.closes_at > w.opens_at;
+  return !!w.opens_at && !!w.closes_at && Number.isFinite(+w.opens_at) && Number.isFinite(+w.closes_at) && w.closes_at > w.opens_at;
 }
 export function consecutiveSourceItems(pack: Instrument) {
   const eight = pack.items.find(i => i.sourceNumber === 8)?.id;
@@ -16,8 +16,8 @@ export function consecutiveSourceItems(pack: Instrument) {
   return !!eight && !!nine && !!pack.form?.consecutiveGroups.some(group =>
     group.indexOf(eight) >= 0 && group[group.indexOf(eight) + 1] === nine);
 }
-export function instrumentReady(c: AssessmentConfig | undefined) {
-  if (!c || !validWindow(c) || !Number.isInteger(c.duration_seconds) || c.duration_seconds <= 0 || c.duration_seconds > 86400) return false;
+export function instrumentReady(c: AssessmentConfig | undefined, requireWindow = true) {
+  if (!c || (requireWindow && !validWindow(c)) || !Number.isInteger(c.duration_seconds) || c.duration_seconds <= 0 || c.duration_seconds > 86400) return false;
   const p = instrumentSchema.safeParse(c.payload);
   return p.success && !p.data.fixture && p.data.form?.phase === c.phase && consecutiveSourceItems(p.data) &&
     (p.data.status === "VALIDATED" || c.allow_owner_draft);
@@ -28,8 +28,8 @@ export function compatiblePair(pre: Instrument, post: Instrument, sameVersion = 
     pre.items.every(i => post.items.some(j => j.id === i.id && j.concept === i.concept &&
       j.sourceNumber === i.sourceNumber && j.prompt !== i.prompt));
 }
-export function pairReady(pre: AssessmentConfig | undefined, post: AssessmentConfig | undefined) {
-  if (!instrumentReady(pre) || !instrumentReady(post)) return false;
+export function pairReady(pre: AssessmentConfig | undefined, post: AssessmentConfig | undefined, requireWindow = true) {
+  if (!instrumentReady(pre, requireWindow) || !instrumentReady(post, requireWindow)) return false;
   return compatiblePair(instrumentSchema.parse(pre!.payload), instrumentSchema.parse(post!.payload), pre!.instrument_id === post!.instrument_id);
 }
 export function learningReady(payload: unknown, pre: unknown) {

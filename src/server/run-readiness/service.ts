@@ -76,6 +76,10 @@ export async function readRunReadiness(
           [id, canManageResearch(actor.role), actor.id],
         )
       ).rows;
+      const classStates: Awaited<ReturnType<typeof configurationState>>[] = [];
+      for (const classroom of classrooms) classStates.push(await configurationState(c,id,classroom.id));
+      const allScheduled = classStates.length > 0 && classStates.every(r => r.assessmentReady && r.learningReady);
+      const classSchedules = (await c.query("SELECT * FROM class_schedules WHERE class_id=ANY($1::uuid[])",[classrooms.map(r => r.id)])).rows;
       const requirements = [
         {
           code: "RUN",
@@ -118,11 +122,11 @@ export async function readRunReadiness(
         },
         {
           code: "ORDER",
-          ready: !!s.pre && !!s.post && s.ordered,
+          ready: allScheduled,
           reason:
-            "Pembukaan PRE ≤ pembelajaran < POST; PRE < POST. Cutoff kegiatan tetap pembukaan konfigurasi POST.",
+            "Pembukaan PRE ≤ pembelajaran < POST; PRE < POST. Cutoff kegiatan tetap pembukaan POST masing-masing kelas.",
           action:
-            "Peneliti menyiapkan jadwal melalui Kelola Kegiatan. Untuk mengganti jadwal tersimpan, salin konfigurasi ke pelaksanaan baru.",
+            "Peneliti menyiapkan jadwal melalui Kelola Kegiatan. Jadwal dapat diubah sebelum kelas terkunci atau POST dirilis.",
         },
         {
           code: "LEARNING",
@@ -182,8 +186,7 @@ export async function readRunReadiness(
               id: a.id,
               instrumentId: a.instrument_id,
               durationSeconds: a.duration_seconds,
-              opensAt: a.opens_at.toISOString(),
-              closesAt: a.closes_at.toISOString(),
+
               allowOwnerDraft: a.allow_owner_draft,
             }
           : null;
@@ -192,8 +195,8 @@ export async function readRunReadiness(
         code: s.run.code as string,
         requirements,
         capabilities: {
-          assessment: s.assessmentReady,
-          learning: s.learningReady,
+          assessment: classStates.length > 0 && classStates.every(r => r.assessmentReady),
+          learning: allScheduled,
           dialogue: dialog.ready,
           fullLearning: false,
           research: false,
@@ -212,8 +215,7 @@ export async function readRunReadiness(
                   concept: t.concept,
                 })),
                 mediaConfigured: !!pack.data.media,
-                opensAt: s.learning.opens_at.toISOString(),
-                closesAt: s.learning.closes_at.toISOString(),
+
               }
             : null,
         index: index
@@ -232,6 +234,8 @@ export async function readRunReadiness(
             }
           : null,
         classes: classrooms.map((r) => ({
+          schedule: classSchedules.find(s => s.class_id === r.id) as {pre_opens:string;pre_closes:string;post_opens:string;post_closes:string;learning_opens:string;learning_closes:string;meeting_windows:{opensAt:string;closesAt:string}[]|null}|undefined,
+          ready: classStates[classrooms.indexOf(r)].assessmentReady && classStates[classrooms.indexOf(r)].learningReady,
           id: r.id as string,
           code: r.code as string,
           opensAt: r.opens_at?.toISOString() ?? null,

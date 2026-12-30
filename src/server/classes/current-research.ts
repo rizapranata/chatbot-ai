@@ -6,5 +6,5 @@ export const currentResearchSql = `SELECT r.id,r.code,
   AND r.protocol_version='confirmation-2026-12-15'
   AND (EXISTS(SELECT 1 FROM classes c WHERE c.research_run_id=r.id)
     OR EXISTS(SELECT 1 FROM provisioning_audits a WHERE a.subject_id=r.id AND a.action='RESEARCH_PREPARED'))
-  AND NOT EXISTS(SELECT 1 FROM assessment_configs cfg WHERE cfg.run_id=r.id AND cfg.phase='POST' AND cfg.closes_at<=clock_timestamp())
+  AND NOT (EXISTS(SELECT 1 FROM classes x WHERE x.research_run_id=r.id) AND NOT EXISTS(SELECT 1 FROM classes x LEFT JOIN class_schedules s ON s.class_id=x.id WHERE x.research_run_id=r.id AND (s.post_closes IS NULL OR s.post_closes>clock_timestamp())))
   ORDER BY r.created_at DESC,r.id DESC LIMIT 1`;

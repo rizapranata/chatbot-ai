@@ -1,3 +1,4 @@
+import { applyClassSchedule } from "./class-schedule";
 import { canManageResearch } from "../../features/auth/capabilities";
 import { currentResearchSql } from "../classes/current-research";
 import type { ResearchSchedule } from "../../features/researcher/schedule-contracts";
@@ -111,12 +112,14 @@ export async function listActivities(
       (SELECT count(*)::int FROM classes c WHERE c.research_run_id=r.id) AS classes,
       CASE WHEN pre.id IS NULL THEN NULL ELSE json_build_object('opensAt',pre.opens_at,'closesAt',pre.closes_at) END AS pre,
       CASE WHEN post.id IS NULL THEN NULL ELSE json_build_object('opensAt',post.opens_at,'closesAt',post.closes_at) END AS post,
-      CASE WHEN post.closes_at<=clock_timestamp() THEN 'EXPIRED'
+      CASE WHEN EXISTS(SELECT 1 FROM classes cl LEFT JOIN class_schedules cs ON cs.class_id=cl.id WHERE cl.research_run_id=r.id AND cs.class_id IS NULL) THEN 'INCOMPLETE'
+        WHEN post.closes_at<=clock_timestamp() THEN 'EXPIRED'
         WHEN pre.closes_at<=clock_timestamp() THEN 'ENROLLMENT_CLOSED'
         WHEN pre.id IS NULL OR post.id IS NULL THEN 'INCOMPLETE'
         WHEN pre.opens_at>clock_timestamp() THEN 'SCHEDULED' ELSE 'OPEN' END AS state
-      FROM research_runs r LEFT JOIN assessment_configs pre ON pre.run_id=r.id AND pre.phase='PRE'
-      LEFT JOIN assessment_configs post ON post.run_id=r.id AND post.phase='POST'
+      FROM research_runs r
+      LEFT JOIN LATERAL (SELECT min(class_id::text) AS id,min(pre_opens) AS opens_at,max(pre_closes) AS closes_at FROM class_schedules WHERE run_id=r.id) pre ON true
+      LEFT JOIN LATERAL (SELECT min(class_id::text) AS id,min(post_opens) AS opens_at,max(post_closes) AS closes_at FROM class_schedules WHERE run_id=r.id) post ON true
       WHERE NOT r.is_fixture ORDER BY r.created_at DESC,r.id LIMIT 21 OFFSET $1`,
         [(parsed.data - 1) * 20],
       )
@@ -138,7 +141,7 @@ export async function createActivity(
   const runId = v.targetRunId ?? v.requestId;
   try {
     return await transaction(db, async (c) => {
-    await c.query("SELECT pg_advisory_xact_lock(872111)");
+      await c.query("SELECT pg_advisory_xact_lock(872111)");
       await mode(c, env);
       // Serialize retries across tabs. Only successful transactions leave an audit receipt.
       await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
@@ -146,7 +149,7 @@ export async function createActivity(
       ]);
       const existing = (
         await c.query<{ details: { input: unknown; actorId: string } }>(
-          "SELECT details FROM provisioning_audits WHERE subject_id=$1 AND action='ACTIVITY_CREATED'",
+          "SELECT details FROM provisioning_audits WHERE subject_id=$1 AND action IN ('ACTIVITY_CREATED','CLASS_SCHEDULE_APPLIED')",
           [v.requestId],
         )
       ).rows[0];
@@ -183,7 +186,18 @@ export async function createActivity(
             [runId],
           )
         ).rows[0].used;
-        if (used) throw new AppError("REVISION_CONFLICT", 409);
+        if (used) {
+          await applyClassSchedule(c, actor, runId, v);
+          await c.query(
+            "INSERT INTO provisioning_audits(channel,action,subject_id,fixture,details) VALUES($1,'CLASS_SCHEDULE_APPLIED',$2,false,$3)",
+            [
+              actor.role === "ADMIN" ? "ADMIN_UI" : "RESEARCHER_UI",
+              v.requestId,
+              JSON.stringify({ actorId: actor.id, input: v }),
+            ],
+          );
+          return { id: runId, name: v.name };
+        }
         if (
           !(
             await c.query("SELECT 1 FROM classes WHERE research_run_id=$1", [
@@ -367,6 +381,8 @@ export async function createActivity(
           ],
         );
       }
+      if (v.targetRunId || v.classIds)
+        await applyClassSchedule(c, actor, runId, v);
       const state = await configurationState(c, runId);
       if (!state.assessmentReady || !state.learningReady)
         throw new AppError("ACTIVITY_CONTENT_INVALID", 400);
@@ -394,35 +410,52 @@ export async function currentResearchSchedule(
   db: Database,
   env: Environment,
   identity: Identity | null,
+  runId?: string | null,
 ): Promise<ResearchSchedule | null> {
   requireResearcher(identity);
+  if (runId && !z.uuid().safeParse(runId).success)
+    throw new AppError("INVALID_INPUT", 400);
   requireDevelopmentDatabase(env);
   return transaction(db, async (c) => {
     await c.query("SELECT pg_advisory_xact_lock(872111)");
     await mode(c, env);
     const current = (
       await c.query<{ id: string; code: string; scheduled: boolean }>(
-        currentResearchSql,
+        runId
+          ? `SELECT r.id,r.code,EXISTS(SELECT 1 FROM assessment_configs WHERE run_id=r.id) AS scheduled
+          FROM research_runs r WHERE r.id=$1 AND NOT r.is_fixture AND r.status='DRAFT'`
+          : currentResearchSql,
+        runId ? [runId] : [],
       )
     ).rows[0];
     if (!current) return null;
-    const tests = (
-      await c.query<{ phase: string; opensAt: string; closesAt: string }>(
-        'SELECT phase,opens_at AS "opensAt",closes_at AS "closesAt" FROM assessment_configs WHERE run_id=$1',
+    const classrooms = (
+      await c.query<ResearchSchedule["classes"][number]>(
+        `
+      SELECT cl.id,COALESCE(cl.name,cl.code) AS name,COALESCE(u.name,t.username) AS teacher,
+      (SELECT count(*)::int FROM enrollments e JOIN accounts a ON a.id=e.account_id WHERE e.class_id=cl.id AND a.enabled) AS members,
+      COALESCE((SELECT json_agg(COALESCE(au.name,a.username) ORDER BY a.username) FROM enrollments e JOIN accounts a ON a.id=e.account_id LEFT JOIN auth_user au ON au.id=a.auth_user_id WHERE e.class_id=cl.id AND a.enabled),'[]') AS participants,
+      (flubot_membership_locked(cl.id) OR EXISTS(SELECT 1 FROM posttest_releases WHERE class_id=cl.id)) AS locked,
+      COALESCE(s.revision,0) AS revision,
+      CASE WHEN s.pre_opens IS NOT NULL THEN json_build_object('opensAt',s.pre_opens,'closesAt',s.pre_closes) END AS pre,
+      CASE WHEN s.post_opens IS NOT NULL THEN json_build_object('opensAt',s.post_opens,'closesAt',s.post_closes) END AS post,
+      COALESCE(s.meeting_windows, CASE WHEN s.learning_opens IS NOT NULL THEN json_build_array(json_build_object('opensAt',s.learning_opens,'closesAt',s.learning_closes)) ELSE '[]'::json END::jsonb) AS meetings
+      FROM classes cl JOIN accounts t ON t.id=cl.teacher_account_id LEFT JOIN auth_user u ON u.id=t.auth_user_id
+      LEFT JOIN class_schedules s ON s.class_id=cl.id WHERE cl.research_run_id=$1 ORDER BY cl.code`,
         [current.id],
       )
     ).rows;
-    const learning = (
-      await c.query<{ meeting_windows: ResearchSchedule["meetings"] | null }>(
-        "SELECT meeting_windows FROM learning_configs WHERE run_id=$1",
-        [current.id],
-      )
-    ).rows[0];
     return {
       ...current,
-      pre: tests.find((t) => t.phase === "PRE") ?? null,
-      post: tests.find((t) => t.phase === "POST") ?? null,
-      meetings: learning?.meeting_windows ?? [],
+      classes: classrooms,
+      runs: (
+        await c.query<{ id: string; code: string }>(
+          "SELECT id,code FROM research_runs WHERE NOT is_fixture AND status='DRAFT' AND EXISTS(SELECT 1 FROM classes WHERE research_run_id=research_runs.id) ORDER BY created_at DESC,id",
+        )
+      ).rows,
+      pre: null,
+      post: null,
+      meetings: [],
     };
   });
 }

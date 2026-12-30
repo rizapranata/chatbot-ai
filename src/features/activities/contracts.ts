@@ -28,6 +28,8 @@ export const createActivitySchema = z
   .object({
     requestId: z.uuid(),
     targetRunId: z.uuid().optional(),
+    classIds: z.array(z.uuid()).min(1).max(100).refine(ids => new Set(ids).size === ids.length).optional(),
+    expectedRevisions: z.record(z.uuid(),z.number().int().min(0)).optional(),
     name: z.string().trim().min(3).max(100),
     learningSourceRunId: z.uuid(),
     preInstrumentId: z.uuid(),

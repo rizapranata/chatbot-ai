@@ -259,10 +259,11 @@ export async function readMonitoring(
         opens_at: string;
         closes_at: string;
       }>(
-        "SELECT payload,opens_at,closes_at FROM learning_configs WHERE run_id=$1",
-        [scope.run_id],
+        "SELECT payload,opens_at,closes_at FROM class_learning_configs WHERE run_id=$1 AND class_id=$2",
+        [scope.run_id,classId],
       )
     ).rows[0];
+    const classSchedule = (await c.query("SELECT * FROM class_schedules WHERE class_id=$1", [classId])).rows[0] ?? null;
     const release =
       (
         await c.query(
@@ -287,6 +288,7 @@ export async function readMonitoring(
         ? { opensAt: config.opens_at, closesAt: config.closes_at }
         : null,
       release,
+      classSchedule,
       participants: records.map((p) => ({ ...p, flags: flags(p) })),
     };
   } catch (e) {

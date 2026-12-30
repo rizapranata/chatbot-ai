@@ -1,0 +1,9 @@
+{
+  "unit": {"files":32,"passed":179},
+  "classScheduleIntegration": {"passed":11,"database":"isolated synthetic PostgreSQL+pgvector"},
+  "browser": {"savedClasses":2,"unselectedUnchanged":true,"wibStoredCorrectly":true,"mobileWidth":390,"mobileOverflow":false,"keyboard":true},
+  "typecheck":"passed",
+  "lint":{"errors":0,"existingWarnings":2},
+  "productionBuild":{"passed":true,"output":"verification directory","pages":45,"existingFilesystemTracingWarnings":2},
+  "operationalDatabaseMigrated":false
+}

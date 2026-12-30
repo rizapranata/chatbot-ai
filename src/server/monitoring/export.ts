@@ -24,6 +24,8 @@ export function exportCsv(data: Monitoring, kind: "tests" | "summary") {
     "group",
     "fixture",
     "flags",
+    "class_schedule",
+    "posttest_release",
   ];
   const base = (p: Monitoring["participants"][number]) => [
     data.version,
@@ -35,6 +37,8 @@ export function exportCsv(data: Monitoring, kind: "tests" | "summary") {
     p.group,
     p.fixture,
     p.flags,
+    data.classSchedule ?? null,
+    data.release,
   ];
   const rows: unknown[][] = [];
   if (kind === "tests") {

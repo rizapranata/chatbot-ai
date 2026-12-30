@@ -54,7 +54,7 @@ export async function classOptions(
   classActor(identity, true);
   const [runs, teachers] = await Promise.all([
     db.pool.query<ClassOptions["runs"][number]>(
-      "SELECT r.id,r.code,r.is_fixture AS fixture,EXISTS(SELECT 1 FROM assessment_configs cfg WHERE cfg.run_id=r.id AND cfg.closes_at<=clock_timestamp()) AS expired FROM research_runs r WHERE r.status='DRAFT' ORDER BY r.code",
+      "SELECT r.id,r.code,r.is_fixture AS fixture,(EXISTS(SELECT 1 FROM classes x WHERE x.research_run_id=r.id) AND NOT EXISTS(SELECT 1 FROM classes x LEFT JOIN class_schedules s ON s.class_id=x.id WHERE x.research_run_id=r.id AND (s.post_closes IS NULL OR s.post_closes>clock_timestamp()))) AS expired FROM research_runs r WHERE r.status='DRAFT' ORDER BY r.code",
     ),
     db.pool.query<ClassOptions["teachers"][number]>(
       "SELECT id,username,is_fixture AS fixture FROM accounts WHERE enabled AND role='TEACHER' AND auth_user_id IS NOT NULL ORDER BY username",
@@ -116,7 +116,7 @@ export async function createClass(
     if (
       (
         await c.query(
-          "SELECT 1 FROM assessment_configs WHERE run_id=$1 AND closes_at<=clock_timestamp()",
+          "SELECT 1 FROM research_runs r WHERE r.id=$1 AND (EXISTS(SELECT 1 FROM classes x WHERE x.research_run_id=r.id) AND NOT EXISTS(SELECT 1 FROM classes x LEFT JOIN class_schedules s ON s.class_id=x.id WHERE x.research_run_id=r.id AND (s.post_closes IS NULL OR s.post_closes>clock_timestamp())))",
           [data.researchRunId],
         )
       ).rowCount

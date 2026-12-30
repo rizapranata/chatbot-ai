@@ -34,6 +34,9 @@ const time = (value: string) =>
 
 export function ResearchSchedulePage() {
   const [current, setCurrent] = useState<ResearchSchedule | null>(null);
+  const [runId, setRunId] = useState("");
+  const [savedMessage, setSavedMessage] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
   const [catalog, setCatalog] = useState<ActivityCatalog | null>(null);
   const [loading, setLoading] = useState(true),
     [error, setError] = useState("");
@@ -52,7 +55,7 @@ export function ResearchSchedulePage() {
     target?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [error, review]);
   const template = catalog
-    ? defaultActivityTemplate({
+    ? (current?.scheduled ? catalog.templates.find(t => t.id === current.id) : undefined) ?? defaultActivityTemplate({
         ...catalog,
         templates: catalog.templates.filter(
           (t) => t.protocol === "confirmation-2026-12-15",
@@ -60,14 +63,14 @@ export function ResearchSchedulePage() {
       })
     : undefined;
   const needsConsent = !!(
-    catalog &&
+    !current?.scheduled && catalog &&
     template &&
     activityNeedsDraftConsent(catalog, template)
   );
   useEffect(() => {
     let active = true;
     Promise.all([
-      api<ResearchSchedule | null>("?workspace=1"),
+      api<ResearchSchedule | null>(`?workspace=1${runId ? `&runId=${encodeURIComponent(runId)}` : ""}`),
       api<ActivityCatalog>("?catalog=1"),
     ])
       .then(([research, choices]) => {
@@ -87,7 +90,7 @@ export function ResearchSchedulePage() {
     return () => {
       active = false;
     };
-  }, [revision]);
+  }, [revision,runId]);
   function prepare(form: HTMLFormElement) {
     try {
       if (!template || !current) throw Error("Data jadwal belum siap. Muat ulang halaman lalu coba lagi.");
@@ -97,6 +100,7 @@ export function ResearchSchedulePage() {
         const point = invalid.closest(".schedule-date-time")?.querySelector(".schedule-time-label")?.textContent?.toLowerCase() ?? "";
         throw Error(`${stage}: lengkapi ${invalid.type === "date" ? "tanggal" : "jam"} ${point} dengan nilai yang valid.`);
       }
+      if (!selected.length) throw Error("Pilih minimal satu kelas yang memiliki peserta aktif dan belum terkunci.");
       const data = new FormData(form);
       const window = (prefix: string) => ({
         opensAt: new Date(
@@ -108,16 +112,18 @@ export function ResearchSchedulePage() {
       });
       const fields = {
         targetRunId: current.id,
+        classIds: selected,
+        expectedRevisions: Object.fromEntries(current.classes.filter(c => selected.includes(c.id)).map(c => [c.id,c.revision])),
         name: current.code,
         learningSourceRunId: template.id,
         preInstrumentId: template.preInstrumentId,
         postInstrumentId: template.postInstrumentId,
         materialIndexId: template.materialIndexId,
-        allowOwnerDraft: false,
+        allowOwnerDraft: current.scheduled ? template.allowOwnerDraft : false,
         copyDialogue: true,
         copyFollowup: template.hasFollowup,
-        pre: { ...window("pre"), durationMinutes: 45 },
-        post: { ...window("post"), durationMinutes: 45 },
+        pre: { ...window("pre"), durationMinutes: template.preMinutes },
+        post: { ...window("post"), durationMinutes: template.postMinutes },
         meetings: [
           window("learning"),
           ...(continuation ? [window("continuation")] : []),
@@ -160,8 +166,10 @@ export function ResearchSchedulePage() {
     setBusy(true);
     setError("");
     try {
-      await api("", { ...review, allowOwnerDraft: needsConsent && consent });
+      await api("", { ...review, allowOwnerDraft: current?.scheduled ? review.allowOwnerDraft : needsConsent && consent });
+      setSavedMessage(`Jadwal tersimpan untuk ${review.classIds?.length ?? 0} kelas.`);
       setReview(null);
+      setSelected([]);
       setLoading(true);
       setRevision((v) => v + 1);
     } catch (e) {
@@ -198,6 +206,12 @@ export function ResearchSchedulePage() {
           <button onClick={() => setRevision((v) => v + 1)}>Muat ulang</button>
         </p>
       )}
+      {current && <label>Pelaksanaan penelitian
+        <select value={current.id} disabled={busy} onChange={e => {setRunId(e.target.value);setSelected([]);setReview(null);setSavedMessage("");setLoading(true);}}>
+          {current.runs.map(r => <option key={r.id} value={r.id}>{r.code}</option>)}
+        </select>
+      </label>}
+      {savedMessage && <p role="status">{savedMessage}</p>}
       {loading ? (
         <p role="status">Memuat jadwal…</p>
       ) : !current ? (
@@ -208,42 +222,6 @@ export function ResearchSchedulePage() {
             Kelas &amp; peserta →
           </Link>
         </section>
-      ) : current.scheduled ? (
-        <>
-          <section className="dash-panel">
-            <h2>Jadwal penelitian tersimpan</h2>
-            <p>Jadwal ini berlaku untuk seluruh kelas dan peserta yang terdaftar dalam penelitian saat ini. Akses posttest dibuka per kelas melalui tabel Pembukaan posttest di bawah.</p>
-            <dl>
-              {[
-                ["Pretest", current.pre],
-                ...current.meetings.map(
-                  (m, i) => [`Pembelajaran ${i + 1}`, m] as const,
-                ),
-                ["Posttest", current.post],
-              ].map(([label, w]) => {
-                const window = w as ResearchSchedule["pre"];
-                return (
-                  <div key={String(label)}>
-                    <dt>{String(label)}</dt>
-                    <dd>
-                      {window
-                        ? `${time(window.opensAt)} – ${time(window.closesAt)} WIB`
-                        : "Belum tersedia"}
-                    </dd>
-                  </div>
-                );
-              })}
-            </dl>
-            <p>
-              Pretest dan posttest masing-masing 45 menit. Jadwal tersimpan
-              dipertahankan untuk menjaga riwayat penelitian.
-            </p>
-            <Link className="dash-button" href="/peneliti/kelas">
-              Buka kelas untuk melihat progres →
-            </Link>
-          </section>
-          <PosttestSchedule />
-        </>
       ) : !template ? (
         <section className="dash-panel">
           <h2>Bahan pembelajaran belum siap</h2>
@@ -263,6 +241,7 @@ export function ResearchSchedulePage() {
             materi, dan chatbot disiapkan otomatis. Semua waktu dalam WIB.
           </p>
           <form
+            key={current.id}
             className="activity-form research-schedule-form"
             noValidate
             onSubmit={(e) => {
@@ -274,9 +253,16 @@ export function ResearchSchedulePage() {
               disabled={busy || !!review}
               className="activity-form-fields"
             >
-              <legend>Atur tanggal dan jam</legend>
+              <legend>Pilih kelas dan atur waktu</legend>
+              <p>Pelaksanaan: {current.code}. Pilih minimal satu kelas. Kelas kosong dan kelas terkunci tidak dapat dijadwalkan.</p>
+              {current.classes.map(c => <label className="class-choice" key={c.id}>
+                <input type="checkbox" checked={selected.includes(c.id)} disabled={c.locked || c.members === 0}
+                  onChange={e => setSelected(ids => e.target.checked ? [...ids,c.id] : ids.filter(id => id !== c.id))} />
+                <span><strong>{c.name}</strong> · Guru {c.teacher} · {c.members} anggota aktif{c.locked ? " · Terkunci" : ""}
+                  <small>{c.participants.join(", ") || "Belum ada peserta"}</small></span>
+              </label>)}
               <p className="schedule-form-hint">Isi tanggal dan jam mulai serta selesai pada setiap tahap. Semua waktu menggunakan WIB (UTC+7). Jadwal dapat diedit sebelum disimpan.</p>
-              {fields("pre", "1. Pretest · 45 menit")}
+              {fields("pre", `1. Pretest · ${template.preMinutes} menit`)}
               {fields("learning", "2. Pembelajaran · maksimal 90 menit")}
               <label className="class-choice">
                 <input
@@ -288,7 +274,7 @@ export function ResearchSchedulePage() {
                 posttest)
               </label>
               {continuation && fields("continuation", "Lanjutan pembelajaran")}
-              {fields("post", "3. Posttest · 45 menit")}
+              {fields("post", `3. Posttest · ${template.postMinutes} menit`)}
             </fieldset>
             {error && <div ref={feedback} tabIndex={-1} className="schedule-error" role="alert"><strong>Jadwal belum dapat dilanjutkan.</strong><p>{error}</p></div>}
             {!review && <p className="schedule-form-hint">Langkah berikutnya: tinjau ringkasan, lalu tekan Simpan jadwal. Data belum tersimpan saat mengisi formulir.</p>}
@@ -301,6 +287,7 @@ export function ResearchSchedulePage() {
           {review && (
             <section className="class-review" ref={reviewPanel} tabIndex={-1} aria-label="Tinjauan jadwal">
               <h2>Periksa jadwal sebelum menyimpan</h2>
+              <p>{current.classes.filter(c => review.classIds?.includes(c.id)).map(c => `${c.name} (${c.members} peserta)`).join("; ")}</p>
               {[
                 { label: "Pretest", ...review.pre },
                 ...review.meetings.map((m, i) => ({
@@ -315,8 +302,7 @@ export function ResearchSchedulePage() {
                 </p>
               ))}
               <p>
-                Jadwal tidak dapat diubah setelah disimpan. Kelas, peserta, dan
-                riwayat sebelumnya tetap tersimpan.
+                Jadwal dapat diubah sebelum kegiatan dimulai atau pembukaan posttest dicatat. Peserta mengikuti keanggotaan aktif kelas sampai terkunci.
               </p>
               {needsConsent && (
                 <label className="class-choice">
@@ -344,6 +330,18 @@ export function ResearchSchedulePage() {
           )}
         </section>
       )}
+      {current && !loading && <section className="dash-panel">
+        <h2>Jadwal per kelas · WIB</h2>
+        {current.classes.map(c => <article key={c.id}>
+          <h3>{c.name} · {c.teacher}</h3>
+          {!c.revision ? <p>Belum dijadwalkan — akses kegiatan belum tersedia.</p> :
+            <dl>{[["Pretest",c.pre],...c.meetings.map((m,i) => [`Pertemuan ${i+1}`,m]),["Posttest",c.post]].map(([label,w]) => {
+              const window = w as ResearchSchedule["pre"];
+              return <div key={String(label)}><dt>{String(label)}</dt><dd>{window ? `${time(window.opensAt)} – ${time(window.closesAt)} WIB` : "Belum tersedia"}</dd></div>;
+            })}</dl>}
+        </article>)}
+      </section>}
+      <PosttestSchedule key={revision} />
     </>
   );
 }

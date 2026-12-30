@@ -5,6 +5,7 @@ import { DialoguePreparation } from "./dialogue-preparation";
 import { PackagePreparation } from "./package-preparation";
 import { useState } from "react";
 import Link from "next/link";
+import { ClassScheduleSummary } from "./schedule-summary";
 import type { RunReadiness } from "@/server/run-readiness/service";
 import { PosttestSchedule } from "@/features/assessment/components/posttest-schedule";
 
@@ -252,7 +253,7 @@ export function ReadinessPanel({ data }: { data: RunReadiness }) {
                   {c ? (
                     <p>
                       Instrumen {c.instrumentId} · {c.durationSeconds} detik ·{" "}
-                      {time(c.opensAt)} — {time(c.closesAt)} WIB ·{" "}
+
                       {c.allowOwnerDraft
                         ? "DRAFT diizinkan untuk DEVELOPMENT"
                         : "Tanpa opt-in DRAFT"}
@@ -303,10 +304,7 @@ export function ReadinessPanel({ data }: { data: RunReadiness }) {
                   Versi {run.learning.version} · referensi review:{" "}
                   {run.learning.reviewReference}
                 </p>
-                <p>
-                  {time(run.learning.opensAt)} — {time(run.learning.closesAt)}{" "}
-                  WIB. Pembukaan POST tetap menjadi cutoff.
-                </p>
+<ClassScheduleSummary classes={run.classes} />
                 <h3>Target</h3>
                 <ul>
                   {run.learning.targets.map((t) => (

@@ -55,6 +55,10 @@ export async function transaction<T>(
   const c = await db.pool.connect();
   try {
     await c.query("BEGIN");
+    // Match account provisioning order; acquire before any enrollment/session lock.
+    // DB statement guards use the same membership mutex for direct SQL writers.
+    await c.query("SELECT pg_advisory_xact_lock(872110)");
+    await c.query("SELECT pg_advisory_xact_lock(872111)");
     const v = await fn(c);
     await c.query("COMMIT");
     return v;
@@ -315,16 +319,16 @@ export async function startAttempt(
       const time = await now(c);
       return view(await expire(c, row, time), time);
     }
-    await assertConfiguration(c, membership.research_run_id, "assessment");
+    await assertConfiguration(c, membership.research_run_id, "assessment", membership.class_id);
     const config = (
       await c.query(
-        `SELECT cfg.*,i.payload FROM assessment_configs cfg JOIN instrument_versions i ON i.id=cfg.instrument_id WHERE cfg.run_id=$1 AND cfg.phase=$2`,
-        [membership.research_run_id, phase],
+        `SELECT cfg.*,i.payload FROM class_assessment_configs cfg JOIN instrument_versions i ON i.id=cfg.instrument_id WHERE cfg.run_id=$1 AND cfg.phase=$2 AND cfg.class_id=$3`,
+        [membership.research_run_id, phase, membership.class_id],
       )
     ).rows[0];
     const time = await now(c);
     if (
-      !config ||
+      !config || !config.opens_at || !config.closes_at ||
       !developmentInstrumentAllowed(
         membership.run_fixture,
         config.payload,
@@ -470,7 +474,7 @@ export async function listAssessments(
   return transaction(db, async (c) => {
     await mode(c, env);
     const rows = await c.query(
-      `SELECT e.research_run_id,r.protocol_version,r.is_fixture AS run_fixture,e.id AS enrollment_id,COALESCE(c.name,c.code) AS class_code,r.code AS run_code,p.phase,a.id AS attempt_id,a.status,
+      `SELECT e.class_id,e.research_run_id,r.protocol_version,r.is_fixture AS run_fixture,e.id AS enrollment_id,COALESCE(c.name,c.code) AS class_code,r.code AS run_code,p.phase,a.id AS attempt_id,a.status,
    cfg.opens_at,cfg.closes_at,clock_timestamp() AS checked_at,
    EXISTS(SELECT 1 FROM assessment_attempts pre WHERE pre.enrollment_id=e.id AND pre.phase='PRE' AND pre.status<>'OPEN') AS pre_complete,
    (SELECT rel.opens_at FROM posttest_releases rel WHERE rel.class_id=e.class_id AND rel.config_id=cfg.id) AS released_opens,
@@ -479,7 +483,7 @@ export async function listAssessments(
      (p.phase='PRE' OR (EXISTS(SELECT 1 FROM posttest_releases rel WHERE rel.class_id=e.class_id AND rel.config_id=cfg.id AND clock_timestamp()>=rel.opens_at AND clock_timestamp()<rel.closes_at) AND EXISTS(SELECT 1 FROM assessment_attempts pre WHERE pre.enrollment_id=e.id AND pre.phase='PRE' AND pre.status<>'OPEN')))) AS ready
    FROM enrollments e JOIN accounts ac ON ac.id=e.account_id JOIN classes c ON c.id=e.class_id JOIN research_runs r ON r.id=e.research_run_id
    CROSS JOIN (VALUES ('PRE'),('POST')) AS p(phase)
-   LEFT JOIN assessment_configs cfg ON cfg.run_id=r.id AND cfg.phase=p.phase
+   LEFT JOIN class_assessment_configs cfg ON cfg.run_id=r.id AND cfg.class_id=e.class_id AND cfg.phase=p.phase
    LEFT JOIN instrument_versions i ON i.id=cfg.instrument_id
    LEFT JOIN assessment_attempts a ON a.enrollment_id=e.id AND a.phase=p.phase
    WHERE e.account_id=$1 ORDER BY r.code,c.code,p.phase DESC`,
@@ -489,7 +493,7 @@ export async function listAssessments(
       if (!r.run_fixture)
         r.ready =
           r.ready &&
-          (await configurationState(c, r.research_run_id)).assessmentReady;
+          (await configurationState(c, r.research_run_id, r.class_id)).assessmentReady;
       if (r.ready) {
         try {
           await studentEnrollment(c, r.enrollment_id, actor);
@@ -507,10 +511,16 @@ export async function listAssessments(
       phase: r.phase,
       attemptId: r.attempt_id,
       status: r.status,
+      closesAt: [r.closes_at, r.phase === "POST" ? r.released_closes : null]
+        .filter((date): date is Date => date instanceof Date)
+        .sort((a, b) => a.getTime() - b.getTime())[0]?.toISOString() ?? null,
+      serverNow: r.checked_at.toISOString(),
       ready: !!r.ready,
       reason: r.ready
         ? "Jadwal tes terbuka."
-        : r.phase === "POST" && !r.pre_complete
+        : !r.opens_at || !r.closes_at
+          ? "Kelas belum dijadwalkan untuk tes ini."
+          : r.phase === "POST" && !r.pre_complete
           ? "Selesaikan pretest terlebih dahulu."
           : r.phase === "PRE" && (!r.opens_at || r.checked_at < r.opens_at)
             ? "Pretest belum dibuka."

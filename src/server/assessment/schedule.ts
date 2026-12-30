@@ -32,16 +32,16 @@ export async function schedules(
     const rows = await c.query(
       `SELECT r.id AS run_id,r.is_fixture,cl.id,COALESCE(cl.name,cl.code) AS code,r.code AS run_code,cfg.id AS config_id,cfg.opens_at,cfg.closes_at,cfg.duration_seconds,rel.opens_at AS released_opens,rel.closes_at AS released_closes
     FROM classes cl JOIN research_runs r ON r.id=cl.research_run_id
-    LEFT JOIN assessment_configs cfg ON cfg.run_id=r.id AND cfg.phase='POST'
+    LEFT JOIN class_assessment_configs cfg ON cfg.run_id=r.id AND cfg.class_id=cl.id AND cfg.phase='POST'
     LEFT JOIN posttest_releases rel ON rel.class_id=cl.id
-    WHERE ($1::boolean OR cl.teacher_account_id=$2) AND cl.is_fixture=r.is_fixture ORDER BY cl.code FOR UPDATE OF cl`,
+    WHERE ($1::boolean OR cl.teacher_account_id=$2) AND cl.is_fixture=r.is_fixture ORDER BY cl.id FOR UPDATE OF cl`,
       [canManageResearch(actor.role), actor.id],
     );
     if (parsed?.success) {
       const v = parsed.data,
         row = rows.rows.find((r) => r.id === v.classId);
       if (!row) throw new AppError("NOT_FOUND", 404);
-      await assertConfiguration(c, row.run_id, "assessment");
+      await assertConfiguration(c, row.run_id, "assessment", row.id);
       // Re-read after the class lock: the joined statement may have waited on
       // another release transaction and retained its older MVCC snapshot.
       const release = (
@@ -62,7 +62,7 @@ export async function schedules(
       const time = (await c.query("SELECT clock_timestamp() AS now")).rows[0]
         .now;
       if (
-        !row.config_id ||
+        !row.config_id || !row.opens_at || !row.closes_at ||
         new Date(v.opensAt) < row.opens_at ||
         new Date(v.closesAt) > row.closes_at ||
         new Date(v.closesAt) <= time
@@ -76,7 +76,7 @@ export async function schedules(
     }
     for (const r of rows.rows) {
       r.configuration_ready =
-        r.is_fixture || (await configurationState(c, r.run_id)).assessmentReady;
+        !!r.opens_at && !!r.closes_at && (r.is_fixture || (await configurationState(c, r.run_id, r.id)).assessmentReady);
     }
     return rows.rows.map((r) => ({
       configurationReady: !!r.configuration_ready,

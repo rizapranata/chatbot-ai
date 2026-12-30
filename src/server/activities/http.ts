@@ -22,7 +22,7 @@ export function activitiesHttp(
     const params = new URL(request.url).searchParams;
     if (request.method === "GET")
       return params.has("workspace")
-        ? currentResearchSchedule(db, env, actor)
+        ? currentResearchSchedule(db, env, actor, params.get("runId"))
         : params.has("catalog")
           ? activityCatalog(db, env, actor)
           : listActivities(db, env, actor, params.get("page") ?? 1);

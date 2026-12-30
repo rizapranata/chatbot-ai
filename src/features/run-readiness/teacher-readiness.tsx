@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
+import { ClassScheduleSummary } from "./schedule-summary";
 import type { RunReadiness } from "@/server/run-readiness/service";
 import { PosttestSchedule } from "@/features/assessment/components/posttest-schedule";
 
@@ -54,8 +55,7 @@ const checks: Record<string, [string, string]> = {
     "Pengelola perlu menyelesaikan persiapan sebelum digunakan untuk penelitian.",
   ],
 };
-const time = (value: string) =>
-  new Date(value).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" });
+const time = (value: string) => new Date(value).toLocaleString("id-ID", {timeZone:"Asia/Jakarta"});
 export function TeacherReadiness({ data }: { data: RunReadiness }) {
   const [selected, setSelected] = useState(data.reports[0]?.id ?? "");
   const run = data.reports.find((r) => r.id === selected) ?? data.reports[0];
@@ -218,38 +218,8 @@ export function TeacherReadiness({ data }: { data: RunReadiness }) {
           </section>
           <section className="dash-panel">
             <h2>Jadwal kegiatan</h2>
-            {(["pre", "post"] as const).map((phase) => {
-              const c = run[phase];
-              return (
-                <div key={phase}>
-                  <h3>
-                    {phase === "pre"
-                      ? "Pretest (tes awal)"
-                      : "Posttest (tes akhir)"}
-                  </h3>
-                  {c ? (
-                    <p>
-                      {time(c.opensAt)} — {time(c.closesAt)} WIB. Waktu
-                      pengerjaan: {c.durationSeconds / 60} menit per siswa.
-                    </p>
-                  ) : (
-                    <p>Soal dan jadwal belum tersedia.</p>
-                  )}
-                </div>
-              );
-            })}
-            <p>
-              Jadwal di atas adalah rentang waktu dari pengelola. Atur akses
-              posttest tiap kelas di bawah. Hubungi pengelola jika jadwal perlu
-              diganti.
-            </p>
-            {run.learning && (
-              <p>
-                Kegiatan belajar: {time(run.learning.opensAt)} —{" "}
-                {time(run.learning.closesAt)} WIB. Kegiatan belajar juga
-                dibatasi oleh waktu pembukaan posttest dari pengelola.
-              </p>
-            )}
+            <ClassScheduleSummary classes={run.classes} />
+            <p>Guru membuka akses posttest dalam rentang POST kelas. Pembelajaran berhenti saat rencana POST kelas dimulai.</p>
           </section>
         </>
       )}

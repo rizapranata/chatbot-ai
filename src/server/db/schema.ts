@@ -170,3 +170,25 @@ export const provisioningAudits = pgTable("provisioning_audits", {
   details: jsonb("details").notNull(),
   createdAt: createdAt(),
 });
+
+// Time belongs to an existing research class; configuration remains shared by run.
+export const classSchedules = pgTable("class_schedules", {
+  classId: uuid("class_id").primaryKey(),
+  runId: uuid("run_id").notNull(),
+  preOpens: timestamp("pre_opens", {withTimezone:true}),
+  preCloses: timestamp("pre_closes", {withTimezone:true}),
+  learningOpens: timestamp("learning_opens", {withTimezone:true}),
+  learningCloses: timestamp("learning_closes", {withTimezone:true}),
+  meetingWindows: jsonb("meeting_windows"),
+  postOpens: timestamp("post_opens", {withTimezone:true}),
+  postCloses: timestamp("post_closes", {withTimezone:true}),
+  revision: integer("revision").notNull().default(1),
+  legacy: boolean("legacy").notNull().default(false),
+  createdBy: uuid("created_by").references(() => accounts.id),
+  updatedBy: uuid("updated_by").references(() => accounts.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", {withTimezone:true}).notNull().defaultNow(),
+}, t => [
+  foreignKey({columns:[t.classId,t.runId],foreignColumns:[classes.id,classes.researchRunId]}),
+  ...[[t.preOpens,t.preCloses,"pre"],[t.learningOpens,t.learningCloses,"learning"],[t.postOpens,t.postCloses,"post"]].map(([a,b,n]) => check(`class_schedule_${n}_window`,sql`(${a} IS NULL AND ${b} IS NULL) OR (${a} IS NOT NULL AND ${b} IS NOT NULL AND ${b}>${a})`)),
+]);

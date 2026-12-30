@@ -66,10 +66,10 @@ async function context(
   await studentEnrollment(c, enrollmentId, identity);
   const q = await c.query(
     `SELECT e.*,r.is_fixture AS run_fixture,a.is_fixture AS account_fixture, cl.is_fixture AS class_fixture, cfg.fixture AS config_fixture,cfg.id AS config_id,cfg.payload,cfg.opens_at,cfg.closes_at,cfg.meeting_windows,
- (SELECT opens_at FROM assessment_configs WHERE run_id=e.research_run_id AND phase='POST') AS post_opens,
+ (SELECT post_opens FROM class_schedules WHERE class_id=e.class_id) AS post_opens,
  (SELECT mode FROM database_environment WHERE id=1) AS mode,
  clock_timestamp() AS now FROM enrollments e JOIN accounts a ON a.id=e.account_id AND a.enabled AND a.role='STUDENT' JOIN classes cl ON cl.id=e.class_id JOIN research_runs r ON r.id=e.research_run_id
- LEFT JOIN learning_configs cfg ON cfg.run_id=e.research_run_id WHERE e.id=$1 AND e.account_id=$2 FOR UPDATE OF e`,
+ LEFT JOIN class_learning_configs cfg ON cfg.run_id=e.research_run_id AND cfg.class_id=e.class_id WHERE e.id=$1 AND e.account_id=$2 FOR UPDATE OF e`,
     [enrollmentId, identity.id],
   );
   const row = q.rows[0];
@@ -91,10 +91,10 @@ async function context(
   const pack = parsed.data;
   const setupReady =
     row.run_fixture ||
-    (await configurationState(c, row.research_run_id)).learningReady;
+    (await configurationState(c, row.research_run_id, row.class_id)).learningReady;
   if (!setupReady) throw new AppError("LEARNING_PACKAGE_REQUIRED", 409);
   const writable =
-    setupReady &&
+    setupReady && !!row.opens_at && !!row.closes_at &&
     row.now >= row.opens_at &&
     row.now < row.closes_at &&
     insideMeeting(row.now, row.meeting_windows) &&
@@ -494,15 +494,15 @@ export async function listLearning(
   const a = actor(identity, env);
   return transaction(db, async (c) => {
     const rows = await c.query(
-      `SELECT e.research_run_id,e.id,cl.code,e.study_group,e.is_fixture,r.is_fixture AS run_fixture,ac.is_fixture AS account_fixture,
-       cl.is_fixture AS class_fixture,cfg.fixture AS config_fixture,cfg.payload,cfg.opens_at,cfg.closes_at,
+      `SELECT e.class_id,e.research_run_id,e.id,cl.code,e.study_group,e.is_fixture,r.is_fixture AS run_fixture,ac.is_fixture AS account_fixture,
+       cl.is_fixture AS class_fixture,cfg.fixture AS config_fixture,cfg.payload,cfg.opens_at,cfg.closes_at,cfg.meeting_windows,
        pre.results,iv.fixture AS instrument_fixture,s.id AS session_id,
-       (SELECT opens_at FROM assessment_configs WHERE run_id=r.id AND phase='POST') AS post_opens,
+       (SELECT post_opens FROM class_schedules WHERE class_id=e.class_id) AS post_opens,
        (SELECT mode FROM database_environment WHERE id=1) AS mode,
        clock_timestamp() AS now
        FROM enrollments e JOIN accounts ac ON ac.id=e.account_id AND ac.enabled
        JOIN classes cl ON cl.id=e.class_id JOIN research_runs r ON r.id=e.research_run_id
-       LEFT JOIN learning_configs cfg ON cfg.run_id=r.id
+       LEFT JOIN class_learning_configs cfg ON cfg.run_id=r.id AND cfg.class_id=e.class_id
        LEFT JOIN assessment_attempts pre ON pre.enrollment_id=e.id AND pre.phase='PRE' AND pre.status<>'OPEN'
        LEFT JOIN instrument_versions iv ON iv.id=pre.instrument_id
        LEFT JOIN learning_sessions s ON s.enrollment_id=e.id
@@ -511,10 +511,10 @@ export async function listLearning(
     );
     const setup = new Map<string, boolean>();
     for (const r of rows.rows)
-      if (!r.run_fixture && !setup.has(r.research_run_id))
+      if (!r.run_fixture && !setup.has(r.class_id))
         setup.set(
-          r.research_run_id,
-          (await configurationState(c, r.research_run_id)).learningReady,
+          r.class_id,
+          (await configurationState(c, r.research_run_id, r.class_id)).learningReady,
         );
     return Promise.all(
       rows.rows.map(async (r) => {
@@ -536,7 +536,7 @@ export async function listLearning(
         )
           reason =
             "Paket pembelajaran kompatibel dan jadwal belum dikonfigurasi.";
-        else if (!r.run_fixture && !setup.get(r.research_run_id))
+        else if (!r.run_fixture && !setup.get(r.class_id))
           reason =
             "Pasangan PRE/POST, paket atau urutan jadwal belum siap; hubungi pengelola.";
         else if (!r.results || r.instrument_fixture !== r.run_fixture)
@@ -551,7 +551,7 @@ export async function listLearning(
           if (
             !reason &&
             !r.session_id &&
-            (r.now < r.opens_at ||
+            (!r.opens_at || !r.closes_at || !insideMeeting(r.now, r.meeting_windows) || r.now < r.opens_at ||
               r.now >= r.closes_at ||
               (r.post_opens && r.now >= r.post_opens))
           )
