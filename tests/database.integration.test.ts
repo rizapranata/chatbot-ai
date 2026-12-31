@@ -37,11 +37,18 @@ describe("PostgreSQL foundation", () => {
       expect(() => command(script, { APP_MODE: "RESEARCH" })).toThrow();
     }
   });
+  it("refuses readiness when the class learning schedule view is missing", async () => {
+    const definition = (await database.pool.query("SELECT pg_get_viewdef('class_learning_configs'::regclass) AS sql")).rows[0].sql;
+    await database.pool.query("DROP VIEW class_learning_configs");
+    try { await expect(verifyDatabase(database, env)).rejects.toThrow("not ready"); }
+    finally { await database.pool.query(`CREATE VIEW class_learning_configs AS ${definition}`); }
+    await expect(verifyDatabase(database, env)).resolves.toBeUndefined();
+  });
   it("enforces username, enrollment/run references, immutability of DRAFT-only status and session timestamps", async () => {
     await expect(database.pool.query("INSERT INTO accounts (username,role) VALUES ('fixture-student','STUDENT')")).rejects.toMatchObject({ code: "23505" });
     await expect(database.pool.query("INSERT INTO accounts (username,role) VALUES ('UPPERCASE','STUDENT')")).rejects.toMatchObject({ code: "23514" });
     await expect(database.pool.query("UPDATE research_runs SET status='ACTIVE' WHERE id=$1", [ids.run])).rejects.toMatchObject({ code: "23514" });
-    await expect(database.pool.query("INSERT INTO enrollments(account_id,class_id,research_run_id,study_group) VALUES ($1,$2,$3,'CONTROL')", [ids.teacher, ids.classroom, randomUUID()])).rejects.toMatchObject({ code: "23503" });
+    await expect(database.pool.query("INSERT INTO enrollments(account_id,class_id,research_run_id,study_group) VALUES ($1,$2,$3,'CONTROL')", [ids.teacher, ids.classroom, randomUUID()])).rejects.toMatchObject({ code: "55000", constraint: "class_membership_locked" });
     await expect(database.pool.query("UPDATE participation_sessions SET ended_at=now() WHERE id=$1", [ids.session])).rejects.toMatchObject({ code: "23514" });
     await expect(database.pool.query("DELETE FROM accounts WHERE id=$1", [ids.student])).rejects.toMatchObject({ code: "23503" });
   });

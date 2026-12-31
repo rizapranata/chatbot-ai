@@ -1,3 +1,4 @@
+import { seedLegacySchedules } from "./legacy-schedules";
 // Synthetic data exclusively for disposable flubot_test_* databases.
 // Non-fixture flags exercise the production configuration path, not research content.
 import { randomUUID, randomBytes } from "node:crypto";
@@ -50,6 +51,7 @@ export async function seedActivities(db: Database, env: Environment) {
   const enrollment = (await db.pool.query("SELECT id FROM enrollments WHERE account_id=$1", [student.id])).rows[0].id;
   await db.pool.query(`INSERT INTO assessment_attempts(enrollment_id,phase,instrument_id,item_order,started_at,deadline,status,results,finalized_at)
     VALUES($1,'PRE',$2,$3,'2020-01-01T01:00:00Z','2020-01-01T01:45:00Z','TIMED_OUT','{}','2020-01-01T01:45:00Z')`, [enrollment, pre, JSON.stringify(form("PRE").items.map(i => i.id))]);
+  await seedLegacySchedules(db, old.runId);
   const identity = <T extends typeof researcher>(a: T) => ({ ...a, expiresAt: "2099-01-01T00:00:00Z" });
   return { researcher: identity(researcher), teacher: identity(teacher), student: identity(student), old, pre, post, index };
 }

@@ -1,3 +1,4 @@
+import { seedLegacySchedules } from "./support/legacy-schedules";
 import { randomBytes, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
@@ -72,7 +73,7 @@ beforeAll(async()=>{
  await provisionAccount(db,env,authEnv,{username:"synthetic-teacher",password,role:"TEACHER",fixture:false});
  teacher=(await login("synthetic-teacher")).actor;
  ({runId,classId}=await provisionDevelopmentClass(db,env,{runCode:"synthetic-development",classCode:"synthetic-class",teacherAccountId:teacher.id,fixture:false}));
- for (const username of ["synthetic-student","synthetic-other"]) await provisionAccount(db,env,authEnv,{username,password,role:"STUDENT",fixture:false,classId,group:"EXPERIMENTAL"});
+ for (const username of ["synthetic-student","synthetic-other","synthetic-bad-version","synthetic-bad-pin"]) await provisionAccount(db,env,authEnv,{username,password,role:"STUDENT",fixture:false,classId,group:"EXPERIMENTAL"});
  ({actor:student,cookie}=await login("synthetic-student"));other=(await login("synthetic-other")).actor;
  enrollment=(await db.pool.query("SELECT id FROM enrollments WHERE account_id=$1",[student.id])).rows[0].id;
  dir=await mkdtemp(join(tmpdir(),"flubot-stage10b-"));process.env.MATERIAL_STORAGE_DIR=join(dir,"storage");
@@ -118,6 +119,7 @@ it("requires explicit compatible instrument, opt-in, duration and mapping",async
  const configured=await configureLearning(db,env,{runId,opensAt,closesAt,package:pack});
  expect(await configureLearning(db,env,{runId,opensAt,closesAt,package:pack})).toEqual(configured);
  await expect(configureLearning(db,env,{runId,opensAt,closesAt,package:{...pack,version:"changed"}})).rejects.toThrow();
+ await seedLegacySchedules(db,runId);
  expect((await listLearning(db,env,student))[0].reason).toContain("pretest");
 });
 it("completes a real attempt through save/navigation/submit and starts learning without key leakage",async()=>{
@@ -248,11 +250,9 @@ it("rechecks disabled identity, expired login and CONTROL membership on existing
   await expect(accessAttempt(db,env,student,pre.id)).rejects.toMatchObject({code:"NOT_FOUND"});
   expect((await listAssessments(db,env,student)).every(entry=>!entry.ready)).toBe(true);
  } finally { await db.pool.query("UPDATE accounts SET enabled=true WHERE id=$1",[student.id]); }
- await db.pool.query("UPDATE enrollments SET study_group='CONTROL' WHERE id=$1",[enrollment]);
- try {
-  await expect(accessLearning(db,env,student,a.id,command(a))).rejects.toMatchObject({code:"LEARNING_BLOCKED"});
-  await expect(enqueue(db,env,student,{sessionId:a.id,commandId:randomUUID(),revision:a.revision,message:"test"})).rejects.toMatchObject({code:"LEARNING_BLOCKED"});
- } finally { await db.pool.query("UPDATE enrollments SET study_group='EXPERIMENTAL' WHERE id=$1",[enrollment]); }
+ await expect(db.pool.query("UPDATE enrollments SET study_group='CONTROL' WHERE id=$1",[enrollment]))
+  .rejects.toMatchObject({constraint:"class_membership_locked"});
+ await expect(startLearning(db,env,control,controlEnrollment)).rejects.toMatchObject({code:"LEARNING_BLOCKED"});
  expect((await accessLearning(db,env,student,a.id)).revision).toBe(a.revision);
 });
 it("denies cross-class/run starts, attempts, sessions and retrieval",async()=>{
@@ -272,7 +272,6 @@ it("rejects a final PRE from another version and a session pinned to another lea
  // Deliberately inconsistent synthetic records test defense against imported legacy data.
  // No immutable trigger is disabled and no real participant record is involved.
  for (const suffix of ["version","pin"]) {
-  await provisionAccount(db,env,authEnv,{username:`synthetic-bad-${suffix}`,password,role:"STUDENT",fixture:false,classId,group:"EXPERIMENTAL"});
   const actor=(await login(`synthetic-bad-${suffix}`)).actor;
   const eid=(await db.pool.query("SELECT id FROM enrollments WHERE account_id=$1",[actor.id])).rows[0].id;
   const alternate=suffix==="version" ? await importInstrument(db,env,{...instrument("PRE"),code:"synthetic_alternate"}) : preId;

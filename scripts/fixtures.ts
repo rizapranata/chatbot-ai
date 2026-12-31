@@ -18,6 +18,8 @@ async function main() {
     await verifyDatabase(database, env);
     await database.db.transaction(async (tx) => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(70418001)`);
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(872110)`);
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(872111)`);
       for (const table of [
         accounts,
         researchRuns,
@@ -72,7 +74,11 @@ async function main() {
           isFixture: true,
         })
         .onConflictDoNothing({ target: classes.id });
-      await tx
+      // BEFORE INSERT guards run even for ON CONFLICT DO NOTHING. A replay
+      // must not attempt membership changes after the participation row locks it.
+      const existingEnrollment = await tx.select({ id: enrollments.id }).from(enrollments)
+        .where(sql`${enrollments.id} = ${ids.enrollment}`).limit(1);
+      if (!existingEnrollment.length) await tx
         .insert(enrollments)
         .values({
           id: ids.enrollment,

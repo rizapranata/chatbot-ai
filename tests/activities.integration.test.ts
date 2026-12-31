@@ -53,7 +53,7 @@ it("prepares classes and participants first, then saves a single research schedu
   expect((await db.pool.query("SELECT * FROM classes WHERE research_run_id=$1", [current.id])).rows).toHaveLength(2);
   await addParticipants(db, fixture.researcher, classes[0].id, { accountIds: [fixture.student.id], group: "EXPERIMENTAL" });
   await expect(addParticipants(db, fixture.researcher, classes[1].id, { accountIds: [fixture.student.id], group: "CONTROL" })).rejects.toMatchObject({ code: "CLASS_GROUP_INVALID" });
-  const value = input({ targetRunId: current.id, name: current.code });
+  const value = input({ targetRunId: current.id, classIds: [classes[0].id], expectedRevisions: { [classes[0].id]: 0 }, name: current.code });
   await expect(createActivity(db, env, fixture.researcher, { ...value, allowOwnerDraft: false })).rejects.toMatchObject({ code: "ACTIVITY_CONTENT_INVALID" });
   expect((await currentResearchSchedule(db, env, fixture.researcher))?.scheduled).toBe(false);
   const saved = await Promise.all([createActivity(db, env, fixture.researcher, value), createActivity(db, env, fixture.researcher, value)]);
@@ -84,7 +84,7 @@ it("creates new immutable configuration atomically, rebinds copies, and preserve
   expect((await db.pool.query("SELECT to_jsonb(a) AS data FROM auth_credential a ORDER BY id")).rows).toEqual(credentials);
   expect((await db.pool.query("SELECT * FROM assessment_configs WHERE run_id=$1 ORDER BY phase", [fixture.old.runId])).rows).toEqual(oldSchedules);
   const report = (await readRunReadiness(db, env, fixture.researcher)).reports.find(r => r.id === created.id)!;
-  expect(report.capabilities).toMatchObject({ assessment: true, learning: true, dialogue: true, research: false });
+  expect(report.capabilities).toMatchObject({ assessment: false, learning: false, dialogue: true, research: false });
   await expect(createActivity(db, env, fixture.researcher, { ...v, name: "Changed retry" })).rejects.toMatchObject({ code: "REVISION_CONFLICT" });
 });
 it("supports manual selection without copying optional chat or followup content", async () => {
@@ -121,6 +121,7 @@ it("connects the new activity to class, teacher and existing student while prese
   await addParticipants(db, fixture.researcher, classroom.id, { accountIds: [fixture.student.id], group: "EXPERIMENTAL" });
   expect((await classDetail(db, fixture.teacher, classroom.id)).participants).toBe(1);
   await expect(classDetail(db, { ...fixture.teacher, id: randomUUID() }, classroom.id)).rejects.toMatchObject({ status: 404 });
+  await createActivity(db, env, fixture.researcher, input({ targetRunId: created.id, name: created.name, classIds: [classroom.id], expectedRevisions: { [classroom.id]: 0 } }));
   const options = await schedules(db, env, fixture.teacher);
   expect(Array.isArray(options) && options.find(c => c.classId === classroom.id)?.configurationReady).toBe(true);
   await schedules(db, env, fixture.teacher, { classId: classroom.id, opensAt: input().post.opensAt, closesAt: input().post.closesAt });

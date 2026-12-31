@@ -1,3 +1,7 @@
+import { accountsHttp } from "../src/server/admin/http";
+import { assessmentHttp } from "../src/server/assessment/http";
+import { learningHttp } from "../src/server/learning/http";
+import type { AttemptView } from "../src/features/assessment/contracts";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, mkdir, readFile, writeFile, copyFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -149,7 +153,7 @@ it("shares research queries, class mutations, catalog, readiness and schedule pr
   enrollment = (await db.pool.query("SELECT id FROM enrollments WHERE class_id=$1", [classroom])).rows[0].id;
   await expect(addParticipants(db, admin, classroom, { accountIds: [fixture.student.id], group: "CONTROL" })).rejects.toMatchObject({ code: "CLASS_GROUP_INVALID" });
   await createActivity(db, env, admin, {
-    requestId: randomUUID(), targetRunId: runId, name: current.code, learningSourceRunId: fixture.old.runId,
+    requestId: randomUUID(), targetRunId: runId, classIds: [classroom], expectedRevisions: { [classroom]: 0 }, name: current.code, learningSourceRunId: fixture.old.runId,
     preInstrumentId: fixture.pre, postInstrumentId: fixture.post, materialIndexId: fixture.index,
     allowOwnerDraft: true, copyDialogue: true, copyFollowup: false,
     pre: { opensAt: "2035-01-01T08:00:00+07:00", closesAt: "2035-01-01T09:00:00+07:00", durationMinutes: 45 },
@@ -271,4 +275,101 @@ it("runs Admin upload, review, publication and indexing through the shared pipel
   expect((await db.pool.query("SELECT status FROM material_jobs WHERE id=$1", [indexJob])).rows[0].status).toBe("SUCCEEDED");
   for (const resource of ["documents", "drafts", "jobs", "indexes", "runs", `pdf&id=${documentId}`])
     expect((await handler(request(`/api/research/materials?resource=${resource}`))).status).toBe(200);
+});
+
+
+it("connects bootstrap login, Admin registration, class schedule, student PRE/learning/POST and consistent staff results", async () => {
+  // Uses the Admin session bootstrapped and authenticated earlier in this suite.
+  const accounts = accountsHttp(db, origin, identify);
+  async function data(response: Response) {
+    expect(response.status).toBe(200);
+    return (await response.json()).data;
+  }
+  async function login(username: string) {
+    const response = await authHandler(request("/api/auth/sign-in/username", "POST", { username, password }, ""));
+    expect(response.status).toBe(200);
+    return response.headers.getSetCookie().map(c => c.split(";")[0]).join("; ");
+  }
+  const teacher = await data(await accounts(request("/api/admin/accounts", "POST", {
+    role: "TEACHER", name: "Synthetic integration teacher", username: "s6-flow-teacher", password,
+  })));
+  const cl = await data(await classesHttp(db, origin, identify)(request("/api/class-management", "POST", {
+    name: "Synthetic integrated class", teacherAccountId: teacher.id, researchRunId: runId,
+  })));
+  const registered = await data(await accounts(request("/api/admin/accounts", "POST", {
+    role: "STUDENT", name: "Synthetic integration student", username: "s6-flow-student", password, classId: cl.id,
+  })));
+  expect((await identify(new Headers({ cookie: adminCookie })))?.id).toBe(admin.id);
+  const teacherCookie = await login("s6-flow-teacher"), studentCookie = await login("s6-flow-student");
+  const member = (await db.pool.query("SELECT id FROM enrollments WHERE account_id=$1 AND class_id=$2", [registered.id, cl.id])).rows[0].id;
+  const times = {
+    pre: { opensAt: "2035-01-01T08:00:00+07:00", closesAt: "2035-01-01T09:00:00+07:00", durationMinutes: 45 },
+    meetings: [{ opensAt: "2035-01-01T09:00:00+07:00", closesAt: "2035-01-01T10:00:00+07:00" }],
+    post: { opensAt: "2035-01-01T10:00:00+07:00", closesAt: "2035-01-01T11:00:00+07:00", durationMinutes: 45 },
+  };
+  await data(await activitiesHttp(db, env, origin, identify)(request("/api/activities", "POST", {
+    requestId: randomUUID(), targetRunId: runId, name: (await currentResearchSchedule(db, env, admin))!.code,
+    classIds: [cl.id], expectedRevisions: { [cl.id]: 0 }, learningSourceRunId: fixture.old.runId,
+    preInstrumentId: fixture.pre, postInstrumentId: fixture.post, materialIndexId: fixture.index,
+    allowOwnerDraft: true, copyDialogue: true, copyFollowup: false, ...times,
+  })));
+  const assess = assessmentHttp(db, env, origin, identify), learn = learningHttp(db, env, origin, identify);
+  expect((await assess(request("/api/assessments", "POST", { enrollmentId: member, phase: "PRE" }, studentCookie))).status).toBe(409);
+  for (const cookie of [studentCookie, teacherCookie])
+    expect((await accounts(request("/api/admin/accounts", "GET", undefined, cookie))).status).toBe(403);
+  // Advance only the domain test clock (authentication uses real time); never alter stored schedules, pins,
+  // triggers or production time. Real-time boundary/race tests live in class-schedules.
+  let time = "2035-01-01T08:01:00+07:00";
+  const originalConnect = db.pool.connect;
+  const connect = originalConnect.bind(db.pool);
+  Object.defineProperty(db.pool, "connect", { configurable: true, value: (callback?: Parameters<typeof db.pool.connect>[0]) => {
+    if (callback) return connect(callback);
+    return (async () => {
+      const client = await connect();
+      return new Proxy(client, { get(target, property) {
+        if (property === "query") return (sql: string, values?: unknown[]) => target.query(
+          typeof sql === "string" && !sql.includes("auth_session") ? sql.replaceAll("clock_timestamp()", `TIMESTAMPTZ '${time}'`) : sql, values);
+        const value = Reflect.get(target, property);
+        return typeof value === "function" ? value.bind(target) : value;
+      }});
+    })();
+  }});
+  async function complete(phase: "PRE" | "POST") {
+    let attempt: AttemptView = await data(await assess(request("/api/assessments", "POST", { enrollmentId: member, phase }, studentCookie)));
+    for (let i = 0; i < attempt.items.length; i++) {
+      if (i) attempt = await data(await assess(request(`/api/assessments?id=${attempt.id}`, "PATCH", { action: "navigate", index: i, revision: attempt.revision }, studentCookie)));
+      attempt = await data(await assess(request(`/api/assessments?id=${attempt.id}`, "PATCH", {
+        action: "save", revision: attempt.revision, itemId: attempt.items[i].id, response: { answer: "b", reason: "s", confident: true },
+      }, studentCookie)));
+    }
+    const final: AttemptView = await data(await assess(request(`/api/assessments?id=${attempt.id}`, "PATCH", { action: "submit", revision: attempt.revision }, studentCookie)));
+    expect(final.status).toBe("SUBMITTED");
+    return final.id;
+  }
+  try {
+    const pre = await complete("PRE");
+    time = "2035-01-01T09:01:00+07:00";
+    const session = await data(await learn(request("/api/learning", "POST", { enrollmentId: member }, studentCookie)));
+    await data(await learn(request(`/api/learning?id=${session.id}`, "PATCH", {
+      action: "save", commandId: randomUUID(), revision: session.revision, questionId: session.questionId,
+      evidence: { opinion: "Synthetic observation", reason: "Synthetic evidence" },
+    }, studentCookie)));
+    const release = posttestHttp(db, env, origin, identify, "schedule");
+    await data(await release(request("/api/posttest-schedules", "POST", { classId: cl.id, opensAt: times.post.opensAt, closesAt: times.post.closesAt }, teacherCookie)));
+    time = "2035-01-01T10:01:00+07:00";
+    const post = await complete("POST");
+    const teacherIdentity = (await identify(new Headers({ cookie: teacherCookie })))!;
+    const reports = await Promise.all([admin, fixture.researcher, teacherIdentity].map(actor => readMonitoring(db, actor, cl.id)));
+    for (const report of reports) {
+      expect(report.participants[0].tests.map(t => t.id).sort()).toEqual([pre, post].sort());
+      expect(report.participants[0].learning?.id).toBe(session.id);
+      expect(report.participants[0].tests.every(t => t.status === "SUBMITTED")).toBe(true);
+      expect(report.participants[0].tests).toEqual(reports[0].participants[0].tests);
+    }
+    const monitor = monitoringHttp(db, origin, identify);
+    for (const kind of ["tests", "summary", "audit"])
+      expect((await monitor(request(`/api/monitoring?classId=${cl.id}&kind=${kind}`, "GET", undefined, teacherCookie))).status).toBe(200);
+    expect((await monitor(request(`/api/monitoring?classId=${classroom}`, "GET", undefined, teacherCookie))).status).toBe(404);
+    expect((await accounts(request("/api/admin/accounts", "POST", { role: "STUDENT", name: "Too late", username: "s6-too-late", password, classId: cl.id }))).status).toBe(409);
+  } finally { Object.defineProperty(db.pool, "connect", { configurable: true, value: originalConnect }); }
 });

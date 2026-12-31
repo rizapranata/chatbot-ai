@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { parseEnvironment,requireDevelopmentDatabase } from '../src/config/env';
 import { createDatabase } from '../src/server/db/connection';
-import { fixtureIds as ids } from '../fixtures/development/foundation';
+import { fixtureIds as foundationIds } from '../fixtures/development/foundation';
 import { assessmentFixture } from '../fixtures/development/assessment';
 import { learningFixture } from '../fixtures/development/learning';
 import { importInstrument } from '../src/server/assessment/admin';
@@ -14,15 +14,23 @@ import { readMonitoring,addNote,identities,participantCode } from '../src/server
 import { monitoringHttp } from '../src/server/monitoring/http';
 import { exportCsv } from '../src/server/monitoring/export';
 import { readScopedAccount } from '../src/server/services/access';
+const ids = { ...foundationIds };
 const env=parseEnvironment(process.env);requireDevelopmentDatabase(env);
 if(!new URL(env.DATABASE_URL).pathname.startsWith('/flubot_test_'))throw new Error('Dedicated empty test database required');
 const db=createDatabase(env),actor={id:ids.teacher,role:'TEACHER' as const,username:'fixture-teacher',expiresAt:'2099-01-01T00:00:00Z'};
 const researcher={...actor,id:ids.researcher,role:'RESEARCHER' as const},student={...actor,id:ids.student,role:'STUDENT' as const};
 const other={...actor,id:randomUUID()},otherClass=randomUUID(),emptyEnrollment=randomUUID(),session=randomUUID(),origin='http://localhost:3000';
-const code=participantCode(ids.enrollment);
+let code=participantCode(ids.enrollment);
 beforeAll(async()=>{
  expect((await db.pool.query("SELECT tablename FROM pg_tables WHERE schemaname='public'")).rowCount).toBe(0);
  for(const script of ['migrate','fixtures'])execFileSync(process.execPath,['--import','tsx',`scripts/${script}.ts`],{env:process.env,stdio:'pipe'});
+ // Preserve the locked foundation fixture; prepare all new members before history.
+ const freshClass=randomUUID(),freshEnrollment=randomUUID(),freshRun=randomUUID();
+ await db.pool.query("INSERT INTO research_runs(id,code,is_fixture) VALUES($1,'monitoring-fresh',true)",[freshRun]);
+ await db.pool.query("INSERT INTO classes(id,research_run_id,teacher_account_id,code,is_fixture) VALUES($1,$2,$3,'monitoring-fresh',true)",[freshClass,freshRun,ids.teacher]);
+ await db.pool.query("INSERT INTO enrollments(id,account_id,class_id,research_run_id,study_group,is_fixture) VALUES($1,$2,$3,$4,'EXPERIMENTAL',true)",[freshEnrollment,ids.student,freshClass,freshRun]);
+ Object.assign(ids,{classroom:freshClass,enrollment:freshEnrollment,run:freshRun});
+ code=participantCode(ids.enrollment);
  await db.pool.query("INSERT INTO accounts(id,username,role,is_fixture) VALUES($1,'other-teacher','TEACHER',true)",[other.id]);
  await db.pool.query("INSERT INTO classes(id,research_run_id,teacher_account_id,code,is_fixture) VALUES($1,$2,$3,'other',true)",[otherClass,ids.run,other.id]);
  const extra=randomUUID();await db.pool.query("INSERT INTO accounts(id,username,role,is_fixture) VALUES($1,'empty-student','STUDENT',true)",[extra]);

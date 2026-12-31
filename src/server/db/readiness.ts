@@ -32,6 +32,7 @@ export async function verifyDatabase(
       to_regclass('public.assessment_configs') IS NOT NULL AND
       to_regclass('public.class_schedules') IS NOT NULL AND
       to_regclass('public.class_assessment_configs') IS NOT NULL AND
+      to_regclass('public.class_learning_configs') IS NOT NULL AND
       to_regclass('public.learning_configs') IS NOT NULL AND
       to_regclass('public.learning_sessions') IS NOT NULL AND
       to_regclass('public.learning_events') IS NOT NULL AND

@@ -1,3 +1,4 @@
+import { seedLegacySchedules } from "./support/legacy-schedules";
 import { schedules } from "../src/server/assessment/schedule";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -28,10 +29,12 @@ async function setup(duration=600,post=true,configure=true){
  await db.pool.query("INSERT INTO classes(id,research_run_id,teacher_account_id,code,is_fixture) VALUES($1,$2,$3,'fixture-class',true)",[classId,run,ids.teacher]);
  await db.pool.query("INSERT INTO enrollments(id,account_id,class_id,research_run_id,study_group,is_fixture) VALUES($1,$2,$3,$4,'EXPERIMENTAL',true)",[enrollmentId,actor.id,classId,run]);
  if(configure)for(const phase of (post?["PRE","POST"]:["PRE"]) as Phase[])await configureAssessment(db,env,{runId:run,phase,instrumentId,durationSeconds:duration,opensAt:new Date(Date.now()-10000).toISOString(),closesAt:new Date(Date.now()+3600000).toISOString()});
+ if(configure)await seedLegacySchedules(db,run);
  if(configure&&post)await release(run);
  return {enrollmentId,run};
 }
 async function release(run:string){
+ await seedLegacySchedules(db,run);
  const cfg=(await db.pool.query("SELECT cl.id,cfg.opens_at,cfg.closes_at FROM classes cl JOIN assessment_configs cfg ON cfg.run_id=cl.research_run_id AND cfg.phase='POST' WHERE cl.research_run_id=$1",[run])).rows[0];
  await schedules(db,env,{...actor,id:ids.teacher,role:'TEACHER'},{classId:cfg.id,opensAt:cfg.opens_at.toISOString(),closesAt:cfg.closes_at.toISOString()});
 }
@@ -145,6 +148,7 @@ describe("R01/R06 integration",()=>{
   await expect(configureAssessment(db,env,{...cfg,phase:"POST",allowOwnerDraft:true})).rejects.toThrow();
   await configureAssessment(db,env,{...cfg,allowOwnerDraft:true});
   await configureAssessment(db,env,{...cfg,phase:"POST",instrumentId:postId,allowOwnerDraft:true});
+  await seedLegacySchedules(db,run);
   await expect(startAttempt(db,{...env,APP_MODE:"RESEARCH"},actor,enrollmentId,"PRE")).rejects.toThrow();
   let a=await startAttempt(db,env,actor,enrollmentId,"PRE");const order=a.items.map(i=>i.id);
   expect(a.fixture).toBe(false);expect(a.instrumentStatus).toBe("DRAFT");

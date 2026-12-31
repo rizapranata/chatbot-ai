@@ -1,3 +1,4 @@
+import { seedLegacySchedules } from "./support/legacy-schedules";
 import { randomBytes, randomUUID } from "node:crypto";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
@@ -217,13 +218,16 @@ it("filters eligible class choices and keeps old endpoints and SQL moves locked 
   const member = await registerAccount(db, admin, { role: "STUDENT", name: "Synthetic", username: "lock-student", password, classId: cl.id });
   expect((await registrationOptions(db, admin)).classes.some(c => c.id === cl.id)).toBe(true);
   await db.pool.query("INSERT INTO assessment_configs(run_id,phase,instrument_id,duration_seconds,opens_at,closes_at,allow_owner_draft) SELECT $1,phase,instrument_id,duration_seconds,opens_at,closes_at,allow_owner_draft FROM assessment_configs WHERE run_id=$2 AND phase='PRE'", [runId, fixture.old.runId]);
+  await seedLegacySchedules(db,runId);
   expect((await registrationOptions(db, admin)).classes.some(c => c.id === cl.id)).toBe(false);
   await expect(db.pool.query("UPDATE assessment_configs SET opens_at=clock_timestamp()+interval '1 day',closes_at=clock_timestamp()+interval '2 days' WHERE run_id=$1", [runId])).rejects.toThrow();
+  await seedLegacySchedules(db,runId);
   expect((await registrationOptions(db, admin)).classes.some(c => c.id === cl.id)).toBe(false);
   const oldEndpoint = classesHttp(db, origin, identify, cl.id);
   expect((await oldEndpoint(request("POST", { accountIds: [fixture.student.id], group: "EXPERIMENTAL" }))).status).toBe(409);
   await expect(db.pool.query("UPDATE enrollments SET class_id=$1 WHERE account_id=$2", [other.id, member.id])).rejects.toMatchObject({ constraint: "class_membership_locked" });
   await expect(db.pool.query("DELETE FROM enrollments WHERE account_id=$1", [member.id])).rejects.toMatchObject({ constraint: "class_membership_locked" });
+  await db.pool.query("UPDATE classes SET membership_locked=true WHERE id=$1", [cl.id]);
   await expect(db.pool.query("UPDATE classes SET membership_locked=false WHERE id=$1", [cl.id])).rejects.toMatchObject({ constraint: "class_membership_locked" });
   expect((await db.pool.query("SELECT class_id FROM enrollments WHERE account_id=$1", [member.id])).rows[0].class_id).toBe(cl.id);
 });

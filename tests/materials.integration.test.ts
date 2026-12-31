@@ -1,3 +1,4 @@
+import { seedLegacySchedules } from "./support/legacy-schedules";
 import {beforeAll,afterAll,describe,it,expect} from "vitest";
 import {execFileSync} from "node:child_process";
 import {mkdtemp,writeFile,readFile,rm} from "node:fs/promises";
@@ -59,6 +60,7 @@ describe('AC16/AC17 private retrieval',()=>{
   const pack=assessmentFixture(),instrument=await importInstrument(db,env,pack),results=score(pack,Object.fromEntries(pack.items.map(i=>[i.id,{answer:'a',reason:'r',confident:true}])),'v2');
   await db.pool.query("INSERT INTO assessment_attempts(enrollment_id,phase,instrument_id,item_order,responses,started_at,deadline,status,results,finalized_at) VALUES($1,'PRE',$2,$3,'{}',now()-interval '2 minutes',now()-interval '1 minute','SUBMITTED',$4,now())",[fixtureIds.enrollment,instrument,JSON.stringify(pack.items.map(i=>i.id)),JSON.stringify(results)]);
   await configureLearningFixture(db,env,{runId:fixtureIds.run,fixture:true,opensAt:new Date(Date.now()-1000).toISOString(),closesAt:new Date(Date.now()+10000).toISOString()});
+  await seedLegacySchedules(db,fixtureIds.run);
   const student={...actor,id:fixtureIds.student,role:'STUDENT' as const};await startLearning(db,env,student,fixtureIds.enrollment);
   expect((await searchMaterials(db,env,student,{...query,stage:'REFLECTION'},fake)).status).toBe('NO_MATCH');
   await expect(searchMaterials(db,env,student,query,fake)).rejects.toMatchObject({code:'FORBIDDEN'});

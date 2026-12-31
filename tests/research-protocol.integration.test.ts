@@ -1,3 +1,4 @@
+import { seedLegacySchedules } from "./support/legacy-schedules";
 // SYNTHETIC protocol verification, not validation of research materials.
 import { randomBytes, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -56,6 +57,7 @@ beforeAll(async()=>{
   const f=learningFixture();await configureLearning(db,env,{runId,opensAt:"2031-01-02T08:00:00+07:00",closesAt:"2031-01-03T08:20:00+07:00",
     meetingWindows:[{opensAt:"2031-01-02T08:00:00+07:00",closesAt:"2031-01-02T09:30:00+07:00"},{opensAt:"2031-01-03T08:00:00+07:00",closesAt:"2031-01-03T08:20:00+07:00"}],
     package:{...f,fixture:false,version:"SYNTHETIC-protocol",evaluator:"UNAVAILABLE",reviewReference:"SYNTHETIC ONLY",prompts:Object.fromEntries(["HYDROSTATIC","PASCAL","ARCHIMEDES"].flatMap(c=>["ORIENTATION","REFLECTION"].map(s=>[`${c}:shared:${s}:0`,"SYNTHETIC prompt"])))}});
+  await seedLegacySchedules(db,runId);
 });
 afterAll(async()=>{await db.pool.end();});
 it("pins the new protocol without converting legacy runs and rejects control enrollment",async()=>{

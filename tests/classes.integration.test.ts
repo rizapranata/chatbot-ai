@@ -1,3 +1,4 @@
+import { seedLegacySchedules } from "./support/legacy-schedules";
 import { randomUUID, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { beforeAll, afterAll, describe, it, expect } from "vitest";
@@ -83,10 +84,11 @@ describe('Kelola Kelas isolated database',()=>{
  });
  it('keeps server schedule and pretest prerequisites; old attempts survive repeated additions',async()=>{
   const enrollment=(await db.pool.query('SELECT id FROM enrollments WHERE account_id=$1 AND class_id=$2',[student.id,classroom])).rows[0].id;
-  expect((await listAssessments(db,env,student)).find(e=>e.enrollmentId===enrollment&&e.phase==='PRE')?.reason).toBe('Pretest belum dibuka.');
+  expect((await listAssessments(db,env,student)).find(e=>e.enrollmentId===enrollment&&e.phase==='PRE')?.reason).toBe('Kelas belum dijadwalkan untuk tes ini.');
   await expect(startAttempt(db,env,student,enrollment,'PRE')).rejects.toMatchObject({code:'ASSESSMENT_BLOCKED'});
   const config={runId:run,instrumentId:instrument,durationSeconds:120,opensAt:new Date(Date.now()-1000).toISOString(),closesAt:new Date(Date.now()+3600000).toISOString()};
   for(const phase of ['PRE','POST'])await configureAssessment(db,env,{...config,phase});
+  await seedLegacySchedules(db,run);
   await schedules(db,env,teacher,{classId:classroom,opensAt:config.opensAt,closesAt:config.closesAt});
   expect((await listAssessments(db,env,student)).find(e=>e.enrollmentId===enrollment&&e.phase==='POST')?.reason).toBe('Selesaikan pretest terlebih dahulu.');
   await expect(startAttempt(db,env,student,enrollment,'POST')).rejects.toMatchObject({code:'ASSESSMENT_BLOCKED'});
@@ -112,6 +114,7 @@ describe('Kelola Kelas isolated database',()=>{
   const closedEnrollment=(await db.pool.query('SELECT id FROM enrollments WHERE class_id=$1',[closedClass.id])).rows[0].id;
   await configureAssessment(db,env,{...config,runId:closedRun,phase:'PRE',opensAt:new Date(Date.now()-7200000).toISOString(),closesAt:new Date(Date.now()-3600000).toISOString()});
   await configureAssessment(db,env,{...config,runId:closedRun,phase:'POST'});
+  await seedLegacySchedules(db,closedRun);
   await db.pool.query("INSERT INTO assessment_attempts(enrollment_id,phase,instrument_id,item_order,started_at,deadline,status,results,finalized_at) SELECT $1,phase,instrument_id,item_order,started_at,deadline,status,results,finalized_at FROM assessment_attempts WHERE id=$2",[closedEnrollment,pre.id]);
   const entries=await listAssessments(db,env,student);
   expect(entries.find(e=>e.enrollmentId===closedEnrollment&&e.phase==='POST')?.reason).toBe('Guru belum membuka jadwal posttest.');

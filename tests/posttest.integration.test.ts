@@ -1,3 +1,4 @@
+import { seedLegacySchedules } from "./support/legacy-schedules";
 import {beforeAll,afterAll,describe,it,expect} from 'vitest';
 import {randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
@@ -44,6 +45,7 @@ async function setup(){
  for(const phase of ['PRE','POST'])await configureAssessment(db,env,{...config,phase});
  const pack=assessmentFixture();
  await db.pool.query("INSERT INTO assessment_attempts(enrollment_id,phase,instrument_id,item_order,started_at,deadline,status,results,finalized_at) VALUES($1,'PRE',$2,$3,now()-interval '2 minutes',now()-interval '1 minute','SUBMITTED',$4,now()-interval '1 minute')",[enrollmentId,instrumentId,JSON.stringify(pack.items.map(i=>i.id)),JSON.stringify(score(pack,{},'v2'))]);
+ await seedLegacySchedules(db,run);
  return {run,classId,enrollmentId,release:{classId,opensAt:config.opensAt,closesAt:config.closesAt}};
 }
 async function submitPost(s:Awaited<ReturnType<typeof setup>>,confident=true){
