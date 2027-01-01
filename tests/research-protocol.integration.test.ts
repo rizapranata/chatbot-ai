@@ -84,9 +84,15 @@ it("resumes P3 without exposing the overnight interval or resetting evidence",as
   clock="2031-01-02T19:00:00+07:00";expect((await accessLearning(db,env,student,l.id)).writable).toBe(false);
   clock="2031-01-03T08:01:00+07:00";const resumed=await accessLearning(db,env,student,l.id);expect(resumed.writable).toBe(true);expect(resumed.draft).toEqual(l.draft);expect(resumed.revision).toBe(l.revision);
 });
-it("allows scheduled POST without mastery but blocks student results and keys",async()=>{
+it("allows scheduled POST and shows concept progress without assessment keys",async()=>{
   clock="2031-01-03T08:21:00+07:00";
   await schedules(db,env,teacher,{classId,opensAt:"2031-01-03T08:20:00+07:00",closesAt:"2031-01-03T10:00:00+07:00"});
   post=await startAttempt(db,env,student,enrollment,"POST");expect(post.treatmentComplete).toBe(false);
-  post=await fill(post);await expect(posttestOutcome(db,env,student,post.id)).rejects.toMatchObject({code:"FORBIDDEN"});
+  post=await fill(post);
+  expect(post.resultsRestricted).toBe(false);
+  const outcome=await posttestOutcome(db,env,student,post.id);
+  expect(outcome.concepts).toHaveLength(3);
+  expect(outcome.concepts.every(c=>c.preCategory && c.postCategory)).toBe(true);
+  expect(outcome.discussions).toEqual([]);
+  expect(outcome.discussionStatus).toBe("RESTRICTED");
 });

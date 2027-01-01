@@ -1,6 +1,7 @@
 "use client";
 import { assessmentAction, assessmentCompletion } from "../presentation";
 import { PosttestResult } from "./posttest-result";
+import { AnswerReview } from "./answer-review";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -91,6 +92,7 @@ function AssessmentSession({
     null,
   );
   const lock = useRef(false),
+    reviewShown = useRef(false),
     editVersion = useRef(0),
     focusRef = useRef<HTMLHeadingElement>(null);
   function editDraft(patch: Partial<TierResponse>) {
@@ -294,6 +296,17 @@ function AssessmentSession({
     }, 350);
     return () => clearTimeout(timer);
   }, [attempt, current, dirty, busy, paused, draft, mutate, tick]);
+  useEffect(() => {
+    if (attempt?.status === "OPEN" && attempt.phase === "PRE" &&
+      !followup && attempt.items.length > 0 && !dirty && !busy && !paused &&
+      !reviewShown.current && attempt.items.every(item => complete(attempt.responses[item.id]))) {
+      reviewShown.current = true;
+      setConfirm(true);
+    }
+  }, [attempt, followup, dirty, busy, paused]);
+  useEffect(() => {
+    if (confirm) focusRef.current?.focus();
+  }, [confirm]);
   if (!attempt)
     return (
       <>
@@ -344,8 +357,10 @@ function AssessmentSession({
   if (attempt.status !== "OPEN")
     return (
       <>
-        <h1>{completion.title}</h1>
-        <p>{completion.description}</p>
+        {(attempt.phase !== "POST" || attempt.resultsRestricted || followup) && <>
+          <h1>{completion.title}</h1>
+          <p>{completion.description}</p>
+        </>}
         {attempt.resultsRestricted ? (
           <p>{completion.restricted}</p>
         ) : followup ? (
@@ -378,10 +393,10 @@ function AssessmentSession({
       <div className="test-top">
         <div>
           <p className="eyebrow">
-            {attempt.phase === "PRE" ? "Diagnosis awal" : "Posttest"}
+            {confirm ? "Tinjau jawaban" : attempt.phase === "PRE" ? "Diagnosis awal" : "Posttest"}
           </p>
-          <h1>
-            {followup ? "Evaluasi tindak lanjut · dua butir" : "Tes three-tier"}
+          <h1 ref={confirm ? focusRef : undefined} tabIndex={-1}>
+            {confirm ? "Siap mengumpulkan?" : followup ? "Evaluasi tindak lanjut · dua butir" : "Tes three-tier"}
           </h1>
         </div>
         <div>
@@ -392,6 +407,7 @@ function AssessmentSession({
           <small>Waktu mengikuti server.</small>
         </div>
       </div>
+      {confirm && <p className="learning-intro">Periksa kelengkapan sebelum mengakhiri tes. Jawaban tidak dinilai di layar ini.</p>}
       <p className="dash-badge">
         {attempt.fixture
           ? "FIXTURE SINTETIS · BUKAN INSTRUMEN PENELITIAN"
@@ -430,17 +446,15 @@ function AssessmentSession({
             ? "Perubahan belum tersimpan."
             : ack || "Menampilkan jawaban yang tercatat di server."}
       </p>
-      <div className="test-layout">
+      {confirm ? <AnswerReview attempt={attempt} blocked={busy || dirty || paused || seconds === 0}
+        onNavigate={index => void mutate({ action: "navigate", revision: attempt.revision, index })}
+        onSubmit={() => void mutate({ action: "submit", revision: attempt.revision })}
+        onBack={() => { setConfirm(false); setTimeout(() => focusRef.current?.focus(), 0); }}
+      /> : <div className="test-layout">
         <section className="dash-panel">
           <h2 ref={focusRef} tabIndex={-1}>
             Butir {attempt.currentIndex + 1} dari {attempt.items.length}
           </h2>
-          {current.sourceNumber && (
-            <p>
-              Nomor sumber: {current.sourceNumber}. Nomor rujukan dalam soal
-              mengikuti nomor sumber, bukan posisi navigator.
-            </p>
-          )}
           {current.reference && (
             <aside className="status-detail" aria-label="Konteks soal rujukan">
               <p>Soal sumber nomor {current.reference.sourceNumber}</p>
@@ -562,31 +576,10 @@ function AssessmentSession({
             }
             onClick={() => setConfirm(true)}
           >
-            Kumpulkan jawaban
+            Tinjau jawaban
           </button>
-          {confirm && (
-            <div className="status-detail">
-              <p>Setelah dikumpulkan, jawaban tidak dapat diubah. Lanjutkan?</p>
-              <button
-                className="dash-button"
-                disabled={busy}
-                onClick={() =>
-                  void mutate({ action: "submit", revision: attempt.revision })
-                }
-              >
-                Ya, kumpulkan
-              </button>
-              <button
-                className="dash-button"
-                disabled={busy}
-                onClick={() => setConfirm(false)}
-              >
-                Kembali meninjau
-              </button>
-            </div>
-          )}
         </aside>
-      </div>
+      </div>}
     </>
   );
 }

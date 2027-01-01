@@ -179,7 +179,8 @@ it("shares monitoring identities, emergency notes and exports without giving tea
     for (const kind of ["view", "tests", "summary", "audit", "roster", "identities"])
       expect((await handler(request(`/api/monitoring?classId=${classroom}&kind=${kind}`))).status).toBe(200);
   }
-  await expect(participantRoster(db, fixture.teacher, classroom)).rejects.toMatchObject({ status: 403 });
+  expect((await participantRoster(db, fixture.teacher, classroom))[0]).toMatchObject({ code, name: "Synthetic Participant" });
+  await expect(participantRoster(db, { ...fixture.teacher, id: randomUUID() }, classroom)).rejects.toMatchObject({ status: 404 });
   await expect(identities(db, fixture.teacher, classroom)).rejects.toMatchObject({ status: 403 });
   await expect(addNote(db, fixture.teacher, { classId: classroom, code, commandId: randomUUID(), kind: "CONCEPT_ASSISTANCE", body: "Synthetic" })).rejects.toMatchObject({ status: 403 });
   const stranger = { ...fixture.teacher, id: randomUUID() };

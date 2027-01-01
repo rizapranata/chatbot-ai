@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
-import { SessionDetail, participantLabel, learningStatus, type ParticipantName } from "./session-detail";
+import { SessionDetail, participantLabel, type ParticipantName } from "./session-detail";
 import { downloadMonitoring, type ExportKind } from "./download";
-import { TestSummary, posttestPrerequisite } from "./test-summary";
+import { ParticipantResults } from "./participant-results";
 import { useEffect, useRef, useState } from "react";
 import type { Monitoring } from "@/server/monitoring/service";
 type Classroom = { id: string; code: string; runCode: string };
@@ -60,7 +60,7 @@ export function MonitoringPanel({
       if (!response.ok) throw new Error(json.error?.message ?? "Gagal memuat progres peserta.");
       return json.data;
     }
-    Promise.all([read("view"), researcher ? read("roster") : Promise.resolve([])]).then(([next, names]) => {
+    Promise.all([read("view"), read("roster")]).then(([next, names]) => {
       if (active) { setData(next); setRoster(names); }
     }).catch(e => { if (active) setError(e instanceof Error ? e.message : "Gagal memuat progres peserta."); });
     return () => { active = false; };
@@ -97,7 +97,7 @@ export function MonitoringPanel({
 
   async function load() {
     const [next, names]: [Monitoring, ParticipantName[]] = await Promise.all([
-      api("view"), researcher && view === "sessions" ? api("roster") : Promise.resolve([]),
+      api("view"), view !== "resources" ? api("roster") : Promise.resolve([]),
     ]);
     setData(next);
     setRoster(names);
@@ -118,7 +118,7 @@ export function MonitoringPanel({
         <p>Hasil menggunakan kategori pemahaman, bukan nilai rapor 0–100. Paham konsep berarti jawaban dan alasan benar serta siswa yakin.</p>
         <p>Akses posttest mengikuti jadwal kelas dan kesiapan tes; belajar yang belum selesai tidak menghalanginya.</p>
       </>}
-      {!researcher && <p>Pilih peserta untuk melihat hasil dan aktivitas belajarnya. Kode peserta tersedia di setiap baris; nama pribadi hanya dapat diakses peneliti.</p>}
+      {!researcher && <p>Pilih nama siswa untuk melihat hasil dan aktivitas belajarnya. Jika nama belum diisi, nama akun digunakan.</p>}
       {!classrooms.length && <p>Belum ada kelas dalam cakupan Anda.</p>}
       <label>
         Kelas{" "}
@@ -228,62 +228,12 @@ export function MonitoringPanel({
             }}
           />
           </details>}
-          {(view === "all" || view === "participants") && <div style={{ overflowX: "auto" }}>
-            <table>
-              <caption>Hasil tes peserta · pilih peserta untuk melihat detail</caption>
-              <thead>
-                <tr>
-                  <th>Peserta</th>
-                  {researcher && <th>Kelompok</th>}
-                  <th>Pretest</th><th>Posttest</th><th>Prasyarat posttest</th>
-                  <th>Belajar</th>
-                  {researcher && <th>Kelengkapan</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {data.participants.map((p) => (
-                  <tr key={p.code}>
-                    <td>
-                      <button
-                        aria-expanded={code === p.code}
-                        aria-controls={view === "all" ? "participant-activity" : undefined}
-                        disabled={busy}
-                        onClick={() => {
-                          setCode(p.code);
-                          setKind("TECHNICAL");
-                          setBody("");
-                          setName("");
-                        }}
-                      >
-                        {researcher ? p.code : labelFor(p.code)}
-                      </button>
-                      {!researcher && <details><summary>Kode peserta</summary><small style={{ overflowWrap: "anywhere" }}>{p.code}</small></details>}
-                      {researcher && p.fixture && <small> Fixture</small>}
-                    </td>
-                    {researcher && <td>{p.group}</td>}
-                    <td><TestSummary compact={!researcher} test={p.tests.find(t => t.phase === "PRE")} /></td>
-                    <td><TestSummary compact={!researcher} test={p.tests.find(t => t.phase === "POST")} /></td>
-                    <td>{posttestPrerequisite(p.tests)}</td>
-                    <td>
-                      {learningStatus(p.learning)}
-                    </td>
-                    {researcher && <td>
-                      {p.flags.analysis_eligible
-                        ? "Pre/post lengkap"
-                        : "Pre/post belum lengkap"}
-                      <br />
-                      Perlakuan:{" "}
-                      {p.flags.treatment_complete === null
-                        ? "Belum ada snapshot"
-                        : p.flags.treatment_complete
-                          ? "Lengkap"
-                          : "Belum lengkap"}
-                    </td>}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>}
+          {(view === "all" || view === "participants") && <ParticipantResults
+            key={classId} participants={data.participants} roster={roster} busy={busy}
+            selected={code} researcher={researcher} onSelect={value => {
+              setCode(value); setKind("TECHNICAL"); setBody(""); setName("");
+              if (view === "all") setTimeout(() => document.getElementById("participant-activity")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+            }} />}
           {view === "sessions" && !embedded && data.participants.length > 0 && <label>Peserta{" "}<select value={code} disabled={busy} onChange={e => {
             setCode(e.target.value); setBody(""); setKind("TECHNICAL");
           }}>{data.participants.map(p => <option key={p.code} value={p.code}>{labelFor(p.code)}</option>)}</select></label>}
@@ -441,6 +391,7 @@ export function MonitoringPanel({
                     void run(async () => {
                       setLinks(await api("identities", "PUT", { code, name }));
                       setName("");
+                      setRoster(await api("roster"));
                       setNotice("Identitas penghubung tersimpan.");
                     });
                   }}

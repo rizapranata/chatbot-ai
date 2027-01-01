@@ -83,7 +83,8 @@ describe('stage9 posttest and separate followup',()=>{
  it('missing content waits, cross participant denied, immutable primary result never replaced',async()=>{
   const s=await setup(),post=await submitPost(s);const result=await posttestOutcome(db,env,actor,post.id);
   expect(result.discussionStatus).toBe('WAITING_CONTENT');expect(result.concepts.every(c=>c.status==='WAITING_CONTENT')).toBe(true);
-  expect(JSON.stringify(result)).not.toMatch(/"category"|"key"|MSC|\bLK\b/);
+  expect(JSON.stringify(result)).not.toMatch(/"key"|"subtype"/);
+  expect(result.concepts[0]).toMatchObject({preCategory:"LK",postCategory:"MSC"});
   await expect(startFollowup(db,env,actor,post.id,'HYDROSTATIC')).rejects.toMatchObject({code:'ASSESSMENT_BLOCKED'});
   await expect(posttestOutcome(db,env,{...actor,id:ids.teacher},post.id)).rejects.toMatchObject({code:'NOT_FOUND'});
   await expect(db.pool.query("UPDATE assessment_attempts SET results='{}',revision=revision+1 WHERE id=$1",[post.id])).rejects.toThrow();

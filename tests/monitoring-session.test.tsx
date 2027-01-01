@@ -41,10 +41,19 @@ describe("readable monitoring", () => {
 });
 describe("researcher participant roster", () => {
   const actor = { id: "researcher", role: "RESEARCHER" as const, username: "researcher", expiresAt: "2099-01-01T00:00:00Z" };
-  it("rejects teachers before accessing identities", async () => {
-    const connect = vi.fn();
-    await expect(participantRoster({ pool: { connect } } as unknown as Database, { ...actor, role: "TEACHER" }, "class")).rejects.toMatchObject({ status: 403 });
-    expect(connect).not.toHaveBeenCalled();
+  it("rejects a teacher outside the class before loading names", async () => {
+    const query = vi.fn().mockResolvedValueOnce({ rows: [] });
+    const release = vi.fn();
+    const db = { pool: { connect: async () => ({ query, release }) } } as unknown as Database;
+    await expect(participantRoster(db, { ...actor, role: "TEACHER" }, "00000000-0000-4000-8000-000000000001")).rejects.toMatchObject({ status: 404 });
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0][1][1]).toBe(false);
+    expect(release).toHaveBeenCalled();
+  });
+  it("allows a teacher to read names in their assigned class", async () => {
+    const query = vi.fn().mockResolvedValueOnce({ rows: [{ id: "class" }] }).mockResolvedValueOnce({ rows: [{ id: "enrollment", name: "Siswa Contoh", username: "siswa" }] });
+    const db = { pool: { connect: async () => ({ query, release: vi.fn() }) } } as unknown as Database;
+    expect(await participantRoster(db, { ...actor, role: "TEACHER" }, "00000000-0000-4000-8000-000000000001")).toEqual([{ code: "P-enrollment", name: "Siswa Contoh", username: "siswa" }]);
   });
   it("checks class existence and returns the scoped roster separately", async () => {
     const query = vi.fn().mockResolvedValueOnce({ rows: [{ id: "class" }], rowCount: 1 }).mockResolvedValueOnce({ rows: [{ id: "enrollment", name: null, username: "student" }] });

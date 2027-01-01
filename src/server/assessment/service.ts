@@ -159,7 +159,7 @@ export function view(row: Row, time: Date): AttemptView {
     fixture: row.payload.fixture,
     instrumentStatus: row.payload.status,
     validationBasis: validationBasis(row.payload.validation),
-    resultsRestricted: approvedProtocol(row.protocol_version),
+    resultsRestricted: row.phase === "PRE" && approvedProtocol(row.protocol_version),
     // Never serialize key, correct flags, categories, subtypes, private results or validation metadata.
     items: open
       ? row.item_order.map((id) => {
@@ -507,7 +507,7 @@ export async function listAssessments(
       enrollmentId: r.enrollment_id,
       classCode: r.class_code,
       runCode: r.run_code,
-      resultsRestricted: approvedProtocol(r.protocol_version),
+      resultsRestricted: r.phase === "PRE" && approvedProtocol(r.protocol_version),
       phase: r.phase,
       attemptId: r.attempt_id,
       status: r.status,

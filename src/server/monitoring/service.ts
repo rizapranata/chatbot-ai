@@ -368,7 +368,6 @@ export async function addNote(
 // Display identities stay separate from the pseudonymized monitoring exports.
 export async function participantRoster(db: Database, identity: Identity | null, classId: string) {
   const actor = staff(identity);
-  if (!canManageResearch(actor.role)) throw new AppError("FORBIDDEN", 403);
   const c = await db.pool.connect();
   try {
     await classroom(c, actor, classId);

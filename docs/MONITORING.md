@@ -27,10 +27,13 @@ command ID sama tidak menggandakan record. Catatan tidak mengubah pembelajaran.
 Peneliti dapat mencatat observasi bantuan konsep darurat; flag bantuan tetap
 menyertai peserta tanpa mengeluarkannya dari analisis secara otomatis.
 
-Peneliti saja dapat membuka/mengisi penghubung nama–kode. Nama tidak ditebak dari
-username. Kode `P-<UUID enrollment>` stabil untuk satu peserta dalam satu run;
-peserta pada run berbeda mempunyai kode berbeda. Endpoint akun tidak lagi
-mengungkap username siswa kepada guru. Isi percakapan/catatan tetap dipertahankan
+Admin/peneliti dapat mengelola penghubung nama–kode. Sesuai permintaan pemilik,
+guru dapat membaca nama dan username peserta melalui roster kelas yang diampunya;
+kelas di luar cakupannya tetap ditolak. Tabel Hasil & Peserta memakai nama yang
+tersimpan, atau username jika nama belum diisi, dengan pencarian dan filter status.
+Nama tidak ditebak dari username. Kode `P-<UUID enrollment>` tetap digunakan pada
+ekspor dan stabil untuk satu peserta dalam satu run; peserta pada run berbeda
+mempunyai kode berbeda. Isi percakapan/catatan tetap dipertahankan
 sebagai bukti; jangan menulis nama atau informasi pribadi di teks bebas.
 
 ## Kontrak ekspor

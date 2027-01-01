@@ -35,7 +35,6 @@ async function ownedPost(c: PoolClient, id: string, actor: Identity) {
     )
   ).rows[0];
   if (!row) throw new AppError("NOT_FOUND", 404);
-  if (approvedProtocol(row.protocol_version)) throw new AppError("FORBIDDEN", 403);
   if (row.status === "OPEN") throw new AppError("ASSESSMENT_BLOCKED", 409);
   return row as Row & { research_run_id: string };
 }
@@ -62,6 +61,11 @@ export async function posttestOutcome(
     await mode(c, env);
     const row = await ownedPost(c, id, actor),
       p = await content(c, row);
+    const pre = (await c.query<{ results: Results }>(
+      "SELECT results FROM assessment_attempts WHERE enrollment_id=$1 AND phase='PRE' AND status<>'OPEN'",
+      [row.enrollment_id],
+    )).rows[0]?.results;
+    const restrictedDiscussion = approvedProtocol(row.protocol_version);
     const attempts = (
       await c.query(
         "SELECT id,concept,status,results FROM followup_attempts WHERE posttest_id=$1",
@@ -79,11 +83,11 @@ export async function posttestOutcome(
         correctThreeTier: row.results!.items.filter((i) => i.category === "SC")
           .length,
       },
-      discussionStatus: p?.payload.discussions.length
+      discussionStatus: restrictedDiscussion ? "RESTRICTED" : p?.payload.discussions.length
         ? "AVAILABLE"
         : "WAITING_CONTENT",
       discussions:
-        p?.payload.discussions.map((d) => {
+        (!restrictedDiscussion ? p?.payload.discussions : [])?.map((d) => {
           const i = row.payload.items.find((i) => i.id === d.itemId)!;
           return {
             prompt: i.prompt,
@@ -110,6 +114,8 @@ export async function posttestOutcome(
         return {
           concept,
           title: conceptNames[concept],
+          preCategory: pre?.concepts.find(v => v.concept === concept)?.category ?? null,
+          postCategory: category ?? null,
           activity:
             category === "MSC"
               ? "Tindak lanjut alternatif"

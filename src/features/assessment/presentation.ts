@@ -2,6 +2,10 @@ import type { AssessmentEntry, AttemptView } from "./contracts";
 
 export function assessmentAction(entry: AssessmentEntry, now: number) {
   const expired = !!entry.closesAt && now >= Date.parse(entry.closesAt);
+  if (entry.phase === "POST" && entry.attemptId && !entry.resultsRestricted &&
+    (entry.status === "SUBMITTED" || entry.status === "TIMED_OUT")) {
+    return { disabled: false, label: "Lihat hasil & tindak lanjut", description: "Hasil posttest tersimpan." };
+  }
   if (expired || entry.status === "TIMED_OUT") {
     return {
       disabled: true,

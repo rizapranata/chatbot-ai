@@ -1170,6 +1170,27 @@ svg.nav-icon {
   background: #e9f3ee;
   border-color: #166b60;
 }
+.answer-review-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+.answer-review-grid .dash-button {
+  justify-content: center;
+  min-width: 0;
+  padding: 12px;
+  font-weight: 500;
+}
+.answer-review-footer {
+  border-top: 1px solid #dce5e5;
+  margin-top: 28px;
+  padding-top: 16px;
+}
+@media (max-width: 540px) {
+  .answer-review-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 .dashboard button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
@@ -3036,3 +3057,57 @@ svg.nav-icon {
 .admin-shortcut:focus-visible, .admin-workflow-step:focus-visible { outline: 3px solid #479884; outline-offset: 3px; }
 @media (max-width: 1100px) { .class-manager .admin-workflow { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .admin-shortcut-grid { grid-template-columns: 1fr; } .admin-shortcut { padding: 14px; gap: 10px; } .admin-workflow-step { padding: 10px; gap: 8px; } }
+
+.concept-results-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 36px;
+}
+.concept-results-grid .dash-panel { margin: 0; }
+.concept-comparison, .concept-comparison-part {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+.concept-comparison { margin: 32px 0; }
+.concept-comparison-part > div { display: grid; justify-items: center; gap: 6px; }
+.concept-comparison small { color: #62777d; }
+.concept-badge { display: inline-block; padding: 9px 12px; border-radius: 10px; font-weight: 700; background: #edf1f2; }
+.concept-sc { color: #236b5e; background: #e8f3ee; }
+.concept-msc { color: #99501d; background: #fff0df; }
+.concept-lk { color: #6d54a4; background: #eee9fa; }
+.concept-description { color: #62777d; line-height: 1.7; }
+.dashboard .concept-legend { padding: 24px; margin-top: 32px; background: #eaf3f5; border-radius: 16px; color: #3d6471; }
+.concept-remediation summary.dash-button { cursor: pointer; background: #166b60; color: white; }
+@media (max-width: 1100px) {
+  .concept-results-grid { grid-template-columns: 1fr; }
+}
+
+.participant-results { margin-top: 24px; }
+.participant-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }
+.participant-summary > div { display: grid; gap: 4px; padding: 18px; border: 1px solid #dce5e5; border-radius: 14px; background: #f4f8f7; }
+.participant-summary strong { font-size: 1.6rem; }
+.participant-summary span { color: #536c72; }
+.participant-filters { display: flex; flex-wrap: wrap; gap: 16px; }
+.participant-filters label { display: grid; gap: 8px; flex: 1 1 240px; font-weight: 600; }
+.participant-filters input, .participant-filters select { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #c8d9d9; border-radius: 10px; background: white; color: inherit; font: inherit; }
+.participant-table-wrap { overflow-x: auto; border: 1px solid #dce5e5; border-radius: 14px; }
+.participant-table { width: 100%; min-width: 850px; border-collapse: collapse; }
+.participant-table caption { padding: 16px; text-align: left; font-weight: 600; }
+.participant-table thead { background: #eef5f3; }
+.participant-table th, .participant-table td { padding: 18px 16px; text-align: left; vertical-align: top; }
+.participant-table tbody tr + tr { border-top: 1px solid #dce5e5; }
+.participant-table tbody tr:hover, .participant-table .is-selected { background: #f3f8f6; }
+.participant-table th[scope="row"] { min-width: 180px; }
+.participant-table th small { display: block; color: #62777d; font-weight: 400; margin-top: 6px; }
+.participant-table td { min-width: 150px; }
+.participant-table td p:first-child { margin-top: 0; }
+.participant-access { display: block; max-width: 240px; color: #536c72; line-height: 1.6; }
+.participant-table button { white-space: nowrap; }
+@media (max-width: 540px) {
+  .participant-summary { gap: 8px; }
+  .participant-summary > div { padding: 12px; }
+  .participant-summary span { font-size: .8rem; }
+}

@@ -56,8 +56,15 @@ tersedia, bukan diisi dengan tebakan.
 5. Siswa membuka `/siswa/tes` pada jadwal tersebut. Posttest belum bisa dimulai
    sebelum guru/peneliti menetapkan pembukaan kelas, termasuk pada konfigurasi POST
    lama. Attempt yang sudah dibuat tetap bisa diakses sesuai deadline tersimpan.
-6. Setelah submit/deadline, siswa melihat ringkasan hasil, catatan kelengkapan
-   perlakuan, status pembahasan dan kegiatan berikutnya.
+6. Setelah submit/deadline, siswa melihat halaman Perkembangan Konsep dengan
+   perbandingan kategori PRETEST → POSTTEST pada tiga konsep. SC menampilkan
+   kegiatan selesai, LK penguatan bersama guru, dan MSC remediasi ulang jika
+   paket alternatif tersedia. Bahan yang belum tersedia ditandai menunggu.
+   Hasil tetap bisa dibuka setelah jadwal tutup, termasuk attempt yang timeout.
+   Sesuai permintaan pemilik pada 31 Desember 2026, ringkasan kategori POST juga
+   tersedia untuk protokol penelitian; pembatasan hasil PRE mandiri dan kunci
+   jawaban/pembahasan protokol penelitian tetap berlaku. Hasil utama tidak diubah
+   oleh tindak lanjut. Data PRE yang tidak tersedia ditampilkan apa adanya.
 
 Snapshot `treatment_snapshot.treatment_complete` diambil **saat mulai posttest**.
 Nilai true mensyaratkan aktivitas selesai dan seluruh penyelidikan yang diwajibkan

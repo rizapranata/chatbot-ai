@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { posttestOutcome } from "@/server/assessment/posttest";
+import { ConceptComparison } from "./concept-comparison";
 type Outcome = Awaited<ReturnType<typeof posttestOutcome>>;
 export function PosttestResult({ id }: { id: string }) {
   const router = useRouter();
@@ -69,70 +70,44 @@ export function PosttestResult({ id }: { id: string }) {
         </p>
       )}
       {!data && !error && <p role="status">Memuat hasil…</p>}
-      {data && (
+      {data && <PosttestOutcome data={data} id={id} busy={busy} start={start} />}
+    </section>
+  );
+}
+
+export function PosttestOutcome({ data, id, busy, start }: {
+  data: Outcome; id: string; busy: boolean; start: (concept: Outcome["concepts"][number]["concept"]) => Promise<void>;
+}) {
+  return (
         <>
-          <h2>Hasil utama tersimpan</h2>
-          <p>
-            {data.summary.complete}/{data.summary.total} butir lengkap.{" "}
-            {data.summary.correctThreeTier} butir memiliki jawaban dan alasan
-            benar dengan keyakinan.
-          </p>
-          <p>
-            {data.treatmentComplete === null
-              ? "Catatan kelengkapan perlakuan tidak tersedia untuk attempt lama."
-              : data.treatmentComplete
-                ? "Kegiatan perlakuan selesai."
-                : "Perlakuan belum lengkap, termasuk kegiatan yang belum selesai. Hasil posttest tetap tersimpan."}
-          </p>
-          <h2>Pembahasan</h2>
-          {data.discussionStatus === "WAITING_CONTENT" ? (
-            <p>
-              Pembahasan menunggu bahan tervalidasi. Tidak ada pembahasan yang
-              dibuat otomatis.
-            </p>
-          ) : (
-            data.discussions.map((d, i) => (
-              <details key={i}>
-                <summary>{d.prompt}</summary>
-                <p>Jawaban: {d.answer}</p>
-                <p>Alasan: {d.reason}</p>
-                <p>{d.explanation}</p>
-              </details>
-            ))
-          )}
-          <h2>Kegiatan setelah posttest</h2>
-          <p>
-            Hasil tindak lanjut disimpan terpisah dan tidak mengganti hasil
-            utama.
-          </p>
-          <div className="dash-grid">
+          <p className="eyebrow">Perkembangan konsep</p>
+          <h1>Lihat perjalanan pemahamanmu.</h1>
+          <p className="learning-intro">Hasil utama tetap tersimpan. Kegiatan tindak lanjut dicatat secara terpisah.</p>
+          <div className="concept-results-grid">
             {data.concepts.map((c) => (
               <article className="dash-panel" key={c.concept}>
-                <h3>{c.title}</h3>
-                <p>{c.activity}</p>
+                <h2>{c.title}</h2>
+                <ConceptComparison pre={c.preCategory} post={c.postCategory} />
+                {c.postCategory === "SC" && <span className="concept-badge concept-sc">Kegiatan selesai</span>}
+                {c.postCategory === "LK" && <span className="concept-badge concept-lk">Penguatan bersama guru</span>}
                 {c.status === "WAITING_CONTENT" && (
                   <p>
                     Menunggu paket alternatif atau penguatan tervalidasi dari
                     pemilik tesis.
                   </p>
                 )}
-                {c.phenomenon && <p>{c.phenomenon}</p>}
-                {c.activityText && <p>{c.activityText}</p>}
                 {c.message && <p>{c.message}</p>}
+                {c.postCategory === "LK" && c.activityText && <p>{c.activityText}</p>}
                 {c.status === "READY" && (
-                  <>
-                    <p>
-                      Selesaikan kegiatan di atas sebelum mulai evaluasi dua
-                      butir. Waktu evaluasi dimulai saat tombol ditekan.
-                    </p>
-                    <button
-                      className="dash-button primary"
-                      disabled={busy}
-                      onClick={() => void start(c.concept)}
-                    >
+                  <details className="concept-remediation">
+                    <summary className="dash-button primary">Mulai remediasi ulang</summary>
+                    {c.phenomenon && <p>{c.phenomenon}</p>}
+                    {c.activityText && <p>{c.activityText}</p>}
+                    <p>Selesaikan kegiatan di atas sebelum mulai evaluasi dua butir. Waktu evaluasi dimulai saat tombol ditekan.</p>
+                    <button className="dash-button" disabled={busy} onClick={() => void start(c.concept)}>
                       Saya sudah mengikuti kegiatan · mulai evaluasi
                     </button>
-                  </>
+                  </details>
                 )}
                 {c.attemptId && c.status === "OPEN" && (
                   <Link
@@ -145,8 +120,10 @@ export function PosttestResult({ id }: { id: string }) {
               </article>
             ))}
           </div>
+          <p className="concept-legend">SC = paham konsep · MSC = miskonsepsi · LK = kurang pengetahuan. Perubahan MSC ke LK berbeda dari pencapaian SC.</p>
+          <p>{data.summary.complete} dari {data.summary.total} butir lengkap. Butir yang belum lengkap tetap tercatat dalam hasil.</p>
+          <div className="test-actions"><Link className="dash-button" href="/siswa/riwayat">Buka riwayat belajar</Link></div>
         </>
-      )}
-    </section>
+
   );
 }
