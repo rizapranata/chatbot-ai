@@ -476,6 +476,8 @@ export async function listAssessments(
     const rows = await c.query(
       `SELECT e.class_id,e.research_run_id,r.protocol_version,r.is_fixture AS run_fixture,e.id AS enrollment_id,COALESCE(c.name,c.code) AS class_code,r.code AS run_code,p.phase,a.id AS attempt_id,a.status,
    cfg.opens_at,cfg.closes_at,clock_timestamp() AS checked_at,
+   coalesce(jsonb_array_length(a.item_order),jsonb_array_length(i.payload->'items')) AS item_count,
+   i.fixture AS instrument_fixture,i.status AS instrument_status,
    EXISTS(SELECT 1 FROM assessment_attempts pre WHERE pre.enrollment_id=e.id AND pre.phase='PRE' AND pre.status<>'OPEN') AS pre_complete,
    (SELECT rel.opens_at FROM posttest_releases rel WHERE rel.class_id=e.class_id AND rel.config_id=cfg.id) AS released_opens,
    (SELECT rel.closes_at FROM posttest_releases rel WHERE rel.class_id=e.class_id AND rel.config_id=cfg.id) AS released_closes,
@@ -504,6 +506,9 @@ export async function listAssessments(
       }
     }
     return rows.rows.map((r) => ({
+      itemCount: r.item_count ?? null,
+      fixture: r.instrument_fixture ?? false,
+      instrumentStatus: r.instrument_status ?? null,
       enrollmentId: r.enrollment_id,
       classCode: r.class_code,
       runCode: r.run_code,
@@ -511,6 +516,10 @@ export async function listAssessments(
       phase: r.phase,
       attemptId: r.attempt_id,
       status: r.status,
+      opensAt: [r.opens_at, r.phase === "POST" ? r.released_opens : null]
+        .filter((date): date is Date => date instanceof Date)
+        .sort((a, b) => b.getTime() - a.getTime())[0]?.toISOString() ?? null,
+      released: r.phase === "PRE" || !!r.released_opens,
       closesAt: [r.closes_at, r.phase === "POST" ? r.released_closes : null]
         .filter((date): date is Date => date instanceof Date)
         .sort((a, b) => a.getTime() - b.getTime())[0]?.toISOString() ?? null,

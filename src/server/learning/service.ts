@@ -1,5 +1,6 @@
 import { studentEnrollment } from "../auth/student-access";
-import { insideMeeting } from "../research/protocol";
+import { learningOverview } from "./overview";
+import { approvedProtocol, insideMeeting } from "../research/protocol";
 import { isDeepStrictEqual } from "node:util";
 import { configurationState } from "../run-readiness/core";
 import { dialogueSetup } from "../run-readiness/dialogue";
@@ -36,6 +37,7 @@ import {
   commandSchema,
   type LearningCommand,
   type LearningView,
+  type LearningEntry,
 } from "../../features/learning/contracts";
 import type { PoolClient } from "pg";
 
@@ -250,6 +252,7 @@ async function view(
     hints: budget.hints,
     explanationShown: budget.explanationShown,
     history: events.rows.reverse().map((e) => ({
+      concept: e.payload.scope?.split(":")[0],
       at: e.created_at.toISOString(),
       stage: e.payload.stage,
       feedback: e.payload.feedback,
@@ -490,13 +493,14 @@ export async function listLearning(
   db: Database,
   env: Environment,
   identity: Identity | null,
-) {
+): Promise<LearningEntry[]> {
   const a = actor(identity, env);
   return transaction(db, async (c) => {
     const rows = await c.query(
       `SELECT e.class_id,e.research_run_id,e.id,cl.code,e.study_group,e.is_fixture,r.is_fixture AS run_fixture,ac.is_fixture AS account_fixture,
        cl.is_fixture AS class_fixture,cfg.fixture AS config_fixture,cfg.payload,cfg.opens_at,cfg.closes_at,cfg.meeting_windows,
-       pre.results,iv.fixture AS instrument_fixture,s.id AS session_id,
+       pre.results,pre.protocol_version,iv.fixture AS instrument_fixture,s.id AS session_id,
+       s.plan AS session_plan,s.state AS session_state,r.code AS run_code,
        (SELECT post_opens FROM class_schedules WHERE class_id=e.class_id) AS post_opens,
        (SELECT mode FROM database_environment WHERE id=1) AS mode,
        clock_timestamp() AS now
@@ -519,6 +523,7 @@ export async function listLearning(
     return Promise.all(
       rows.rows.map(async (r) => {
         let reason = "";
+        let overviewPlan: ConceptPlan[] | null = null;
         const pack = packageSchema.safeParse(r.payload);
         if (r.mode !== env.APP_MODE) reason = "Mode database tidak sesuai.";
         else if (
@@ -544,7 +549,7 @@ export async function listLearning(
             "Selesaikan pretest dengan instrumen kompatibel terlebih dahulu.";
         else {
           try {
-            buildPlan(r.results, pack.data);
+            overviewPlan = buildPlan(r.results, pack.data);
           } catch {
             reason = "Pemetaan target belum lengkap; hubungi pengelola.";
           }
@@ -592,6 +597,12 @@ export async function listLearning(
           }
         }
         return {
+          runCode: r.run_code as string,
+          sessionId: r.session_id as string | null,
+          concepts: learningOverview(r.session_plan ?? overviewPlan, r.session_state ?? null, approvedProtocol(r.protocol_version)),
+          canContinue: !reason && !!r.opens_at && !!r.closes_at && r.now >= r.opens_at && r.now < r.closes_at &&
+            insideMeeting(r.now, r.meeting_windows) && (!r.post_opens || r.now < r.post_opens) &&
+            (!r.session_state || r.session_state.status === "IN_PROGRESS"),
           enrollmentId: r.id as string,
           classCode: r.code as string,
           fixture: r.run_fixture as boolean,

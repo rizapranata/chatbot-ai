@@ -1,3 +1,4 @@
+import type { Concept } from "../assessment/contracts";
 import {
   mediaActionSchema,
   type InvestigationView,
@@ -105,10 +106,20 @@ export type LearningView = {
   clarifications: number;
   hints: number;
   explanationShown: boolean;
-  history: { at: string; stage: Stage; feedback: string; evidence: Evidence }[];
+  history: { concept?: Concept; at: string; stage: Stage; feedback: string; evidence: Evidence }[];
+};
+
+export type LearningConceptSummary = {
+  concept: Concept;
+  status: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED" | "BLOCKED";
+  description: string;
 };
 
 export type LearningEntry = {
+  runCode?: string;
+  sessionId?: string | null;
+  canContinue?: boolean;
+  concepts?: LearningConceptSummary[];
   enrollmentId: string;
   classCode: string;
   fixture: boolean;

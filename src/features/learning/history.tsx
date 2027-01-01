@@ -1,10 +1,12 @@
 import Link from "next/link";
 import type { LearningHistoryEntry } from "@/server/services/learning-history";
-import { stageLabels } from "./contracts";
 
 const statusLabels: Record<string, string> = {
   OPEN: "Sedang dikerjakan",
-  SUBMITTED: "Dikumpulkan",
+  SUBMITTED: "Selesai",
+  NOT_STARTED: "Belum dimulai",
+  NOT_DONE: "Belum dilakukan",
+  NOT_APPLICABLE: "Tidak berlaku",
   TIMED_OUT: "Waktu habis",
   IN_PROGRESS: "Sedang berlangsung",
   COMPLETED: "Selesai",
@@ -45,8 +47,8 @@ export function LearningHistory({
               {!entries.length ? (
                 <tr>
                   <td colSpan={4} className="student-history-empty">
-                    <h2>Belum ada aktivitas belajar</h2>
-                    <p>Riwayat akan muncul setelah kamu memulai tes atau sesi belajar.</p>
+                    <h2>Belum ada kegiatan terdaftar</h2>
+                    <p>Riwayat akan muncul setelah kamu terdaftar dalam kelas dan pelaksanaan belajar.</p>
                     <Link className="dash-button" href="/siswa/tes">
                       Buka diagnosis &amp; tes
                     </Link>
@@ -55,11 +57,7 @@ export function LearningHistory({
               ) : entries.map((entry) => (
                 <tr key={`${entry.kind}-${entry.id}`}>
                   <th scope="row">
-                    {entry.kind === "PRE"
-                      ? "Diagnosis awal"
-                      : entry.kind === "POST"
-                        ? "Posttest utama"
-                        : "Sesi belajar"}
+                    {entry.title}
                     <span className="student-history-meta">
                       {entry.class_label} · {entry.run_code}
                     </span>
@@ -79,34 +77,26 @@ export function LearningHistory({
                     </span>
                   </td>
                   <td>
-                    {entry.kind === "LEARNING"
-                      ? entry.stage
-                        ? `Tahap terakhir: ${stageLabels[entry.stage] ?? "Belum tersedia"}`
-                        : "Kegiatan belajar tersimpan"
-                      : entry.kind === "POST"
-                        ? "Terpisah dari tindak lanjut"
-                        : "Tes diagnosis awal · tiga tingkat"}
-                    <span className="student-history-meta">
+                    {entry.note}
+                    {entry.started_at && <span className="student-history-meta">
                       Dimulai: <time dateTime={entry.started_at.toISOString()}>
                         {dateFormat.format(entry.started_at)} WIB
                       </time>
-                    </span>
-                    <span className="student-history-meta">
+                    </span>}
+                    {entry.updated_at && <span className="student-history-meta">
                       Aktivitas terakhir: <time dateTime={entry.updated_at.toISOString()}>
                         {dateFormat.format(entry.updated_at)} WIB
                       </time>
-                    </span>
+                    </span>}
                   </td>
                   <td className="student-history-action">
-                    <Link
+                    {entry.href ? <Link
                       className={entry.kind === "LEARNING" ? "dash-button" : "student-history-link"}
-                      href={entry.kind === "LEARNING"
-                        ? `/siswa/belajar?session=${encodeURIComponent(entry.id)}`
-                        : `/siswa/tes?attempt=${encodeURIComponent(entry.id)}`}
-                      aria-label={`${entry.kind === "LEARNING" ? "Buka sesi belajar" : entry.kind === "PRE" ? "Lihat diagnosis awal" : "Lihat posttest"} · ${entry.class_label} · ${entry.run_code}`}
+                      href={entry.href}
+                      aria-label={`${entry.action} · ${entry.title} · ${entry.class_label} · ${entry.run_code}`}
                     >
-                      {entry.kind === "LEARNING" ? "Buka sesi" : "Lihat"}
-                    </Link>
+                      {entry.action}
+                    </Link> : <span aria-label="Belum ada aktivitas yang dapat dibuka">—</span>}
                   </td>
                 </tr>
               ))}

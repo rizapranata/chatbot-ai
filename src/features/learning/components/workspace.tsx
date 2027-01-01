@@ -1,6 +1,10 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { concepts, type Concept } from "../../assessment/contracts";
+import { LearningOverview } from "./learning-overview";
+import { LearningReview } from "./learning-review";
 import { DialogueChat } from "../../dialogue/chat";
 import { InvestigationWorkspace } from "../../investigation/components/workspace";
 import type { MediaAction } from "../../investigation/contracts";
@@ -52,6 +56,13 @@ async function api<T>(
 }
 
 export function LearningWorkspace() {
+  const params = useSearchParams();
+  const review = params.get("review");
+  const reviewConcept = concepts.includes(review as Concept) ? review as Concept : null;
+  return <LearningSession key={`${params.get("session")}:${params.get("enrollment")}:${reviewConcept}`} reviewConcept={reviewConcept} />;
+}
+
+function LearningSession({ reviewConcept }: { reviewConcept: Concept | null }) {
   const [entries, setEntries] = useState<LearningEntry[] | null>(null),
     [session, setSession] = useState<LearningView | null>(null);
   const [chatBusy, setChatBusy] = useState(false);
@@ -201,12 +212,16 @@ export function LearningWorkspace() {
     return () => clearTimeout(timer);
   }, [dirty, busy, paused, session, inputs, send]);
 
+  if (!session) return <LearningOverview entries={entries} busy={busy} error={error}
+    onReload={() => void load()} onStart={id => void start(id)} />;
+  if (reviewConcept) return <LearningReview session={session} concept={reviewConcept} labels={labels} />;
+
   return (
     <>
       <p className="eyebrow">Ruang belajar</p>
       <h1>
         {session
-          ? ({ HYDROSTATIC: "Tekanan hidrostatis", PASCAL: "Hukum Pascal", ARCHIMEDES: "Hukum Archimedes" }[session.concept] ?? "Belajar fluida statis")
+          ? ({ HYDROSTATIC: "Tekanan hidrostatis", PASCAL: "Hukum Pascal", ARCHIMEDES: "Hukum Archimedes" }[session.concept] ?? session.concept)
           : "Kegiatan belajar"}
       </h1>
       <p className="learning-intro">{session ? `Tahap saat ini: ${stageLabels[session.stage]}. Baca pertanyaan, tulis jawabanmu, lalu kirim.` : "Pilih kelasmu untuk melanjutkan belajar bersama FluBot."}</p>
@@ -222,31 +237,6 @@ export function LearningWorkspace() {
             Muat ulang jawaban tersimpan
           </button>
         </section>
-      )}
-      {!session && (
-        <>
-          {!entries && !error && <p role="status">Memuat kelas…</p>}
-          {entries?.length === 0 && <p>Belum ada kelas. Hubungi pengelola.</p>}
-          {entries?.map((e) => (
-            <section className="dash-panel" key={e.enrollmentId}>
-              <h2>{e.classCode}</h2>
-              <p id={`learning-${e.enrollmentId}`}>
-                {e.fixture
-                  ? "Kelas latihan dengan data contoh."
-                  : "Kelas latihan."}{" "}
-                {e.reason}
-              </p>
-              <button
-                disabled={busy || !e.ready}
-                aria-describedby={`learning-${e.enrollmentId}`}
-                className="dash-button"
-                onClick={() => void start(e.enrollmentId)}
-              >
-                {busy ? "Memproses…" : "Mulai / lanjutkan kegiatan"}
-              </button>
-            </section>
-          ))}
-        </>
       )}
       {session && (
         <div className="learning-layout">

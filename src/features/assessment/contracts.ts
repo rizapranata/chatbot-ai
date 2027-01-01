@@ -80,6 +80,11 @@ export type AttemptView = {
   plan: PlanEntry[];
 };
 export type AssessmentEntry = {
+  opensAt?: string | null;
+  released?: boolean;
+  itemCount?: number | null;
+  fixture?: boolean;
+  instrumentStatus?: string | null;
   closesAt?: string | null;
   serverNow?: string;
   resultsRestricted?: boolean;

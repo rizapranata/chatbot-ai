@@ -1,5 +1,6 @@
 "use client";
 import { assessmentAction, assessmentCompletion } from "../presentation";
+import { AssessmentIntro } from "./assessment-intro";
 import { PosttestResult } from "./posttest-result";
 import { AnswerReview } from "./answer-review";
 import Link from "next/link";
@@ -59,20 +60,29 @@ export function AssessmentWorkspace({
 }: {
   followup?: boolean;
 }) {
-  const attemptId = useSearchParams().get("attempt") || null;
+  const params = useSearchParams();
+  const attemptId = params.get("attempt") || null;
+  const initialEnrollmentId = params.get("enrollment");
+  const initialPhase = params.get("phase") === "POST" ? "POST" : "PRE";
   // Each URL owns its workspace state, including pending loads and answer drafts.
   return (
     <AssessmentSession
-      key={`${followup ? "followup" : "assessment"}:${attemptId ?? "list"}`}
+      key={`${followup ? "followup" : "assessment"}:${attemptId ?? "list"}:${initialPhase}:${initialEnrollmentId}`}
       followup={followup}
+      initialEnrollmentId={initialEnrollmentId}
+      initialPhase={initialPhase}
       attemptId={attemptId}
     />
   );
 }
 function AssessmentSession({
+  initialEnrollmentId,
+  initialPhase,
   followup,
   attemptId,
 }: {
+  initialEnrollmentId: string | null;
+  initialPhase: Phase;
   followup: boolean;
   attemptId: string | null;
 }) {
@@ -152,6 +162,43 @@ function AssessmentSession({
     const timer = setInterval(() => setTick(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
+  // Keep schedule availability in sync without starting an attempt or replacing drafts.
+  useEffect(() => {
+    if (attemptId || followup || !entries) return;
+    let active = true;
+    const refreshSchedules = async () => {
+      if (lock.current) return;
+      lock.current = true;
+      try {
+        const updated = await api<AssessmentEntry[]>("/api/assessments");
+        if (!active) return;
+        if (updated[0]?.serverNow)
+          setClockOffset(Date.parse(updated[0].serverNow) - Date.now());
+        setTick(Date.now());
+        setEntries(updated);
+      } catch {
+        // Preserve the last known schedule. Starting a test still checks server access.
+      } finally {
+        lock.current = false;
+      }
+    };
+    const timer = setInterval(() => void refreshSchedules(), 30000);
+    const now = Date.now() + clockOffset;
+    const nextBoundary = entries.flatMap(entry => [entry.opensAt, entry.closesAt])
+      .filter((value): value is string => !!value)
+      .map(Date.parse).filter(value => Number.isFinite(value) && value > now)
+      .sort((a, b) => a - b)[0];
+    const boundaryTimer = nextBoundary && nextBoundary - now < 2147483000
+      ? setTimeout(() => void refreshSchedules(), nextBoundary - now + 100) : undefined;
+    window.addEventListener("focus", refreshSchedules);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      clearTimeout(boundaryTimer);
+      window.removeEventListener("focus", refreshSchedules);
+    };
+  }, [attemptId, followup, entries, clockOffset]);
+
   const seconds = attempt
     ? Math.max(
         0,
@@ -308,51 +355,9 @@ function AssessmentSession({
     if (confirm) focusRef.current?.focus();
   }, [confirm]);
   if (!attempt)
-    return (
-      <>
-        <h1>Diagnosis & tes terjadwal</h1>
-        <p>
-          Durasi dan pembukaan tes ditetapkan server. Membuka tes baru langsung
-          memulai waktu; waktu terus berjalan saat browser ditutup.
-        </p>
-        {error && (
-          <StatusPanel title="Belum dapat melanjutkan" error>
-            <p>{error}</p>
-            <button className="dash-button" onClick={() => void load()}>
-              Coba muat lagi
-            </button>
-          </StatusPanel>
-        )}
-        {!entries && !error && <p role="status">Memuat jadwal…</p>}
-        {entries?.length === 0 && (
-          <StatusPanel title="Belum ada kelas">
-            <p>Hubungi pengelola untuk penempatan kelas.</p>
-          </StatusPanel>
-        )}
-        <div className="dash-grid">
-          {entries?.map((e) => {
-            const action = assessmentAction(e, tick + clockOffset);
-            return (
-              <section className="dash-panel" key={e.enrollmentId + e.phase}>
-                <p className="eyebrow">
-                  {e.phase === "PRE" ? "Diagnosis awal" : "Posttest"}
-                </p>
-                <h2>{e.classCode}</h2>
-                <p>{e.runCode}</p>
-                <p>{action.description}</p>
-                <button
-                  className="dash-button primary"
-                  disabled={busy || action.disabled}
-                  onClick={() => void start(e.enrollmentId, e.phase, e.attemptId, Date.now())}
-                >
-                  {action.label}
-                </button>
-              </section>
-            );
-          })}
-        </div>
-      </>
-    );
+    return <AssessmentIntro initialEnrollmentId={initialEnrollmentId} initialPhase={initialPhase} entries={entries} busy={busy} error={error}
+      now={tick + clockOffset} onReload={() => void load()}
+      onStart={(entry) => void start(entry.enrollmentId, entry.phase, entry.attemptId, Date.now())} />;
   const completion = assessmentCompletion(attempt.status);
   if (attempt.status !== "OPEN")
     return (
