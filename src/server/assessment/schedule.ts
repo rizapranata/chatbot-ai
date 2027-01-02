@@ -34,7 +34,7 @@ export async function schedules(
     FROM classes cl JOIN research_runs r ON r.id=cl.research_run_id
     LEFT JOIN class_assessment_configs cfg ON cfg.run_id=r.id AND cfg.class_id=cl.id AND cfg.phase='POST'
     LEFT JOIN posttest_releases rel ON rel.class_id=cl.id
-    WHERE ($1::boolean OR cl.teacher_account_id=$2) AND cl.is_fixture=r.is_fixture ORDER BY cl.id FOR UPDATE OF cl`,
+    WHERE ($1::boolean OR cl.teacher_account_id=$2) AND cl.is_fixture=r.is_fixture ORDER BY cl.created_at DESC,cl.id DESC FOR UPDATE OF cl`,
       [canManageResearch(actor.role), actor.id],
     );
     if (parsed?.success) {

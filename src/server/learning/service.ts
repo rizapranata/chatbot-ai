@@ -498,7 +498,7 @@ export async function listLearning(
   const a = actor(identity, env);
   return transaction(db, async (c) => {
     const rows = await c.query(
-      `SELECT e.class_id,e.research_run_id,e.id,cl.code,e.study_group,e.is_fixture,r.is_fixture AS run_fixture,ac.is_fixture AS account_fixture,
+      `SELECT e.class_id,e.research_run_id,e.id,cl.code,cl.name AS class_name,e.study_group,e.is_fixture,r.is_fixture AS run_fixture,ac.is_fixture AS account_fixture,
        cl.is_fixture AS class_fixture,cfg.fixture AS config_fixture,cfg.payload,cfg.opens_at,cfg.closes_at,cfg.meeting_windows,
        pre.results,pre.protocol_version,iv.fixture AS instrument_fixture,s.id AS session_id,
        s.plan AS session_plan,s.state AS session_state,r.code AS run_code,
@@ -511,7 +511,7 @@ export async function listLearning(
        LEFT JOIN assessment_attempts pre ON pre.enrollment_id=e.id AND pre.phase='PRE' AND pre.status<>'OPEN'
        LEFT JOIN instrument_versions iv ON iv.id=pre.instrument_id
        LEFT JOIN learning_sessions s ON s.enrollment_id=e.id
-       WHERE e.account_id=$1 ORDER BY cl.code`,
+       WHERE e.account_id=$1 ORDER BY COALESCE(NULLIF(BTRIM(cl.name), ''), cl.code),cl.id`,
       [a.id],
     );
     const setup = new Map<string, boolean>();
@@ -614,6 +614,7 @@ export async function listLearning(
             (!r.session_state || r.session_state.status === "IN_PROGRESS"),
           enrollmentId: r.id as string,
           classCode: r.code as string,
+          className: (r.class_name as string | null)?.trim() || r.code as string,
           fixture: r.run_fixture as boolean,
           ready: !reason,
           reason:

@@ -18,6 +18,23 @@ function html(e: LearningEntry) {
   return renderToStaticMarkup(<LearningOverview entries={[e]} busy={false} error="" onReload={() => {}} onStart={() => {}} />);
 }
 describe("learning overview", () => {
+  it("shows class names in the selector and context instead of internal class and run codes", () => {
+    const entries = [
+      { ...entry, className: "XI IPA 1", classCode: "K-internal-id", runCode: "Fluida Statis · 8cb58481" },
+      { ...entry, enrollmentId: "second-enrollment", className: "XI IPA 2", classCode: "K-other-id" },
+    ];
+    const rendered = renderToStaticMarkup(<LearningOverview entries={entries} busy={false} error="" onReload={() => {}} onStart={() => {}} />);
+    expect(rendered).toContain("Pilih kelas</label>");
+    expect(rendered).toContain('value="e" selected="">XI IPA 1</option>');
+    expect(rendered).toContain('value="second-enrollment">XI IPA 2</option>');
+    expect(rendered).toContain("<strong>XI IPA 1</strong>");
+    expect(rendered).not.toContain("K-internal-id");
+    expect(rendered).not.toContain("K-other-id");
+    expect(rendered).not.toContain("8cb58481");
+  });
+  it("keeps legacy class labels available when a class name is absent", () => {
+    expect(html(entry)).toContain("<strong>Kelas A</strong>");
+  });
   it("shows three pending concepts before a session exists", () => {
     const result = learningOverview(null, null, true);
     expect(result.map(c => c.status)).toEqual(["NOT_STARTED", "NOT_STARTED", "NOT_STARTED"]);

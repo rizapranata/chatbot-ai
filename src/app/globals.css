@@ -1664,6 +1664,52 @@ svg.nav-icon {
 .posttest-intro h2 {
   margin: 6px 0 10px;
 }
+.posttest-list-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+  margin-top: 24px;
+}
+.posttest-list-controls label {
+  display: grid;
+  gap: 8px;
+  color: #18383e;
+  font-size: 14px;
+  font-weight: 600;
+}
+.posttest-search {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.posttest-list-controls input,
+.posttest-list-controls select {
+  box-sizing: border-box;
+  min-height: 44px;
+  max-width: 100%;
+  border: 1px solid #789b95;
+  border-radius: 8px;
+  background: #fff;
+  color: #18383e;
+  padding: 10px 12px;
+  font: inherit;
+}
+.posttest-search input {
+  width: 100%;
+  margin-top: 8px;
+}
+.posttest-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 20px;
+}
+.posttest-page-size select:focus-visible {
+  outline: 3px solid #72b8aa;
+  outline-offset: 3px;
+}
 .posttest-intro p {
   color: #536c71;
   max-width: 68ch;

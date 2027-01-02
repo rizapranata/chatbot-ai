@@ -382,6 +382,18 @@ export function PosttestSchedule() {
     [error, setError] = useState(""),
     [revision, setRevision] = useState(0);
   const [now, setNow] = useState(0);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const searchId = useId();
+  const query = search.trim().toLocaleLowerCase("id-ID");
+  const filtered = (rows ?? []).filter(entry =>
+    `${entry.classCode} ${entry.runCode}`.toLocaleLowerCase("id-ID").includes(query),
+  );
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const offset = (currentPage - 1) * pageSize;
+  const visibleRows = filtered.slice(offset, offset + pageSize);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(timer);
@@ -457,6 +469,23 @@ export function PosttestSchedule() {
       )}
       {!!rows?.length && (
         <>
+          <div className="posttest-list-controls">
+            <div className="posttest-search">
+              <label htmlFor={searchId}>Cari kelas atau pelaksanaan</label>
+              <input id={searchId} type="search" value={search} placeholder="Ketik nama kelas atau pelaksanaan…"
+                onChange={event => { setSearch(event.target.value); setPage(1); }} />
+            </div>
+            <label className="posttest-page-size">Kelas per halaman
+              <select value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setPage(1); }}>
+                {[10, 25, 50].map(size => <option key={size} value={size}>{size}</option>)}
+              </select>
+            </label>
+            {search && <button className="dash-button" type="button" onClick={() => { setSearch(""); setPage(1); }}>Hapus pencarian</button>}
+          </div>
+          <p className="posttest-note" role="status">
+            {filtered.length ? `Menampilkan ${offset + 1}–${Math.min(offset + pageSize, filtered.length)} dari ${filtered.length} kelas${query ? ` (total ${rows.length} kelas)` : ""}.` : "Tidak ada kelas yang cocok. Coba nama kelas atau pelaksanaan lain."}
+            {" "}Urutan: kelas terbaru dibuat.
+          </p>
           <p className="posttest-note">Waktu mengikuti zona waktu perangkat. Pilih Atur akses atau Rincian untuk membuka detail kelas. Geser tabel ke samping pada layar kecil.</p>
           <div className="class-table-wrap posttest-table-wrap" role="region" aria-label="Daftar pembukaan posttest per kelas" tabIndex={0}>
             <table className="class-table posttest-table">
@@ -472,7 +501,7 @@ export function PosttestSchedule() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((e) => (
+                {visibleRows.map((e) => (
                   <ClassSchedule
                     key={e.classId}
                     entry={e}
@@ -480,9 +509,15 @@ export function PosttestSchedule() {
                     onSaved={() => setRevision((v) => v + 1)}
                   />
                 ))}
+                {filtered.length === 0 && <tr><td colSpan={6}>Tidak ada hasil pencarian.</td></tr>}
               </tbody>
             </table>
           </div>
+          <nav className="posttest-pagination" aria-label="Halaman pembukaan posttest">
+            <button className="dash-button" type="button" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Sebelumnya</button>
+            <span>Halaman {currentPage} dari {pageCount}</span>
+            <button className="dash-button" type="button" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>Berikutnya</button>
+          </nav>
         </>
       )}
     </section>

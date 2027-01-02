@@ -125,6 +125,7 @@ export type LearningEntry = import("../scheduling/schedule").LearningSchedule & 
   concepts?: LearningConceptSummary[];
   enrollmentId: string;
   classCode: string;
+  className?: string;
   fixture: boolean;
   ready: boolean;
   reason: string;

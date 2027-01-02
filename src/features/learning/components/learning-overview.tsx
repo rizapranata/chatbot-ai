@@ -59,7 +59,7 @@ export function LearningOverview({
       {entries?.length === 0 && <p>Belum ada kelas. Hubungi pengelola.</p>}
       {entries && entries.length > 1 && (
         <div className="learning-overview-selector">
-          <label htmlFor={selectorId}>Pilih kelas dan pelaksanaan</label>
+          <label htmlFor={selectorId}>Pilih kelas</label>
           <select
             id={selectorId}
             value={entry?.enrollmentId ?? ""}
@@ -68,8 +68,7 @@ export function LearningOverview({
           >
             {entries.map((e) => (
               <option key={e.enrollmentId} value={e.enrollmentId}>
-                {e.classCode}
-                {e.runCode ? ` · ${e.runCode}` : ""}
+                {e.className || e.classCode}
               </option>
             ))}
           </select>
@@ -78,8 +77,7 @@ export function LearningOverview({
       {entry && (
         <p className="learning-overview-context">
           <strong>
-            {entry.classCode}
-            {entry.runCode ? ` · ${entry.runCode}` : ""}
+            {entry.className || entry.classCode}
           </strong>{" "}
           · {entry.reason}
           {entry.ready &&
