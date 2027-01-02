@@ -89,51 +89,60 @@ export function SessionDetail({
           </dd>
         </div>
       </dl>
-      <details>
+      <details className="monitoring-assessments" open>
         <summary>Hasil pretest dan posttest</summary>
-        <h4>Pretest</h4>
-        <TestSummary test={p.tests.find((t) => t.phase === "PRE")} />
-        <h4>Posttest</h4>
-        <TestSummary test={p.tests.find((t) => t.phase === "POST")} />
+        <p className="monitoring-section-help">Bandingkan pemahaman konsep sebelum dan sesudah pembelajaran.</p>
+        <div className="monitoring-test-grid">
+          <section className="monitoring-test-card">
+            <header><span className="monitoring-step">01</span><div><h4>Pretest</h4><p>Sebelum pembelajaran</p></div></header>
+            <TestSummary test={p.tests.find((t) => t.phase === "PRE")} />
+          </section>
+          <section className="monitoring-test-card monitoring-test-card-post">
+            <header><span className="monitoring-step">02</span><div><h4>Posttest</h4><p>Sesudah pembelajaran</p></div></header>
+            <TestSummary test={p.tests.find((t) => t.phase === "POST")} />
+          </section>
+        </div>
       </details>
-      <h4>Percakapan dengan FluBot ({p.turns.length})</h4>
-      {!p.turns.length ? (
-        <p className="dash-muted">Belum ada percakapan dengan FluBot.</p>
-      ) : (
-        <ol className="monitoring-conversations">
-          {p.turns.map((t) => (
-            <li key={t.id}>
-              <p className="dash-muted">{monitoringTime(t.created_at)}</p>
-              <p>
-                <strong>Peserta</strong>
-              </p>
-              <p className="monitoring-message">{t.message}</p>
-              <p>
-                <strong>FluBot</strong>
-              </p>
-              <p className="monitoring-message">
-                {t.reply ?? "Belum ada balasan."}
-              </p>
-            </li>
-          ))}
-        </ol>
-      )}
-      <h4>Catatan pendampingan</h4>
-      {!p.notes.length ? (
-        <p className="dash-muted">Belum ada catatan pendampingan.</p>
-      ) : (
-        <ul className="monitoring-notes">
-          {p.notes.map((n) => (
-            <li key={n.id}>
-              <p>
-                <strong>{noteLabels[n.kind] ?? "Catatan"}</strong> ·{" "}
-                {monitoringTime(n.created_at)}
-              </p>
-              <p className="monitoring-message">{n.body}</p>
-            </li>
-          ))}
-        </ul>
-      )}
+      <section className="monitoring-detail-section" aria-label="Riwayat percakapan">
+        <header className="monitoring-section-heading">
+          <div><h4>Percakapan dengan FluBot <span className="monitoring-count">{p.turns.length}</span></h4>
+          <p className="monitoring-section-help">Tinjau pertanyaan peserta dan respons FluBot dalam setiap percakapan.</p></div>
+        </header>
+        {!p.turns.length ? (
+          <p className="monitoring-empty">Belum ada percakapan dengan FluBot.</p>
+        ) : (
+          <ol className="monitoring-conversations" tabIndex={0} aria-label="Daftar percakapan, gulir untuk membaca lainnya">
+            {p.turns.map((t, index) => (
+              <li key={t.id}>
+                <div className="monitoring-turn-heading"><strong>Percakapan {index + 1}</strong><time dateTime={t.created_at}>{monitoringTime(t.created_at)}</time></div>
+                <div className="monitoring-chat-message monitoring-chat-student">
+                  <span className="monitoring-avatar" aria-hidden="true">P</span>
+                  <div><strong>Peserta</strong><p className="monitoring-message">{t.message}</p></div>
+                </div>
+                <div className="monitoring-chat-message monitoring-chat-bot">
+                  <span className="monitoring-avatar" aria-hidden="true">F</span>
+                  <div><strong>FluBot</strong><p className="monitoring-message">{t.reply ?? "Belum ada balasan."}</p></div>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+      <section className="monitoring-detail-section" aria-label="Catatan pendampingan">
+        <header className="monitoring-section-heading"><h4>Catatan pendampingan <span className="monitoring-count">{p.notes.length}</span></h4></header>
+        {!p.notes.length ? (
+          <p className="monitoring-empty">Belum ada catatan pendampingan.</p>
+        ) : (
+          <ul className="monitoring-notes">
+            {p.notes.map((n) => (
+              <li key={n.id}>
+                <div className="monitoring-turn-heading"><strong className="monitoring-note-kind">{noteLabels[n.kind] ?? "Catatan"}</strong><time dateTime={n.created_at}>{monitoringTime(n.created_at)}</time></div>
+                <p className="monitoring-message">{n.body}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

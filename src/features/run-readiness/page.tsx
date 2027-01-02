@@ -25,7 +25,7 @@ export async function ReadinessPage({
     );
   return (
     <>
-      {role === "RESEARCHER" && <section className="dash-panel"><h2>Bantuan persiapan teknis</h2><p>Halaman ini digunakan untuk melengkapi bahan pembelajaran. Alur utama penelitian dimulai dari kelas dan peserta.</p><Link className="dash-button" href="/peneliti/kelas">Kembali ke Kelas &amp; peserta</Link>{" "}<Link className="dash-button" href="/peneliti/materi">Kelola bahan pembelajaran</Link></section>}
+      {identity.role === "RESEARCHER" && <section className="dash-panel"><h2>Bantuan persiapan teknis</h2><p>Halaman ini digunakan untuk melengkapi bahan pembelajaran. Alur utama penelitian dimulai dari kelas dan peserta.</p><Link className="dash-button" href="/peneliti/kelas">Kembali ke Kelas &amp; peserta</Link>{" "}<Link className="dash-button" href="/peneliti/materi">Kelola bahan pembelajaran</Link></section>}
       <ReadinessPanel data={await readRunReadiness(getDatabase(), env, identity)} />
     </>
   );

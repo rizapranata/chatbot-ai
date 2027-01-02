@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import type { LearningView } from "../learning/contracts";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { stageLabels, type LearningView } from "../learning/contracts";
+import { evidenceLabels } from "../learning/draft";
 import type { ChatTurn } from "./contracts";
 import { turnMessage, turnModeLabel } from "./presentation";
 const pending = (t: ChatTurn) => ["QUEUED", "RUNNING"].includes(t.status);
@@ -36,12 +37,15 @@ export function DialogueChat({
   disabled,
   onBusy,
   onComplete,
+  answerComposer,
 }: {
   session: LearningView;
   disabled: boolean;
   onBusy: (busy: boolean) => void;
   onComplete: () => Promise<void>;
+  answerComposer?: ReactNode;
 }) {
+  const [mode, setMode] = useState<"answer" | "help">("answer");
   const [retryLocked, setRetryLocked] = useState(false);
   const [turns, setTurns] = useState<ChatTurn[]>([]),
     [text, setText] = useState(""),
@@ -61,7 +65,7 @@ export function DialogueChat({
   useEffect(() => {
     const log = logRef.current;
     if (log && followLatest.current) log.scrollTop = log.scrollHeight;
-  }, [turns]);
+  }, [turns, session.history, session.prompt]);
 
   useEffect(() => {
     onBusy(busy);
@@ -173,26 +177,39 @@ export function DialogueChat({
             ? "Tunggu jawabanmu tersimpan sebelum bertanya. Jika penyimpanan gagal, muat ulang jawaban tersimpan."
             : "";
   return (
-    <section id="tanya-flubot" className="dash-panel flubot-chat" aria-label="Dialog Sokratik">
-      <header className="learning-card-header"><span className="flubot-avatar" aria-hidden="true">F</span><div><h2>Tanya FluBot</h2><p>Teman berpikir saat kamu membutuhkan arahan</p></div></header>
-      <p className="flubot-chat-intro">Tanyakan bagian yang belum kamu pahami. Pesan di sini tidak menggantikan jawaban kegiatanmu.</p>
+    <section id="tanya-flubot" className="dash-panel flubot-chat" aria-label={answerComposer ? "Belajar bersama FluBot" : "Dialog Sokratik"}>
+      <header className="learning-card-header"><span className="flubot-avatar" aria-hidden="true">F</span><div><h2>{answerComposer ? "FluBot" : "Tanya FluBot"}</h2><p>{answerComposer ? `Tutor inkuiri · ${stageLabels[session.stage]}` : "Teman berpikir saat kamu membutuhkan arahan"}</p></div></header>
+      {!answerComposer && <p className="flubot-chat-intro">Tanyakan bagian yang belum kamu pahami. Pesan di sini tidak menggantikan jawaban kegiatanmu.</p>}
       <div ref={logRef} onScroll={() => { const log = logRef.current; if (log) followLatest.current = log.scrollHeight - log.scrollTop - log.clientHeight < 48; }} className="flubot-messages" role="log" aria-live="polite" aria-label="Percakapan dengan FluBot">
-        {!turns.length && <div className="flubot-bubble"><strong>FluBot</strong><p>Bagian mana dari pertanyaan kegiatan yang masih membingungkan? Ceritakan dengan bahasamu sendiri.</p></div>}
-        {turns.map((t) => (
-          <article key={t.id}>
-            <p className="flubot-bubble flubot-user">
-              <strong>Kamu:</strong> {t.message}
-            </p>
-            <p className="flubot-bubble">
-              <strong>FluBot:</strong>{" "}
-              {turnMessage(t)}
-            </p>
-            {turnModeLabel(t) && <small>{turnModeLabel(t)} · Jawaban belum dinilai</small>}
+        {!answerComposer && !turns.length && <div className="flubot-bubble"><strong>FluBot</strong><p>Bagian mana dari pertanyaan kegiatan yang masih membingungkan? Ceritakan dengan bahasamu sendiri.</p></div>}
+        {[
+          ...turns.map(t => ({ kind: "help" as const, at: t.createdAt, turn: t })),
+          ...(answerComposer ? session.history.map((entry, index) => ({ kind: "answer" as const, at: entry.at, entry, index })) : []),
+        ].sort((a, b) => a.at.localeCompare(b.at)).map(item => item.kind === "help" ? (
+          <article key={item.turn.id}>
+            <p className="flubot-bubble flubot-user"><strong>Kamu · Pertanyaan</strong>{item.turn.message}</p>
+            <p className="flubot-bubble"><strong>FluBot</strong>{turnMessage(item.turn)}</p>
+            {turnModeLabel(item.turn) && <small>{turnModeLabel(item.turn)} · Jawaban belum dinilai</small>}
+          </article>
+        ) : (
+          <article key={`answer-${item.index}`}>
+            <div className="flubot-bubble flubot-user"><strong>Kamu · {stageLabels[item.entry.stage]}</strong>
+              {Object.entries(item.entry.evidence).map(([field, value]) => <p key={field}>{field !== "response" && `${evidenceLabels[field] ?? field}: `}{typeof value === "string" ? value : Array.isArray(value) ? value.map(row => `${row.x} ${row.unitX} → ${row.y} ${row.unitY}`).join("; ") : ""}</p>)}
+              <time dateTime={item.at}>{new Date(item.at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" })}</time>
+            </div>
+            {item.entry.feedback && <p className="flubot-bubble"><strong>FluBot</strong>{item.entry.feedback}</p>}
           </article>
         ))}
+        {answerComposer && <div className="flubot-bubble"><strong>FluBot · {stageLabels[session.stage]}</strong><p>{session.prompt}</p></div>}
       </div>
       <div className="flubot-composer">
-      <p className="learning-help"><a href="#jawaban-kegiatan">Kembali ke jawaban kegiatan ↑</a> · Bantuan tersisa: {Math.max(0, 2 - session.clarifications)} dari 2</p>
+      {answerComposer && <div className="learning-composer-modes" role="group" aria-label="Jenis pesan">
+        <button type="button" className="dash-button" aria-pressed={mode === "answer"} onClick={() => setMode("answer")}>Jawaban</button>
+        <button type="button" className="dash-button" aria-pressed={mode === "help"} onClick={() => setMode("help")}>Minta petunjuk</button>
+      </div>}
+      {answerComposer && <div hidden={mode !== "answer"}>{answerComposer}</div>}
+      <div hidden={Boolean(answerComposer) && mode !== "help"}>
+      <p className="learning-help">Bantuan tersisa: {Math.max(0, 2 - session.clarifications)} dari 2</p>
       {error && <p role="alert">{error}</p>}
       <label className="learning-field">
         Apa yang ingin kamu tanyakan?
@@ -210,7 +227,7 @@ export function DialogueChat({
         {blockedReason ||
           (!text.trim()
             ? "Tuliskan pesan sebelum mengirim."
-            : "Setelah mendapat arahan, lanjutkan jawaban kegiatanmu di atas.")}
+            : "Setelah mendapat arahan, pilih Jawaban untuk menuliskan penjelasanmu.")}
       </p>
       <div className="test-actions">
         <button
@@ -229,6 +246,7 @@ export function DialogueChat({
             Batalkan
           </button>
         )}
+      </div>
       </div>
       </div>
     </section>

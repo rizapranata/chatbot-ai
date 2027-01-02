@@ -26,33 +26,42 @@ export function TestSummary({
   test?: TestRecord;
   compact?: boolean;
 }) {
-  if (!test) return <p>Belum mulai</p>;
+  if (!test) return <p className={compact ? undefined : "monitoring-empty"}>Belum mulai</p>;
   if (test.status === "OPEN")
-    return <p>Sedang dikerjakan · hasil belum final</p>;
+    return <p className={compact ? undefined : "monitoring-empty"}>Sedang dikerjakan · hasil belum final</p>;
+  const understood = test.results?.items.filter((i) => i.category === "SC").length ?? 0;
+  const total = test.results?.items.length ?? 0;
   return (
-    <div>
-      <p>{test.status === "TIMED_OUT" ? "Waktu habis" : "Sudah dikumpulkan"}</p>
+    <div className={compact ? undefined : "monitoring-test-summary"}>
+      <p className={compact ? undefined : `monitoring-test-status ${test.status === "TIMED_OUT" ? "is-timeout" : "is-submitted"}`}>
+        {test.status === "TIMED_OUT" ? "Waktu habis" : "Sudah dikumpulkan"}
+      </p>
       {test.results ? (
         <>
-          <p>
-            <strong>
-              {test.results.items.filter((i) => i.category === "SC").length}{" "}
-              dari {test.results.items.length} soal: paham konsep
-            </strong>
-          </p>
+          {compact ? (
+            <p><strong>{understood} dari {total} soal: paham konsep</strong></p>
+          ) : (
+            <div className="monitoring-score">
+              <p className="monitoring-score-label">Soal dengan pemahaman konsep</p>
+              <p className="monitoring-score-value"><strong>{understood}</strong><span>dari {total} soal</span></p>
+              {total > 0 && <meter min={0} max={total} value={understood} aria-label={`${understood} dari ${total} soal: paham konsep`} />}
+            </div>
+          )}
           {!compact && (
-            <ul>
+            <ul className="monitoring-concept-results">
               {test.results.concepts.map((c) => (
                 <li key={c.concept}>
-                  {conceptNames[c.concept]}:{" "}
-                  {categories[c.category] ?? c.category}
+                  <span>{conceptNames[c.concept]}</span>
+                  <span className={`monitoring-concept-badge category-${c.category.toLowerCase()}`}>
+                    {categories[c.category] ?? c.category}
+                  </span>
                 </li>
               ))}
             </ul>
           )}
         </>
       ) : (
-        <p>Hasil belum tersedia</p>
+        <p className={compact ? undefined : "monitoring-empty"}>Hasil belum tersedia</p>
       )}
     </div>
   );

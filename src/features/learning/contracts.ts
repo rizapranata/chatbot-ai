@@ -28,9 +28,12 @@ export const stageLabels: Record<Stage, string> = {
   APPLICATION: "Penerapan",
 };
 
+// Allows existing multi-field drafts to be combined without truncation.
+export const responseMaxLength = 16000;
 const text = z.string().max(4000);
 export const evidenceSchema = z
   .object({
+    response: z.string().max(responseMaxLength).optional(),
     opinion: text.optional(),
     reason: text.optional(),
     independent: text.optional(),
@@ -115,7 +118,7 @@ export type LearningConceptSummary = {
   description: string;
 };
 
-export type LearningEntry = {
+export type LearningEntry = import("../scheduling/schedule").LearningSchedule & {
   runCode?: string;
   sessionId?: string | null;
   canContinue?: boolean;

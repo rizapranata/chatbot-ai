@@ -362,7 +362,7 @@ export async function accessLearning(
         throw new AppError("LEARNING_MEDIA_UNAVAILABLE", 409);
       if (!ctx.pack.prompts?.[command.questionId])
         throw new AppError("LEARNING_PACKAGE_REQUIRED", 409);
-      row.state.draft = command.evidence;
+      row.state.draft = command.action === "submit" ? {} : command.evidence;
       row.state.feedback =
         command.action === "submit"
           ? "Bukti tersimpan. Belum dapat dinilai: evaluator belum disetujui. Tahap dan kuota bantuan tidak berubah."
@@ -436,6 +436,7 @@ export async function accessLearning(
         false,
       );
       row.state = result.state;
+      row.state.draft = {};
     }
     const changed = (
       await c.query<Row>(
@@ -560,7 +561,11 @@ export async function listLearning(
               r.now >= r.closes_at ||
               (r.post_opens && r.now >= r.post_opens))
           )
-            reason = "Jadwal belajar ditutup atau posttest sudah dibuka.";
+            reason = r.opens_at && r.now < r.opens_at
+              ? "Menunggu jadwal belajar dibuka."
+              : r.meeting_windows?.some((w: { opensAt: string }) => Date.parse(w.opensAt) > +r.now) && (!r.post_opens || r.now < r.post_opens)
+                ? "Menunggu pertemuan berikutnya."
+                : "Jadwal belajar ditutup atau posttest sudah dibuka.";
         }
         if (!reason) {
           try {
@@ -597,6 +602,10 @@ export async function listLearning(
           }
         }
         return {
+          opensAt: r.opens_at?.toISOString() ?? null,
+          closesAt: r.closes_at?.toISOString() ?? null,
+          meetingWindows: r.meeting_windows ?? null,
+          serverNow: r.now.toISOString(),
           runCode: r.run_code as string,
           sessionId: r.session_id as string | null,
           concepts: learningOverview(r.session_plan ?? overviewPlan, r.session_state ?? null, approvedProtocol(r.protocol_version)),

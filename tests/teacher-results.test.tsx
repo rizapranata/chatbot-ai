@@ -20,7 +20,8 @@ describe("teacher results", () => {
     ], concepts: [{ concept: "PASCAL", category: "MSC" }] };
     const html = renderToStaticMarkup(<TestSummary test={test("POST", "SUBMITTED", results)} />);
     expect(html).toContain("1 dari 2 soal: paham konsep");
-    expect(html).toContain("Hukum Pascal: Ada miskonsepsi");
+    expect(html).toContain("Hukum Pascal");
+    expect(html).toContain("Ada miskonsepsi");
     expect(renderToStaticMarkup(<TestSummary test={test("POST", "OPEN", results)} />)).not.toContain("paham konsep");
     expect(renderToStaticMarkup(<TestSummary test={test("POST", "SUBMITTED")} />)).toContain("Hasil belum tersedia");
   });

@@ -1,6 +1,6 @@
-import type { AssessmentEntry } from "./contracts";
+import type { ScheduleWindow } from "../scheduling/schedule";
 
-export function assessmentSchedule(entry: AssessmentEntry, now: number) {
+export function assessmentSchedule<T extends ScheduleWindow & { phase?: string; released?: boolean }>(entry: T, now: number) {
   const opens = entry.opensAt ? Date.parse(entry.opensAt) : NaN;
   const closes = entry.closesAt ? Date.parse(entry.closesAt) : NaN;
   if (Number.isFinite(closes) && now >= closes) {

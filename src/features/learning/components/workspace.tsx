@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { concepts, type Concept } from "../../assessment/contracts";
@@ -9,27 +9,14 @@ import { DialogueChat } from "../../dialogue/chat";
 import { InvestigationWorkspace } from "../../investigation/components/workspace";
 import type { MediaAction } from "../../investigation/contracts";
 import {
+  responseMaxLength,
   stageLabels,
   stages,
   type Evidence,
   type LearningView,
   type LearningEntry,
 } from "../contracts";
-const labels: Record<string, string> = {
-  opinion: "Pendapat",
-  reason: "Alasan",
-  independent: "Variabel bebas",
-  observed: "Variabel diamati",
-  question: "Pertanyaan penyelidikan",
-  prediction: "Prediksi",
-  pattern: "Pola data",
-  comparison: "Perbandingan dengan prediksi",
-  concept: "Kesimpulan konsep",
-  reflection: "Refleksi",
-  answer: "Jawaban penerapan",
-  control: "Variabel kontrol",
-  observations: "Pengamatan fixture (JSON)",
-};
+import { draftInputs, evidenceLabels as labels } from "../draft";
 
 async function api<T>(
   path: string,
@@ -66,33 +53,31 @@ function LearningSession({ reviewConcept }: { reviewConcept: Concept | null }) {
   const [entries, setEntries] = useState<LearningEntry[] | null>(null),
     [session, setSession] = useState<LearningView | null>(null);
   const [chatBusy, setChatBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const inFlight = useRef(false);
+  const editVersion = useRef(0);
+  const dirtyRef = useRef(false);
   const [inputs, setInputs] = useState<Record<string, string>>({}),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [paused, setPaused] = useState(false),
     [dirty, setDirty] = useState(false);
   const adopt = useCallback((v: LearningView) => {
+    dirtyRef.current = false;
     setDirty(false);
     setSession(v);
-    setInputs(
-      Object.fromEntries(
-        Object.entries(v.draft).map(([k, x]) => [
-          k,
-          typeof x === "string" ? x : JSON.stringify(x, null, 2),
-        ]),
-      ),
-    );
+    setInputs(draftInputs(v));
   }, []);
   const load = useCallback(async () => {
     setBusy(true);
     setError("");
     try {
       const id = new URLSearchParams(window.location.search).get("session");
-      if (id)
-        adopt(
-          await api<LearningView>(`/api/learning?id=${encodeURIComponent(id)}`),
-        );
-      else {
+      if (id) {
+        const value = await api<LearningView>(`/api/learning?id=${encodeURIComponent(id)}`);
+        if (dirtyRef.current) setSession(value);
+        else adopt(value);
+      } else {
         const enrollment = new URLSearchParams(window.location.search).get("enrollment");
         const available = await api<LearningEntry[]>("/api/learning");
         if (enrollment && !available.some(entry => entry.enrollmentId === enrollment)) {
@@ -113,6 +98,14 @@ function LearningSession({ reviewConcept }: { reviewConcept: Concept | null }) {
     return () => clearTimeout(t);
   }, [load]);
 
+  useEffect(() => {
+    if (session) return;
+    const refresh = () => { if (!document.hidden) void load(); };
+    const timer = setInterval(refresh, 30000);
+    window.addEventListener("focus", refresh);
+    return () => { clearInterval(timer); window.removeEventListener("focus", refresh); };
+  }, [session, load]);
+
   async function start(enrollmentId: string) {
     setBusy(true);
     setError("");
@@ -128,7 +121,8 @@ function LearningSession({ reviewConcept }: { reviewConcept: Concept | null }) {
   }
 
   async function sendMedia(media: MediaAction) {
-    if (!session || busy || chatBusy) return;
+    if (!session || busy || chatBusy || inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setError("");
     try {
@@ -153,18 +147,22 @@ function LearningSession({ reviewConcept }: { reviewConcept: Concept | null }) {
           : "Bukti belum tersimpan. Muat status server.",
       );
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
 
   const send = useCallback(
     async (action: "save" | "submit") => {
-      if (!session || busy || chatBusy) return;
-      setBusy(true);
+      if (!session || busy || chatBusy || inFlight.current) return;
+      inFlight.current = true;
+      const version = editVersion.current;
+      if (action === "save") setSaving(true);
+      else setBusy(true);
       setError("");
       try {
         const evidence: Evidence =
-          session.stage === "INVESTIGATION"
+          session.investigation
             ? {}
             : Object.fromEntries(
                 Object.entries(inputs).map(([k, v]) => [
@@ -172,8 +170,7 @@ function LearningSession({ reviewConcept }: { reviewConcept: Concept | null }) {
                   k === "observations" ? JSON.parse(v || "[]") : v,
                 ]),
               );
-        adopt(
-          await api<LearningView>(
+        const updated = await api<LearningView>(
             `/api/learning?id=${session.id}`,
             {
               action,
@@ -183,8 +180,15 @@ function LearningSession({ reviewConcept }: { reviewConcept: Concept | null }) {
               evidence,
             },
             "PATCH",
-          ),
-        );
+          );
+        if (action === "submit") adopt(updated);
+        else {
+          setSession(updated);
+          if (version === editVersion.current) {
+            dirtyRef.current = false;
+            setDirty(false);
+          }
+        }
       } catch (e) {
         setPaused(true);
         setError(
@@ -193,6 +197,8 @@ function LearningSession({ reviewConcept }: { reviewConcept: Concept | null }) {
             : "Belum tersimpan. Muat status server sebelum mencoba kembali.",
         );
       } finally {
+        inFlight.current = false;
+        setSaving(false);
         setBusy(false);
       }
     },
@@ -200,7 +206,7 @@ function LearningSession({ reviewConcept }: { reviewConcept: Concept | null }) {
   );
 
   useEffect(() => {
-    if (!dirty || busy || paused || !session?.writable) return;
+    if (!dirty || busy || saving || chatBusy || paused || !session?.writable) return;
     if (inputs.observations) {
       try {
         JSON.parse(inputs.observations);
@@ -210,7 +216,7 @@ function LearningSession({ reviewConcept }: { reviewConcept: Concept | null }) {
     }
     const timer = setTimeout(() => void send("save"), 900);
     return () => clearTimeout(timer);
-  }, [dirty, busy, paused, session, inputs, send]);
+  }, [dirty, busy, saving, chatBusy, paused, session, inputs, send]);
 
   if (!session) return <LearningOverview entries={entries} busy={busy} error={error}
     onReload={() => void load()} onStart={id => void start(id)} />;
@@ -228,26 +234,26 @@ function LearningSession({ reviewConcept }: { reviewConcept: Concept | null }) {
       <span className="dash-badge">{session?.fixture ? "Latihan dengan data contoh" : "Mode latihan · bukan pengambilan data penelitian"}</span>
       {error && (
         <section role="alert" className="dash-panel">
-          <p>{error}</p><p>Isian yang belum tersimpan akan diganti dengan jawaban terakhir yang tersimpan.</p>
+          <p>{error}</p><p>Isianmu tetap ada. Sinkronkan status server sebelum mencoba kembali.</p>
           <button
             className="dash-button"
             disabled={busy}
             onClick={() => void load()}
           >
-            Muat ulang jawaban tersimpan
+            Sinkronkan status server
           </button>
         </section>
       )}
       {session && (
         <div className="learning-layout">
           <div className="learning-main">
-          <section id="jawaban-kegiatan" className="dash-panel learning-task" aria-labelledby="learning-task-title">
-            <header className="learning-card-header"><span className="flubot-avatar" aria-hidden="true">F</span><div><h2 id="learning-task-title">Belajar bersama FluBot</h2><p>{stageLabels[session.stage]} · Jawaban kegiatan</p></div></header>
-            <div className="learning-task-body">
-            <div className="flubot-bubble"><strong>Pertanyaan untukmu</strong><p>{session.prompt}</p></div>
-            <p className="learning-help">Butuh arahan? <a href="#tanya-flubot">Tanya FluBot terlebih dahulu</a>.</p>
-            <p role="status">{session.feedback}</p>
-            <p className="learning-save-status" role="status">{dirty ? "Jawaban belum tersimpan. Akan disimpan otomatis setelah kamu berhenti mengetik." : "Jawaban tersimpan."}</p>
+          <DialogueChat
+            key={session.id}
+            session={session}
+            disabled={busy || saving || paused || dirty || session.dialogueReady === false}
+            onBusy={setChatBusy}
+            onComplete={load}
+            answerComposer={<div id="jawaban-kegiatan">
             {session.investigation && (
               <InvestigationWorkspace
                 key={session.questionId}
@@ -257,17 +263,20 @@ function LearningSession({ reviewConcept }: { reviewConcept: Concept | null }) {
               />
             )}
             {!session.investigation &&
-              session.fields.map((field) => (
-                <label className="learning-field" key={field}>
-                  {labels[field] ?? field}
+              (session.fixture ? session.fields : ["response"]).map((field) => (
+                <label className="learning-field" key={field} htmlFor={`learning-${field}`}>
+                  {field === "response" ? "Ceritakan alasanmu" : labels[field] ?? field}
                   <textarea
-                    placeholder="Tuliskan penjelasanmu dengan bahasamu sendiri…"
+                    id={`learning-${field}`}
+                    placeholder="Tulis pendapat, prediksi, atau penjelasanmu beserta alasannya…"
                     rows={3}
-                    maxLength={4000}
+                    maxLength={field === "response" ? responseMaxLength : 4000}
                     disabled={busy || chatBusy || paused || !session.writable}
                     value={inputs[field] ?? ""}
                     onChange={(e) => {
-                      setInputs({ ...inputs, [field]: e.target.value });
+                      editVersion.current++;
+                      dirtyRef.current = true;
+                      setInputs(current => ({ ...current, [field]: e.target.value }));
                       setDirty(true);
                     }}
                   />
@@ -278,6 +287,7 @@ function LearningSession({ reviewConcept }: { reviewConcept: Concept | null }) {
                 className="dash-button"
                 disabled={
                   busy ||
+                  saving ||
                   chatBusy ||
                   paused ||
                   !session.writable ||
@@ -285,15 +295,17 @@ function LearningSession({ reviewConcept }: { reviewConcept: Concept | null }) {
                 }
                 onClick={() => void send("save")}
               >
-                Simpan jawaban
+                Simpan draft
               </button>
               <button
                 className="dash-button primary"
                 disabled={
                   busy ||
+                  saving ||
                   chatBusy ||
                   paused ||
                   !session.writable ||
+                  (!session.investigation && !Object.values(inputs).some(value => value.trim())) ||
                   (!!session.investigation &&
                     !session.investigation.batch?.sealedAt)
                 }
@@ -304,6 +316,7 @@ function LearningSession({ reviewConcept }: { reviewConcept: Concept | null }) {
                   : "Kirim jawaban"}
               </button>
             </div>
+            <p className="learning-save-status" role="status">{saving ? "Menyimpan draft…" : dirty ? "Draft belum tersimpan. Penyimpanan otomatis aktif." : Object.values(inputs).some(value => value.trim()) ? "Draft tersimpan." : "Tuliskan jawabanmu beserta alasan sebelum mengirim."}</p>
             <p role="status">
               {busy
                 ? "Menyimpan jawaban…"
@@ -320,31 +333,13 @@ function LearningSession({ reviewConcept }: { reviewConcept: Concept | null }) {
               {session.investigation &&
                 " Bukti media disimpan melalui tindakan alat; tombol simpan isian tidak digunakan."}
             </p>
-            </div>
-          </section>
-          <DialogueChat
-            key={session.id}
-            session={session}
-            disabled={
-              busy || paused || dirty || session.dialogueReady === false
-            }
-            onBusy={setChatBusy}
-            onComplete={load}
+            </div>}
           />
-          <details className="dash-panel learning-history">
-            <summary>Jawaban yang sudah dikirim ({session.history.length})</summary>
-            {!session.history.length ? <p>Belum ada jawaban dikirim.</p> : session.history.map((entry, i) => (
-              <article key={i}>
-                <h3>{stageLabels[entry.stage]}</h3><p>{entry.feedback}</p>
-                <dl>{Object.entries(entry.evidence).map(([field, value]) => <div key={field}><dt>{labels[field] ?? field}</dt><dd>{typeof value === "string" ? value : Array.isArray(value) ? value.map((row) => `${row.x} ${row.unitX} → ${row.y} ${row.unitY}`).join("; ") : "—"}</dd></div>)}</dl>
-                <time dateTime={entry.at}>{new Date(entry.at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</time>
-              </article>
-            ))}
-          </details>
           </div>
           <aside className="learning-guide" aria-label="Panduan belajar">
-            <section className="dash-panel"><h2>Langkah belajarmu</h2><ol className="learning-stages">{stages.map((stage, i) => <li key={stage} aria-current={stage === session.stage ? "step" : undefined}><span>{i + 1}</span><div>{stageLabels[stage]}{stage === session.stage && <small>Kamu di sini</small>}</div></li>)}</ol><p className="learning-help">Tahap yang kamu ikuti ditentukan oleh hasil belajar. Nomor tahap bukan jumlah kegiatan yang sudah selesai.</p></section>
-            <section className="dash-panel"><h2>Masih bingung?</h2><p>Gunakan <a href="#tanya-flubot">Tanya FluBot</a> untuk meminta arahan tentang pertanyaan ini. Setelah itu, tulis jawabanmu sendiri di kolom jawaban kegiatan.</p><p className="learning-help">Bantuan tersisa: {Math.max(0, 2 - session.clarifications)} dari 2 kesempatan untuk pertanyaan ini.</p></section>
+            <section className="dash-panel"><h2>Perjalanan konsep</h2><ol className="learning-stages">{stages.map((stage, i) => <li key={stage} aria-current={stage === session.stage ? "step" : undefined}><span>{i + 1}</span><div>{stageLabels[stage]}{stage === session.stage && <small>Kamu di sini</small>}</div></li>)}</ol><p className="learning-help">Tahap yang kamu ikuti ditentukan oleh hasil belajar. Nomor tahap bukan jumlah kegiatan yang sudah selesai.</p></section>
+            <section className="dash-panel"><h2>Target tahap ini</h2><p>{session.prompt}</p></section>
+            <section className="dash-panel"><h2>Masih bingung?</h2><p>Pilih “Minta petunjuk” di panel FluBot untuk meminta arahan tentang pertanyaan ini. Setelah itu, tulis jawabanmu sendiri melalui pilihan “Jawaban”.</p><p className="learning-help">Bantuan tersisa: {Math.max(0, 2 - session.clarifications)} dari 2 kesempatan untuk pertanyaan ini.</p></section>
           </aside>
         </div>
       )}

@@ -1,5 +1,6 @@
 "use client";
 import { canManageResearch } from "@/features/auth/capabilities";
+import { AdminReadiness } from "./admin-readiness";
 import { TeacherReadiness } from "./teacher-readiness";
 import { DialoguePreparation } from "./dialogue-preparation";
 import { PackagePreparation } from "./package-preparation";
@@ -182,6 +183,11 @@ export function ReadinessPanel({ data }: { data: RunReadiness }) {
   const time = (iso: string) =>
     new Date(iso).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" });
   if (data.role === "TEACHER") return <TeacherReadiness data={data} />;
+  if (data.role === "ADMIN") return (
+    <AdminReadiness data={data} run={run} onSelect={setSelected}>
+      {run && <ConfigurationDetails key={run.id} run={run} data={data} />}
+    </AdminReadiness>
+  );
   return (
     <>
       <section className="dash-panel">
@@ -243,6 +249,36 @@ export function ReadinessPanel({ data }: { data: RunReadiness }) {
               ))}
             </ul>
           </section>
+          <ConfigurationDetails run={run} data={data} />
+          <section className="dash-panel">
+            <h2>Release per kelas</h2>
+            <ul>
+              {run.classes.map((c) => (
+                <li key={c.id}>
+                  {c.code}:{" "}
+                  {c.opensAt
+                    ? `${time(c.opensAt)} — ${time(c.closesAt!)} WIB`
+                    : "belum dirilis"}
+                </li>
+              ))}
+            </ul>
+            <p>
+              Gunakan panel existing di bawah. Pembelajaran yang belum selesai
+              tidak memblokir POST.
+            </p>
+          </section>
+        </>
+      )}
+      <PosttestSchedule />
+    </>
+  );
+}
+
+function ConfigurationDetails({ run, data }: {
+  run: RunReadiness["reports"][number];
+  data: RunReadiness;
+}) {
+  return <>
           <section className="dash-panel">
             <h2>Versi dan jadwal yang dikunci</h2>
             {(["pre", "post"] as const).map((phase) => {
@@ -389,26 +425,5 @@ export function ReadinessPanel({ data }: { data: RunReadiness }) {
               mengesahkan penelitian.
             </p>
           </section>
-          <section className="dash-panel">
-            <h2>Release per kelas</h2>
-            <ul>
-              {run.classes.map((c) => (
-                <li key={c.id}>
-                  {c.code}:{" "}
-                  {c.opensAt
-                    ? `${time(c.opensAt)} — ${time(c.closesAt!)} WIB`
-                    : "belum dirilis"}
-                </li>
-              ))}
-            </ul>
-            <p>
-              Gunakan panel existing di bawah. Pembelajaran yang belum selesai
-              tidak memblokir POST.
-            </p>
-          </section>
-        </>
-      )}
-      <PosttestSchedule />
-    </>
-  );
+  </>;
 }

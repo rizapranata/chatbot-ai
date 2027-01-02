@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LearningScheduleDetails } from "../../scheduling/learning-schedule";
 import { conceptNames, type Concept } from "@/features/assessment/contracts";
 import type { ConceptOverview } from "../concept-progress";
 
@@ -43,6 +44,7 @@ export function ConceptCards({ overview }: { overview: ConceptOverview[] }) {
                   <small className="dash-muted"> · Kelas latihan</small>
                 )}
                 {entry.activity && <p>{entry.activity}</p>}
+                {entry.schedule && <LearningScheduleDetails schedule={entry.schedule} />}
                 <p className="concept-reason">{entry.reason}</p>
                 <Link
                   className="dash-button"

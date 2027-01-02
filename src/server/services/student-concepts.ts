@@ -39,6 +39,7 @@ export async function readStudentConcepts(db: Database, env: Environment, identi
       const hasPretest = Boolean(row.results);
       const canOpen = available?.ready === true;
       return {
+        schedule: available ? { opensAt: available.opensAt, closesAt: available.closesAt, meetingWindows: available.meetingWindows, serverNow: available.serverNow } : undefined,
         enrollmentId: row.enrollment_id, classLabel: row.class_label, runCode: row.run_code,
         fixture: row.fixture,
         status: conceptProgress(concept, session, hasPretest, canOpen),

@@ -146,8 +146,29 @@ it("persists unassessable evidence without synthetic evaluation, transitions or 
  const event=(await db.pool.query("SELECT payload FROM learning_events WHERE session_id=$1",[a.id])).rows[0].payload;expect(event).toMatchObject({fixture:false,evaluation:{assessment:"UNASSESSABLE"}});
  await expect(accessLearning(db,env,student,a.id,{...cmd,commandId:randomUUID()})).rejects.toMatchObject({code:"REVISION_CONFLICT"});
  await expect(accessLearning(db,env,student,a.id,{...cmd,evidence:{opinion:"changed"}})).rejects.toMatchObject({code:"REVISION_CONFLICT"});
- expect((await accessLearning(db,env,student,a.id)).draft).toEqual(cmd.evidence);
+ const resumed = await accessLearning(db,env,student,a.id);
+ expect(resumed.draft).toEqual({});
+ expect(resumed.history.at(-1)?.evidence).toEqual(cmd.evidence);
  await expect(enqueue(db,env,student,{sessionId:a.id,commandId:randomUUID(),revision:x.revision,message:"SYNTHETIC"})).rejects.toMatchObject({code:"LEARNING_BLOCKED"});
+});
+it("saves a conversational draft and clears only after submission, retaining history on resume", async () => {
+ let a = await startLearning(db, env, student, enrollment);
+ const evidence = {response: "Pendapat saya: bagian bawah lebih tebal karena tekanan air bertambah dengan kedalaman."};
+ a = await accessLearning(db, env, student, a.id, {...command(a, "save"), evidence});
+ expect((await accessLearning(db, env, student, a.id)).draft).toEqual(evidence);
+ const before = a;
+ const submission = {...command(a), evidence};
+ a = await accessLearning(db, env, student, a.id, submission);
+ expect(a.draft).toEqual({});
+ expect(a.history.at(-1)?.evidence).toEqual(evidence);
+ expect(a.stage).toBe(before.stage);
+ expect(a.clarifications).toBe(before.clarifications);
+ expect(a.hints).toBe(before.hints);
+ const replay = await accessLearning(db, env, student, a.id, submission);
+ expect(replay.history).toEqual(a.history);
+ const resumed = await accessLearning(db, env, student, a.id);
+ expect(resumed.draft).toEqual({});
+ expect(resumed.history).toEqual(a.history);
 });
 it("enforces real-session HTTP auth, cross-user, CSRF, forged verdict and research guards",async()=>{
  const handler=learningHttp(db,env,authEnv.AUTH_BASE_URL,h=>resolveIdentity(db,auth,env,h));

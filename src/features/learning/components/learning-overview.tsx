@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LearningScheduleDetails } from "../../scheduling/learning-schedule";
 import { useId, useState } from "react";
 import { conceptNames, concepts } from "../../assessment/contracts";
 import type { LearningEntry } from "../contracts";
@@ -112,6 +113,7 @@ export function LearningOverview({
               </span>
               <h2>{conceptNames[item.concept]}</h2>
               <p className="learning-concept-description">{item.description}</p>
+              {entry && <LearningScheduleDetails schedule={entry} onBoundary={index === 0 ? onReload : undefined} />}
               <progress
                 className="learning-concept-progress"
                 max={100}
@@ -152,7 +154,7 @@ export function LearningOverview({
               </div>
               {locked && (
                 <small className="learning-concept-lock">
-                  Selesaikan konsep sebelumnya.
+                  Selesaikan {conceptNames[items[index - 1].concept]} untuk membuka materi ini.
                 </small>
               )}
             </section>

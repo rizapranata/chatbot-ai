@@ -30,6 +30,7 @@ export function conceptProgress(
 }
 
 export type ConceptEnrollment = {
+  schedule?: import("../scheduling/schedule").LearningSchedule;
   enrollmentId: string;
   classLabel: string;
   runCode: string;

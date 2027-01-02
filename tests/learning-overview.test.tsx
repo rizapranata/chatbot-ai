@@ -37,8 +37,18 @@ describe("learning overview", () => {
     const rendered = html({ ...entry, concepts: learningOverview(plan, state, false) });
     expect(rendered).toContain("Lanjutkan");
     expect(rendered.match(/disabled=""/g)).toHaveLength(2);
-    expect(rendered).toContain("Selesaikan konsep sebelumnya.");
+    expect(rendered).toContain("Selesaikan Tekanan hidrostatis untuk membuka materi ini.");
     expect(rendered).toContain('href="/siswa/tes?phase=POST&amp;enrollment=e"');
+  });
+  it("shows the class schedule on all concepts without bypassing access prerequisites", () => {
+    const rendered = html({ ...entry, ready: false, canContinue: false,
+      serverNow: "2027-01-04T00:59:00Z", opensAt: "2027-01-04T01:00:00Z", closesAt: "2027-01-04T02:00:00Z",
+      reason: "Selesaikan diagnosis awal.", concepts: learningOverview(plan, null, false) });
+    expect(rendered.match(/Dimulai dalam 1 menit/g)).toHaveLength(3);
+    expect(rendered.match(/disabled=""/g)).toHaveLength(3);
+    expect(rendered).toContain("08.00 WIB");
+    expect(rendered).toContain("Selesaikan diagnosis awal.");
+    expect(rendered).toContain("Selesaikan Hukum Pascal untuk membuka materi ini.");
   });
   it("offers review links for completed concepts and a closed active session", () => {
     const rendered = html({ ...entry, canContinue: false, concepts: learningOverview(plan, { ...state, conceptIndex: 1 }, false) });

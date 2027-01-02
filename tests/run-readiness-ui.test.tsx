@@ -45,3 +45,35 @@ it("teacher has scoped read-only configuration with existing release workflow",(
  expect(html).not.toContain("Siapkan pilihan instrumen");expect(html).not.toContain("Paket JSON milik pengelola");
  expect(html).not.toContain('href="/peneliti/materi"');expect(html).toContain("Pembukaan posttest");
 });
+
+it("keeps admin configuration tools available on demand and routes duplicate scheduling to Jadwal", () => {
+ const html = renderToStaticMarkup(<ReadinessPanel data={{...data, role:"ADMIN"}}/>);
+ expect(html).toContain("Konfigurasi &amp; kesiapan");
+ expect(html).toContain("Pasangan pretest dan posttest");
+ expect(html).toContain("Pasangan belum tersedia");
+ expect(html).toContain("Rincian konfigurasi &amp; bantuan operator");
+ expect(html).toContain("Paket JSON milik pengelola");
+ expect(html).toContain("Pratinjau naskah lokal");
+ expect(html).not.toMatch(/<details[^>]* open/);
+ expect(html).not.toContain("Pembukaan posttest");
+ expect(html).toContain('href="/peneliti/jadwal"');
+ expect(html).toContain("bukan persetujuan penelitian");
+});
+
+it("does not present unexamined admin activities as ready", () => {
+ const empty = renderToStaticMarkup(<ReadinessPanel data={{...data,role:"ADMIN",reports:[]}}/>);
+ expect(empty).toContain("Belum ada kegiatan untuk diperiksa");
+ expect(empty).not.toContain("<select");
+ expect(empty).not.toContain("Rincian konfigurasi &amp; bantuan operator");
+ const unchecked = renderToStaticMarkup(<ReadinessPanel data={{...data,role:"ADMIN",reports:[{...data.reports[0],requirements:[]}]}}/>);
+ expect(unchecked).toContain("Status belum tersedia");
+ expect(unchecked).not.toContain("Seluruh pemeriksaan terpenuhi");
+});
+
+it("shows server capability status independently from the requirement count", () => {
+ const ready = renderToStaticMarkup(<ReadinessPanel data={{...data,role:"ADMIN",reports:[{...data.reports[0],requirements:data.reports[0].requirements.map(r=>({...r,ready:true})),capabilities:{...data.reports[0].capabilities,assessment:true}}]}}/>);
+ expect(ready).toContain("Seluruh pemeriksaan terpenuhi");
+ expect(ready).toContain("is-ready");
+ expect(ready).toContain("is-pending");
+ expect(ready).toContain("Akses tes tetap mengikuti jadwal kelas");
+});

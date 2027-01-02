@@ -4,7 +4,7 @@ import { assessmentSchedule } from "../schedule-countdown";
 const dateFormat = new Intl.DateTimeFormat("id-ID", {
   dateStyle: "full", timeStyle: "short", timeZone: "Asia/Jakarta",
 });
-function ScheduleTime({ value }: { value?: string | null }) {
+export function ScheduleTime({ value }: { value?: string | null }) {
   return value && Number.isFinite(Date.parse(value))
     ? <time dateTime={value}>{dateFormat.format(new Date(value))} WIB</time>
     : <span>Belum ditentukan</span>;
